@@ -34,5 +34,7 @@ wasm-re:
 	rm -rf chess-wasm/pkg
 	$(MAKE) up
 
+wasm:
+	cd chess-wasm && wasm-pack build --target web
 
 .PHONY: all up down restart logs build clean re wasm
