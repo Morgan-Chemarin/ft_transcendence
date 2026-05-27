@@ -1,7 +1,8 @@
 use wasm_bindgen::prelude::*;
 
-// le babylone / le back ? envoie une str qui code l'etat actuel du board en argument : fen
+// le back envoie une str qui code l'etat actuel du board en argument : fen
 // rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1 -> a documenter
+// ca implique de faire un fen encoder / decoder
 // on renvoie le coup du bot : une string <orgin><dest> : e2e4 (attention aux promotions, mise en echec, endgame, roques ..)
 #[wasm_bindgen]
 pub fn get_bot_move(fen: &str) -> String {

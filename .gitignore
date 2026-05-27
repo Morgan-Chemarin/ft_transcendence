@@ -1,6 +1,5 @@
 .env
 
-node_modules q
 node_modules
 
 chess-wasm/target/
