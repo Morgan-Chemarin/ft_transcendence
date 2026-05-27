@@ -1,7 +1,7 @@
 
 all: up
 
-up: wasm
+up:
 	docker compose up --build -d
 
 down:
@@ -28,13 +28,5 @@ clean:
 	docker compose down -v --remove-orphans
 
 re: clean up
-
-# Force recompilation WASM + restart
-wasm-re:
-	rm -rf chess-wasm/pkg
-	$(MAKE) up
-
-wasm:
-	cd chess-wasm && wasm-pack build --target web
 
 .PHONY: all up down restart logs build clean re wasm
