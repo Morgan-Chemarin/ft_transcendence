@@ -5,12 +5,14 @@
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>frontend</title>
+        <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            html, body { width: 100%; height: 100%; overflow: hidden; }
+            #canvas { width: 100%; height: 100%; display: block; }
+        </style>
     </head>
     <body>
-        <div id="app">
-            <button id="btn-bot">get_bot_move()</button>
-            <div id="result"></div>
-        </div>
+        <canvas id="canvas"></canvas>
         <script type="module" src="/src/main.ts"></script>
     </body>
 </html>
