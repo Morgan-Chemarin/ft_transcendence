@@ -4,3 +4,5 @@ node_modules
 
 chess-wasm/target/
 chess-wasm/pkg/
+dist
+dist
