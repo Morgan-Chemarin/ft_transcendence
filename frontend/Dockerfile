@@ -32,6 +32,7 @@ FROM node:20-alpine
 WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm install
+# RUN React deps to add here 
 COPY frontend/ .
 COPY --from=wasm-builder /chess/pkg ./src/wasm
 EXPOSE 5173
