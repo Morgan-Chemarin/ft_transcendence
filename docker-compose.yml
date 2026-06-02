@@ -4,7 +4,19 @@ services:
     build:
       context: ./backend
     ports:
-      - "3000:3000"
+      - "3000:3000" # host:containeur
+    # depends_on:
+    #   db:
+    #     condition: service_healthy # Wait for db to be ready
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=${DATABASE_URL} # Use .env variable
+    # volumes:
+    #   - ./backend:/app # local mount (hot-reload)
+    #   - /app/node_modules # Ne pas écraser node_modules du conteneur
+
+#volume bind + nomme
 
   frontend:
     container_name: frontend
