@@ -1,5 +1,5 @@
-import init, { get_bot_move } from "./wasm/chess_wasm.js";
-import wasmUrl from "./wasm/chess_wasm_bg.wasm?url";
+import init, { get_bot_move } from "../wasm/chess_wasm.js";
+import wasmUrl from "../wasm/chess_wasm_bg.wasm?url";
 import type { WorkerRequest, WorkerResponse } from "./types.js";
 
 let isReady = false;
