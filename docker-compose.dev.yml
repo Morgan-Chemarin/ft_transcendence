@@ -1,0 +1,26 @@
+services:
+  backend:
+    container_name: backend-dev
+    build:
+      context: ./backend
+      target: dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend/src:/app/src # hot reload Nest
+
+  frontend:
+    container_name: frontend-dev
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend/src:/app/src   # hot reload Vite
+      - frontend_wasm:/app/src/wasm  # wasm compilé dans l'image, préservé du bind mount
+    depends_on:
+      - backend
+
+volumes:
+  frontend_wasm:

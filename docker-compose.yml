@@ -3,6 +3,7 @@ services:
     container_name: backend
     build:
       context: ./backend
+      target: prod
     ports:
       - "3000:3000"
 
@@ -10,8 +11,8 @@ services:
     container_name: frontend
     build:
       context: .
-      dockerfile: frontend/Dockerfile
+      dockerfile: frontend/Dockerfile.prod
     ports:
-      - "5173:5173"
+      - "4173:4173"
     depends_on:
       - backend
