@@ -1,13 +1,21 @@
 import React, { useEffect, useRef } from "react";
 import { initChess } from "./babylon/chessScene";
+import type { WorkerRequest, WorkerResponse } from  "./webworker/types";
+  import ChessWorker from
+  "./webworker/chess.worker?worker";
+
 
 export function App(): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  //Vite nous permet d'instancier un worker comme ceci, et d'eviter la syntax plus verbeuse new URL(...)
+  const worker = new ChessWorker();
 
   useEffect(() => {
 	const onBabylonClick = (e: Event) => {
       const ev = e as CustomEvent<{ x: number; y: number }>;
       console.log("babylon-click coords:", ev.detail.x, ev.detail.y);
+		worker.postMessage({ fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1" } satisfies WorkerRequest);
+		worker.onmessage = (e: MessageEvent<WorkerResponse>) => { console.log("Best move:", e.data.move); };
     };
     window.addEventListener("babylon-click", onBabylonClick as EventListener);
 
