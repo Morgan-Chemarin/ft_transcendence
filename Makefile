@@ -41,13 +41,6 @@ dev-re:
 	docker compose -f docker-compose.dev.yml down -v
 	docker compose -f docker-compose.dev.yml up --build -d
 
-# Use when chess-wasm changed
-wasm:
-	cd chess-wasm && cargo build --target wasm32-unknown-unknown --release
-	wasm-bindgen chess-wasm/target/wasm32-unknown-unknown/release/chess_wasm.wasm \
-		--out-dir chess-wasm/pkg --target web
-
-
 status:
 	docker compose ps
 
@@ -66,4 +59,4 @@ fclean: down
 shell-%:
 	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
 
-.PHONY: all up down re dev dev-down dev-re wasm status logs build clean shell-% logs-%
+.PHONY: all up down re dev dev-down dev-re status logs build clean shell-% logs-%
