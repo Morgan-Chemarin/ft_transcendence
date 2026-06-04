@@ -43,7 +43,7 @@ impl ChessEngine {
         let best = iterative_deepening(
             &mut board,
             active_color,
-            16, // max_depth : faire une globale ?
+            12, // max_depth : faire une globale ?
             &mut reached_depth,
             0.0, // pas de timeout pour l'instant : il faut revoir le budget temps
             &mut params,
