@@ -36,13 +36,19 @@ function createBoard(scene: Scene): void {
 async function createPieces(scene: Scene): Promise<void> {
 	const whiteMat = new StandardMaterial("White", scene);
 	whiteMat.diffuseColor = new Color3(0.9, 0.9, 0.9);
+	const blackMat = new StandardMaterial("Black", scene);
+	blackMat.diffuseColor = new Color3(0.3, 0.3, 0.3);
 
-
-		const piece = MeshBuilder.CreateBox(`piece`, { width: 0.4, height: 0.4, depth: 0.4 }, scene);
-				piece.position = new Vector3(0, 0.3, 0);
-				piece.material = whiteMat;
+	for (let i = 0; i < 8; i++) {
+		for (let j = 0; j < 8; j++) {
+			if (i === 0 || i === 1 || i === 6 || i === 7) {
+				const piece = MeshBuilder.CreateBox(`piece_${i}_${j}`, { width: 0.4, height: 0.4, depth: 0.4 }, scene);
+				piece.position = new Vector3(i, 0.3, j);
+				piece.material = (i === 0 || i === 1) ? blackMat : whiteMat;
+			}
+		}
 	}
-
+}
 
 export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> {
   // --- Initialisation BabylonJS ---
