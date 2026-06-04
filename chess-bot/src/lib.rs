@@ -1,6 +1,5 @@
 pub mod board;
 pub mod engine;
-pub mod game;
 use crate::board::cell::Color;
 use crate::board::cell::Coord;
 use board::Board;

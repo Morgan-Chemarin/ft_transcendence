@@ -15,6 +15,7 @@ use crate::engine::search_context::{SearchContext, SearchParams, TT_SIZE};
 use crate::engine::ttentry::{TtEntry, TtFlag};
 use crate::engine::zobrist::zobrist;
 
+//on en a besoin pour le timeout mais dans l'idee on preferai se passer web_sys
 #[cfg(target_arch = "wasm32")]
 fn now_ms() -> f64 {
     web_sys::window()

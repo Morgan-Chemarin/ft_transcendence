@@ -2,8 +2,9 @@
 
 node_modules
 
-chess-wasm/target/
-chess-wasm/pkg/
-dist
+chess-bot/pkg/
+frontend/src/wasm/*.js
+frontend/src/wasm/*.wasm
 dist
 target
+pkg
