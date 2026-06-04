@@ -23,7 +23,6 @@ pub struct ChessEngine {
 impl ChessEngine {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
-        #[cfg(target_arch = "wasm32")]
         console_error_panic_hook::set_once();
         Self {
             ctx: SearchContext::new(),
@@ -42,7 +41,7 @@ impl ChessEngine {
         let best = iterative_deepening(
             &mut board,
             active_color,
-            12, // max_depth : faire une globale ?
+            16, // max_depth : faire une globale ?
             &mut reached_depth,
             0.0, // pas de timeout : il faut revoir le budget temps
             &mut params,

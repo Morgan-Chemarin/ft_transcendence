@@ -16,22 +16,11 @@ use crate::engine::ttentry::{TtEntry, TtFlag};
 use crate::engine::zobrist::zobrist;
 
 //on en a besoin pour le timeout mais dans l'idee on preferai se passer web_sys
-#[cfg(target_arch = "wasm32")]
 fn now_ms() -> f64 {
     web_sys::window()
         .and_then(|w| w.performance())
         .map(|p| p.now())
         .unwrap_or(0.0)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn now_ms() -> f64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs_f64()
-        * 1000.0
 }
 
 const MATE_SCORE: i32 = 1_000_000;
@@ -48,9 +37,7 @@ pub fn minimax(
 ) -> i32 {
     params.ctx.incremente_node();
 
-    if params.ctx.stats.max_nodes > 0 && params.ctx.stats.nodes >= params.ctx.stats.max_nodes
-        || params.ctx.should_stop()
-    {
+    if params.ctx.stats.max_nodes > 0 && params.ctx.stats.nodes >= params.ctx.stats.max_nodes {
         params.ctx.stats.aborted = true;
         return 0;
     }
@@ -636,7 +623,7 @@ pub fn iterative_deepening(
     params.ctx.stats.cumulative_nodes = 0;
     let start = now_ms();
     for depth in 1..=max_depth {
-        if best_move.is_some() && params.ctx.should_stop() {
+        if best_move.is_some() {
             break;
         }
         let (candidate, score) = if depth <= 2 {
@@ -705,11 +692,6 @@ pub fn quiescence_minimax(
 ) -> i32 {
     ctx.stats.quiescence_nodes += 1;
     ctx.stats.cumulative_nodes += 1;
-
-    if ctx.should_stop() {
-        ctx.stats.aborted = true;
-        return 0;
-    }
 
     let orig_alpha = alpha;
     let orig_beta = beta;
