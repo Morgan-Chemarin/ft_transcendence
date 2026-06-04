@@ -32,6 +32,18 @@ function createBoard(scene: Scene): void {
   }
 }
 
+// Fonction pour cree les pieces et les placer
+async function createPieces(scene: Scene): Promise<void> {
+	const whiteMat = new StandardMaterial("White", scene);
+	whiteMat.diffuseColor = new Color3(0.9, 0.9, 0.9);
+
+
+		const piece = MeshBuilder.CreateBox(`piece`, { width: 0.4, height: 0.4, depth: 0.4 }, scene);
+				piece.position = new Vector3(0, 0.3, 0);
+				piece.material = whiteMat;
+	}
+
+
 export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> {
   // --- Initialisation BabylonJS ---
   // Engine = lien entre BabylonJS et le <canvas> HTML
@@ -52,7 +64,7 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> 
   camera.attachControl(canvas, true); // contrôle souris : clic+glisser, molette
 
   createBoard(scene);
-
+  await createPieces(scene);
   // placeholder added to test the minimal : click in babylon -> to react -> to server -> to client -> to bot
   // React want to catch THIS somewhere, so in reaction we can : ask server validation and if then it's bot turn, make the bot play
   scene.onPointerDown = () => {
@@ -67,7 +79,6 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> 
   engine.runRenderLoop(() => scene.render());
 
   window.addEventListener("resize", () => engine.resize());
-
   return () => {
 	window.addEventListener("resize", () => engine.resize());
 	scene.onPointerDown = null;
