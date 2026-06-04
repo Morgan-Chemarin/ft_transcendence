@@ -45,7 +45,7 @@ impl ChessEngine {
             active_color,
             12, // max_depth : faire une globale ?
             &mut reached_depth,
-            0.0, // pas de timeout pour l'instant : il faut revoir le budget temps
+            0.0, // pas de timeout : il faut revoir le budget temps
             &mut params,
         );
         best.map(|m| m.to_uci()).unwrap_or_default() //virer ce unwrap en gerant l'erreur

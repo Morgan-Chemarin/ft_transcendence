@@ -66,10 +66,11 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> 
   // --- Boucle de rendu ---
   engine.runRenderLoop(() => scene.render());
 
-  window.addEventListener("resize", () => engine.resize());
+  const onResize = () => engine.resize();
+  window.addEventListener("resize", onResize);
 
   return () => {
-	window.addEventListener("resize", () => engine.resize());
+	window.removeEventListener("resize", onResize);
 	scene.onPointerDown = null;
     try {
       engine.stopRenderLoop();
