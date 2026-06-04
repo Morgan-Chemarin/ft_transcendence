@@ -5,7 +5,7 @@
 ## 1. What the bot is
 
 The chess engine is a Rust library compiled to **WebAssembly** (WASM).  
-It lives in `chess-bot/`, is built with `wasm-pack`, and exposes a small API
+It lives in `chess-bot/` and exposes a small API
 via `#[wasm_bindgen]` that JavaScript can call as if it were a regular module.
 
 The only entry point that matters from the frontend side:

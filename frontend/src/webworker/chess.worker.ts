@@ -10,8 +10,6 @@
 //   { type: "move",  fen: string }  → compute best move, reply with { move }
 //   { type: "reset" }               → reset internal game state, no reply
 //
-// Communication uses postMessage (structured clone); the origin filter matters
-// in production to avoid accepting messages from untrusted frames.
 // https://developer.mozilla.org/fr/docs/Web/API/Window/postMessage
 
 import init, { ChessEngine } from "../wasm/chess_bot.js";

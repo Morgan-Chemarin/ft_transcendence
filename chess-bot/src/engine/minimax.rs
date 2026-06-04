@@ -623,9 +623,10 @@ pub fn iterative_deepening(
     params.ctx.stats.cumulative_nodes = 0;
     let start = now_ms();
     for depth in 1..=max_depth {
-        if best_move.is_some() {
-            break;
-        }
+        //To enable once we have a time budget
+        // if best_move.is_some() {
+        //     break;
+        // }
         let (candidate, score) = if depth <= 2 {
             params.ctx.stats.reset();
             find_best_move(board, active_player, depth, i32::MIN, i32::MAX, params)

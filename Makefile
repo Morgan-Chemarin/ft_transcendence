@@ -1,20 +1,14 @@
-# Lancer le projet (prod)
+# Start the project with optimisations (prod) on single command
 # make
 
-# Lancer en dev (hot reload, WASM pré-buildé)
+# Start the project without the full optis and with hot reload (need wasm prebuilt)
 # make dev
 
-# Recompiler le WASM quand chess-wasm/ change
-# make wasm
-
-# Couper
+# shutdown
 # make down
 # make dev-down
 
-# Voir les logs
-# make logs
-
-# Rebuild propre depuis zéro
+# clean rebuild from scratch
 # make re
 # make dev-re
 
@@ -59,4 +53,4 @@ fclean: down
 shell-%:
 	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
 
-.PHONY: all up down re dev dev-down dev-re status logs build clean shell-% logs-%
+.PHONY: all up down re dev dev-down dev-re status logs build clean shell-%
