@@ -14,7 +14,7 @@ export function App(): JSX.Element {
 	const onBabylonClick = (e: Event) => {
       const ev = e as CustomEvent<{ x: number; y: number }>;
       console.log("babylon-click coords:", ev.detail.x, ev.detail.y);
-		worker.postMessage({ fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1" } satisfies WorkerRequest);
+		worker.postMessage({ type: "move", fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1" } satisfies WorkerRequest);
 		worker.onmessage = (e: MessageEvent<WorkerResponse>) => { console.log("Best move:", e.data.move); };
     };
     window.addEventListener("babylon-click", onBabylonClick as EventListener);

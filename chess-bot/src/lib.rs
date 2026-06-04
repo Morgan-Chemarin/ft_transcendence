@@ -1,0 +1,65 @@
+pub mod board;
+pub mod engine;
+pub mod game;
+use crate::board::cell::Color;
+use crate::board::cell::Coord;
+use board::Board;
+use board::fen::FenInfo;
+use engine::minimax::iterative_deepening;
+use engine::search_context::{SearchContext, SearchParams};
+use std::collections::HashMap;
+use wasm_bindgen::prelude::*;
+
+//Il faudra virer toutes les gates
+
+#[wasm_bindgen]
+pub struct ChessEngine {
+    ctx: SearchContext,
+    game_history: HashMap<u64, usize>,
+}
+
+// https://wasm-bindgen.github.io/wasm-bindgen/
+
+#[wasm_bindgen]
+impl ChessEngine {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        #[cfg(target_arch = "wasm32")]
+        console_error_panic_hook::set_once();
+        Self {
+            ctx: SearchContext::new(),
+            game_history: HashMap::new(),
+        }
+    }
+    pub fn find_best_move(&mut self, fen: &str) -> String {
+        let FenInfo {
+            mut board,
+            active_color,
+            halfmove_clock,
+            ..
+        } = Board::board_from_fen(fen);
+        let mut reached_depth = 0;
+        let mut params = SearchParams::new(&mut self.ctx, &self.game_history, halfmove_clock);
+        let best = iterative_deepening(
+            &mut board,
+            active_color,
+            16, // max_depth : faire une globale ?
+            &mut reached_depth,
+            0.0, // pas de timeout pour l'instant : il faut revoir le budget temps
+            &mut params,
+        );
+        best.map(|m| m.to_uci()).unwrap_or_default() //virer ce unwrap en gerant l'erreur
+    }
+
+    //apres chaque coup bot / humain, on veut call cette fonction pour garder les infos sur toute une game ou plus, a voir quand on decide de faire engine.reset()
+    pub fn register_position(&mut self, fen: &str) {
+        let FenInfo { board, .. } = Board::board_from_fen(fen);
+        *self.game_history.entry(board.hash).or_insert(0) += 1;
+    }
+
+    //a appeler sur un engine.reset()
+    pub fn new_game(&mut self) {
+        self.ctx.reset_for_new_game();
+        self.game_history.clear();
+    }
+}

@@ -1,17 +1,23 @@
-import init, { get_bot_move } from "../wasm/chess_wasm.js";
-import wasmUrl from "../wasm/chess_wasm_bg.wasm?url";
+import init, { ChessEngine } from "../wasm/chess_bot.js";
+import wasmUrl from "../wasm/chess_bot_bg.wasm?url";
 import type { WorkerRequest, WorkerResponse } from "./types.js";
 
-let isReady = false;
+let engine: ChessEngine | null = null;
 
-const wasmReady = init({ module_or_path: wasmUrl });
+const wasmReady = init({ module_or_path: wasmUrl }).then(() => {
+  engine = new ChessEngine();
+});
 
 self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
-  console.log("Worker received:", e.data.fen);
-  if (!isReady) await wasmReady;
+  if (!engine) await wasmReady;
 
-  console.log("WASM ready, calling get_bot_move...");
-  const move = get_bot_move(e.data.fen);
+  if (e.data.type === "reset") {
+    engine!.new_game();
+    return;
+  }
+
+  console.log("Worker received:", e.data.fen);
+  const move = engine!.find_best_move(e.data.fen);
   console.log("Move computed:", move);
 
   self.postMessage({ move } satisfies WorkerResponse);
