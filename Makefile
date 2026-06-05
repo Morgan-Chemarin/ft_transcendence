@@ -1,24 +1,24 @@
-# Lancer le projet (prod)
+# Start the project with optimisations (prod) on single command
 # make
 
-# Lancer en dev (hot reload, WASM pré-buildé)
+# Start the project without the full optis and with hot reload (need wasm prebuilt)
 # make dev
 
-# Recompiler le WASM quand chess-wasm/ change
-# make wasm
-
-# Couper
+# shutdown
 # make down
 # make dev-down
 
-# Voir les logs
-# make logs
-
-# Rebuild propre depuis zéro
+# clean rebuild from scratch
 # make re
 # make dev-re
 
 TERM = terminator
+
+BENCH_MAX_DEPTH   ?= 12
+BENCH_PERFT_DEPTH ?= 5
+FLAMEGRAPH_DEPTH  ?= 7
+FLAMEGRAPH_SECS   ?= 20
+BROWSER           ?= xdg-open
 
 all: up
 
@@ -59,4 +59,23 @@ fclean: down
 shell-%:
 	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
 
-.PHONY: all up down re dev dev-down dev-re status logs build clean shell-% logs-%
+test-minimax:
+	@echo '{"goog:chromeOptions":{"args":["--no-sandbox","--disable-gpu","--disable-dev-shm-usage","--no-zygote","--disable-features=ParcelBasedSharedMemory"]}}' \
+		> chess-bot/webdriver.json
+	cd chess-bot && wasm-pack test --headless --chrome; \
+		rm -f webdriver.json
+
+bench-minimax:
+	cd chess-bot && \
+		BENCH_MAX_DEPTH=$(BENCH_MAX_DEPTH) \
+		BENCH_PERFT_DEPTH=$(BENCH_PERFT_DEPTH) \
+		cargo test bench_ --profile bench-native --target x86_64-unknown-linux-gnu -- --nocapture --test-threads=1
+
+flamegraph:
+	cd chess-bot && \
+		FLAMEGRAPH_DEPTH=$(FLAMEGRAPH_DEPTH) \
+		FLAMEGRAPH_SECS=$(FLAMEGRAPH_SECS) \
+		cargo run --profile bench-native --target x86_64-unknown-linux-gnu --bin flamegraph-bench
+	@$(BROWSER) $(CURDIR)/chess-bot/flamegraph.svg
+
+.PHONY: all up down re dev dev-down dev-re status logs build clean shell-% test-minimax bench-minimax flamegraph

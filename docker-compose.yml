@@ -9,10 +9,11 @@ services:
 
   frontend:
     container_name: frontend
+    image: ft_transcendence-frontend-prod
     build:
       context: .
       dockerfile: frontend/Dockerfile.prod
     ports:
-      - "4173:4173"
+      - "5173:5173"
     depends_on:
       - backend

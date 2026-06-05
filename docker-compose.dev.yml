@@ -11,6 +11,7 @@ services:
 
   frontend:
     container_name: frontend-dev
+    image: ft_transcendence-frontend-dev
     build:
       context: .
       dockerfile: frontend/Dockerfile.dev

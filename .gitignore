@@ -2,7 +2,12 @@
 
 node_modules
 
-chess-wasm/target/
-chess-wasm/pkg/
+chess-bot/pkg/
+frontend/src/wasm/*.js
+frontend/src/wasm/*.wasm
 dist
-dist
+target
+pkg
+en.subject-1.pdf
+flamegraph.svg
+CLAUDE.md
