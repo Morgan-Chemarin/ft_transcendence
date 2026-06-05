@@ -9,7 +9,7 @@ on:
 
 jobs:
   test:
-    name: WASM Tests (Node.js)
+    name: WASM Tests (Chrome headless)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,4 +35,4 @@ jobs:
 
       - name: Run tests
         working-directory: chess-bot
-        run: wasm-pack test --node
+        run: wasm-pack test --headless --chrome

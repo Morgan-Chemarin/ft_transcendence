@@ -1,5 +1,8 @@
 pub mod board;
 pub mod engine;
+
+#[cfg(test)]
+wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
 use crate::board::cell::Color;
 use crate::board::cell::Coord;
 use board::Board;
