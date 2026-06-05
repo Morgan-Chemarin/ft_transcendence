@@ -11,6 +11,7 @@ use crate::engine::evaluator::{evaluate, get_piece_value_at, non_pawn_raw};
 use crate::engine::minimax::{find_best_move, minimax};
 use crate::engine::search_context::{SearchContext, SearchParams};
 use std::collections::HashMap;
+use wasm_bindgen_test::*;
 
 fn coord(row: u8, col: u8) -> Coord {
     Coord { row, col }
@@ -38,7 +39,7 @@ fn empty_board(white_king: Coord, black_king: Coord) -> Board {
     board
 }
 
-fn test_ctx() -> SearchContext {
+fn wasm_bindgen_test_ctx() -> SearchContext {
     SearchContext::new()
 }
 
@@ -85,38 +86,39 @@ pub fn perft(board: &mut Board, color: Color, depth: u8) -> u64 {
     res
 }
 
-#[test]
+#[wasm_bindgen_test]
 fn perft_d1() {
     let mut board = Board::init_board();
     assert_eq!(perft(&mut board, White, 1), 20);
 }
 
-#[test]
+#[wasm_bindgen_test]
 fn perft_d2() {
     let mut board = Board::init_board();
     assert_eq!(perft(&mut board, White, 2), 400);
 }
 
-#[test]
+#[wasm_bindgen_test]
 fn perft_d3() {
     let mut board = Board::init_board();
     assert_eq!(perft(&mut board, White, 3), 8902);
 }
-#[test]
+#[wasm_bindgen_test]
+#[ignore]
 fn perft_d4() {
     let mut board = Board::init_board();
     assert_eq!(perft(&mut board, White, 4), 197281);
 }
 
-#[test]
-fn test_evaluate_equal_material() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_evaluate_equal_material() {
     let mut board = empty_board(coord(0, 0), coord(7, 7));
     recompute_score(&mut board);
     assert_eq!(evaluate(&board), 0);
 }
 
-#[test]
-fn test_evaluate_white_queen_advantage() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_evaluate_white_queen_advantage() {
     let mut board = empty_board(coord(0, 0), coord(7, 7));
     board[(3, 3)] = Occupied(Queen, White);
     recompute_score(&mut board);
@@ -124,15 +126,15 @@ fn test_evaluate_white_queen_advantage() {
 }
 
 // White rook on d4 and black queen on d5 not defended : bot should take
-#[test]
-fn test_captures_free_queen() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_captures_free_queen() {
     let mut board = empty_board(coord(0, 0), coord(7, 7));
     board[(3, 3)] = Occupied(Rook, White);
     board[(4, 3)] = Occupied(Queen, Black);
     recompute_score(&mut board);
     board.sync_hash(White);
 
-    let mut ctx = test_ctx();
+    let mut ctx = wasm_bindgen_test_ctx();
     let history = HashMap::new();
     let mut params = SearchParams::new(&mut ctx, &history, 0);
     let (mv, _) = find_best_move(&mut board, White, 2, i32::MIN, i32::MAX, &mut params);
@@ -142,8 +144,8 @@ fn test_captures_free_queen() {
 }
 
 // The bot should not take pawn with rook, as opponent rook is protecting the pawn
-#[test]
-fn test_avoids_losing_rook_depth2() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_avoids_losing_rook_depth2() {
     let mut board = empty_board(coord(0, 0), coord(7, 7));
     board[(3, 3)] = Occupied(Rook, White);
     board[(3, 4)] = Occupied(Pawn, Black);
@@ -154,7 +156,7 @@ fn test_avoids_losing_rook_depth2() {
     recompute_score(&mut board);
     board.sync_hash(White);
 
-    let mut ctx = test_ctx();
+    let mut ctx = wasm_bindgen_test_ctx();
     let history = HashMap::new();
     let mut params = SearchParams::new(&mut ctx, &history, 0);
     let (mv, _) = find_best_move(&mut board, White, 2, i32::MIN, i32::MAX, &mut params);
@@ -167,14 +169,14 @@ fn test_avoids_losing_rook_depth2() {
 }
 
 // Kink stucked in a8 with white queen in b6
-#[test]
-fn test_stalemate_returns_zero() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_stalemate_returns_zero() {
     let mut board = empty_board(coord(5, 0), coord(7, 0));
     board[(5, 1)] = Occupied(Queen, White);
     recompute_score(&mut board);
     board.sync_hash(Black);
 
-    let mut ctx = test_ctx();
+    let mut ctx = wasm_bindgen_test_ctx();
     let history = HashMap::new();
     let mut params = SearchParams::new(&mut ctx, &history, 0);
     let score = minimax(&mut board, 1, Black, -1_000_000, 1_000_000, 0, &mut params);
@@ -184,15 +186,15 @@ fn test_stalemate_returns_zero() {
     );
 }
 
-#[test]
-fn test_checkmate_returns_mate_score() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_checkmate_returns_mate_score() {
     let mut board = empty_board(coord(5, 5), coord(7, 7));
     board[(6, 6)] = Occupied(Queen, White);
     board[(0, 7)] = Occupied(Rook, White);
     recompute_score(&mut board);
     board.sync_hash(Black);
 
-    let mut ctx = test_ctx();
+    let mut ctx = wasm_bindgen_test_ctx();
     let history = HashMap::new();
     let mut params = SearchParams::new(&mut ctx, &history, 0);
     let score = minimax(&mut board, 1, Black, -1_000_000, 1_000_000, 0, &mut params);

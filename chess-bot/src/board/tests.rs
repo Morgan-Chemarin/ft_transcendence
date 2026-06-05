@@ -12,6 +12,7 @@ fn gen_moves(board: &mut Board, color: &crate::board::cell::Color) -> Vec<Move> 
     generate_moves(board, color, &mut list, false);
     list.moves[..list.count].to_vec()
 }
+use wasm_bindgen_test::*;
 
 fn board_core_eq(a: &Board, b: &Board) -> bool {
     a.grid == b.grid
@@ -26,10 +27,10 @@ fn coord(row: u8, col: u8) -> Coord {
     Coord { row, col }
 }
 
-// apply / undo tests
+// apply / undo wasm_bindgen_tests
 
-#[test]
-fn test_apply_undo_regular() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_apply_undo_regular() {
     let initial = Board::init_board();
     let mut board = Board::init_board();
     let from = coord(1, 4); // e2
@@ -40,8 +41,8 @@ fn test_apply_undo_regular() {
     assert!(board_core_eq(&board, &initial));
 }
 
-#[test]
-fn test_apply_undo_capture() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_apply_undo_capture() {
     let mut board = Board::init_board();
     // Place a black pawn in d3 so the white pawn in e2 can capture
     board[(2, 3)] = Occupied(Pawn, Black);
@@ -56,8 +57,8 @@ fn test_apply_undo_capture() {
     assert!(board_core_eq(&board, &snapshot));
 }
 
-#[test]
-fn test_apply_undo_en_passant() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_apply_undo_en_passant() {
     let mut board = Board::init_board();
     // white pawn in e5 (4,4), black pawn in d5 (4,3) just moved 2 cells as first move
     board[(1, 4)] = Free; // free e2
@@ -80,8 +81,8 @@ fn test_apply_undo_en_passant() {
     assert!(board_core_eq(&board, &snapshot));
 }
 
-#[test]
-fn test_apply_undo_castle_right() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_apply_undo_castle_right() {
     let mut board = Board::init_board();
     // Free f1 and g1
     board[(0, 5)] = Free;
@@ -101,8 +102,8 @@ fn test_apply_undo_castle_right() {
     assert!(board_core_eq(&board, &snapshot));
 }
 
-#[test]
-fn test_apply_undo_castle_left() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_apply_undo_castle_left() {
     let mut board = Board::init_board();
     // Empty b1 c1 d1
     board[(0, 1)] = Free;
@@ -147,15 +148,15 @@ fn empty_board_with_kings() -> Board {
     board
 }
 
-#[test]
-fn test_king_not_exposed_initial() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_king_not_exposed_initial() {
     let board = Board::init_board();
     assert!(!is_king_exposed(&board, &White));
     assert!(!is_king_exposed(&board, &Black));
 }
 
-#[test]
-fn test_king_exposed_by_rook() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_king_exposed_by_rook() {
     let mut board = empty_board_with_kings();
     board[(7, 4)] = Free;
     board[(7, 0)] = Occupied(King, Black);
@@ -164,8 +165,8 @@ fn test_king_exposed_by_rook() {
     assert!(is_king_exposed(&board, &White));
 }
 
-#[test]
-fn test_king_exposed_by_bishop() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_king_exposed_by_bishop() {
     let mut board = empty_board_with_kings();
     board[(7, 4)] = Free;
     board[(7, 0)] = Occupied(King, Black);
@@ -174,8 +175,8 @@ fn test_king_exposed_by_bishop() {
     assert!(is_king_exposed(&board, &White));
 }
 
-#[test]
-fn test_king_exposed_by_knight() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_king_exposed_by_knight() {
     let mut board = empty_board_with_kings();
     board[(7, 4)] = Free;
     board[(7, 0)] = Occupied(King, Black);
@@ -184,8 +185,8 @@ fn test_king_exposed_by_knight() {
     assert!(is_king_exposed(&board, &White));
 }
 
-#[test]
-fn test_king_exposed_by_pawn_white() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_king_exposed_by_pawn_white() {
     let mut board = empty_board_with_kings();
     board[(7, 4)] = Free;
     board[(7, 0)] = Occupied(King, Black);
@@ -194,8 +195,8 @@ fn test_king_exposed_by_pawn_white() {
     assert!(is_king_exposed(&board, &White));
 }
 
-#[test]
-fn test_king_not_exposed_by_pawn_wrong_direction() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_king_not_exposed_by_pawn_wrong_direction() {
     let mut board = empty_board_with_kings();
     board[(7, 4)] = Free;
     board[(7, 0)] = Occupied(King, Black);
@@ -204,8 +205,8 @@ fn test_king_not_exposed_by_pawn_wrong_direction() {
     assert!(!is_king_exposed(&board, &White));
 }
 
-#[test]
-fn test_king_not_exposed_blocked_by_ally() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_king_not_exposed_blocked_by_ally() {
     let mut board = empty_board_with_kings();
     board[(7, 4)] = Free;
     board[(7, 0)] = Occupied(King, Black);
@@ -217,28 +218,28 @@ fn test_king_not_exposed_blocked_by_ally() {
 
 // generate_moves — régression
 
-#[test]
-fn test_generate_moves_initial_white() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_generate_moves_initial_white() {
     let mut board = Board::init_board();
     assert_eq!(gen_moves(&mut board, &White).len(), 20);
 }
 
-#[test]
-fn test_generate_moves_initial_black() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_generate_moves_initial_black() {
     let mut board = Board::init_board();
     assert_eq!(gen_moves(&mut board, &Black).len(), 20);
 }
 
-#[test]
-fn test_generate_moves_after_e4_black() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_generate_moves_after_e4_black() {
     let mut board = Board::init_board();
     let m = board.build_move(coord(1, 4), coord(3, 4), White);
     board.apply_move(&m, White);
     assert_eq!(gen_moves(&mut board, &Black).len(), 20);
 }
 
-#[test]
-fn test_generate_moves_stalemate() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_generate_moves_stalemate() {
     let mut board = Board::init_board();
     for r in 0..8 {
         for c in 0..8 {
@@ -272,8 +273,8 @@ fn has_move(board: &mut Board, color: &crate::board::cell::Color, from: Coord, t
         .any(|m| m.origin == from && m.dest == to)
 }
 
-#[test]
-fn test_castle_right_in_legal_moves() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_castle_right_in_legal_moves() {
     let mut board = Board::init_board();
     board[(0, 5)] = Free;
     board[(0, 6)] = Free;
@@ -281,8 +282,8 @@ fn test_castle_right_in_legal_moves() {
     assert!(has_move(&mut board, &White, coord(0, 4), coord(0, 6)));
 }
 
-#[test]
-fn test_castle_left_in_legal_moves() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_castle_left_in_legal_moves() {
     let mut board = Board::init_board();
     board[(0, 1)] = Free;
     board[(0, 2)] = Free;
@@ -291,8 +292,8 @@ fn test_castle_left_in_legal_moves() {
     assert!(has_move(&mut board, &White, coord(0, 4), coord(0, 2)));
 }
 
-#[test]
-fn test_castle_denied_through_check() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_castle_denied_through_check() {
     let mut board = Board::init_board();
     board[(0, 5)] = Free;
     board[(0, 6)] = Free;
@@ -301,8 +302,8 @@ fn test_castle_denied_through_check() {
     assert!(!has_move(&mut board, &White, coord(0, 4), coord(0, 6)));
 }
 
-#[test]
-fn test_castle_denied_king_in_check() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_castle_denied_king_in_check() {
     let mut board = Board::init_board();
     board[(0, 5)] = Free;
     board[(0, 6)] = Free;
@@ -311,8 +312,8 @@ fn test_castle_denied_king_in_check() {
     assert!(!has_move(&mut board, &White, coord(0, 4), coord(0, 6)));
 }
 
-#[test]
-fn test_castle_denied_rights_lost() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_castle_denied_rights_lost() {
     let mut board = Board::init_board();
     board[(0, 5)] = Free;
     board[(0, 6)] = Free;
@@ -324,8 +325,8 @@ fn test_castle_denied_rights_lost() {
     assert!(!has_move(&mut board, &White, coord(0, 4), coord(0, 6)));
 }
 
-#[test]
-fn test_pawn_cannot_move_straight_to_occupied() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_pawn_cannot_move_straight_to_occupied() {
     let mut board = Board::init_board();
     // pion noir en e3 bloque le pion blanc en e2
     board[(2, 4)] = Occupied(Pawn, Black);
@@ -342,8 +343,8 @@ fn test_pawn_cannot_move_straight_to_occupied() {
     );
 }
 
-#[test]
-fn test_pawn_cannot_move_diagonal_to_empty() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_pawn_cannot_move_diagonal_to_empty() {
     let mut board = Board::init_board();
     board[(2, 3)] = Free;
     let moves = gen_moves(&mut board, &White);
@@ -354,8 +355,8 @@ fn test_pawn_cannot_move_diagonal_to_empty() {
     );
 }
 
-#[test]
-fn test_pawn_double_push_blocked_by_intermediate() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_pawn_double_push_blocked_by_intermediate() {
     let mut board = Board::init_board();
     board[(2, 4)] = Occupied(Pawn, White);
     board[(1, 4)] = Free;
@@ -368,8 +369,8 @@ fn test_pawn_double_push_blocked_by_intermediate() {
     );
 }
 
-#[test]
-fn test_rook_stops_after_capture() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_rook_stops_after_capture() {
     let mut board = Board::init_board();
     for r in 0..8 {
         for c in 0..8 {
@@ -404,8 +405,8 @@ fn test_rook_stops_after_capture() {
     );
 }
 
-#[test]
-fn test_castle_rights_revoked_on_king_move() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_castle_rights_revoked_on_king_move() {
     let mut board = Board::init_board();
     board[(0, 5)] = Free;
     board[(0, 6)] = Free;
@@ -421,8 +422,8 @@ fn test_castle_rights_revoked_on_king_move() {
     );
 }
 
-#[test]
-fn test_castle_rights_revoked_on_rook_move() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_castle_rights_revoked_on_rook_move() {
     let mut board = Board::init_board();
     board[(1, 7)] = Free; // free the pawn in front of h1 rook
     board[(2, 7)] = Free;
@@ -438,8 +439,8 @@ fn test_castle_rights_revoked_on_rook_move() {
     );
 }
 
-#[test]
-fn test_castle_rights_restored_on_undo() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_castle_rights_restored_on_undo() {
     let mut board = Board::init_board();
     board[(0, 5)] = Free;
     board[(0, 6)] = Free;
@@ -467,8 +468,8 @@ fn test_castle_rights_restored_on_undo() {
 
 // --- FEN ---
 
-#[test]
-fn test_fen_initial_position() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_fen_initial_position() {
     let reference = Board::init_board();
     let fi = Board::board_from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     assert_eq!(fi.board.grid, reference.grid);
@@ -483,8 +484,8 @@ fn test_fen_initial_position() {
     assert_eq!(fi.fullmove, 1);
 }
 
-#[test]
-fn test_fen_piece_placement() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_fen_piece_placement() {
     // After 1.e4 e5
     let board =
         Board::board_from_fen("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2").board;
@@ -494,8 +495,8 @@ fn test_fen_piece_placement() {
     assert_eq!(board[(6, 4)], Free); // e7 vide
 }
 
-#[test]
-fn test_fen_castling_rights() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_fen_castling_rights() {
     let fi = Board::board_from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w kq - 0 1");
     assert_eq!(
         fi.board.white_castle,
@@ -529,30 +530,30 @@ fn test_fen_castling_rights() {
     );
 }
 
-#[test]
-fn test_fen_en_passant() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_fen_en_passant() {
     let fi = Board::board_from_fen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
     assert_eq!(fi.board.en_passant, Some(coord(2, 4))); // e3 = row 2, col 4
     assert_eq!(fi.active_color, Black);
 }
 
-#[test]
-fn test_fen_kings_tracked() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_fen_kings_tracked() {
     let fi = Board::board_from_fen("8/8/3k4/8/8/3K4/8/8 w - - 0 1");
     assert_eq!(fi.board.white_king, coord(2, 3)); // d3
     assert_eq!(fi.board.black_king, coord(5, 3)); // d6
 }
 
-#[test]
-fn test_fen_halfmove_fullmove() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_fen_halfmove_fullmove() {
     let fi = Board::board_from_fen("8/8/3k4/8/8/3K4/8/8 b - - 7 42");
     assert_eq!(fi.active_color, Black);
     assert_eq!(fi.halfmove_clock, 7);
     assert_eq!(fi.fullmove, 42);
 }
 
-#[test]
-fn test_pawn_check_blocks_unrelated_moves() {
+#[wasm_bindgen_test]
+fn wasm_bindgen_test_pawn_check_blocks_unrelated_moves() {
     // White king e1 (0,4), black pawn f2 (1,5) gives check diagonally
     // White pawn d2 (1,3) — advancing to d3 must be illegal (doesn't resolve the check)
     let mut board = empty_board_with_kings();

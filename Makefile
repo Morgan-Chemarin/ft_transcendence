@@ -53,4 +53,8 @@ fclean: down
 shell-%:
 	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
 
+test-minimax:
+	cd chess-bot && wasm-pack test --node
+
+
 .PHONY: all up down re dev dev-down dev-re status logs build clean shell-%

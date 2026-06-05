@@ -15,11 +15,20 @@ use crate::engine::search_context::{SearchContext, SearchParams, TT_SIZE};
 use crate::engine::ttentry::{TtEntry, TtFlag};
 use crate::engine::zobrist::zobrist;
 
-//on en a besoin pour le timeout mais dans l'idee on preferai se passer web_sys
+#[cfg(target_arch = "wasm32")]
 fn now_ms() -> f64 {
     web_sys::window()
         .and_then(|w| w.performance())
         .map(|p| p.now())
+        .unwrap_or(0.0)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn now_ms() -> f64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs_f64() * 1000.0)
         .unwrap_or(0.0)
 }
 
