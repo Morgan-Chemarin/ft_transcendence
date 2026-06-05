@@ -6,6 +6,9 @@ edition = "2024"
 [dependencies]
 log = "0.4.28"
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pprof = { version = "0.14", features = ["flamegraph"] }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_log = "1.0.0"
 console_error_panic_hook = "0.1"
@@ -29,3 +32,7 @@ debug = 1
 
 [dev-dependencies]
 wasm-bindgen-test = "0.3"
+
+[[bin]]
+name = "flamegraph-bench"
+path = "src/bin/flamegraph_bench.rs"

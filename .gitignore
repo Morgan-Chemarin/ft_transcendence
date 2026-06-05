@@ -8,3 +8,6 @@ frontend/src/wasm/*.wasm
 dist
 target
 pkg
+en.subject-1.pdf
+flamegraph.svg
+CLAUDE.md
