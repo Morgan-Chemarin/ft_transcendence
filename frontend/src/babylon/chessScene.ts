@@ -123,7 +123,11 @@ function setupMoveLogger(canvas: HTMLCanvasElement, scene: Scene): () => void {
     const [x, z] = pos;
     const file = String.fromCharCode(96 + x); // 1->a
     const rank = z;
-    console.log(`move: ${old_file}${old_rank}->${file}${rank}`); //print le move en console
+    if (old_file !== undefined) {
+      window.dispatchEvent(new CustomEvent("chess-move", {
+        detail: { from: `${old_file}${old_rank}`, to: `${file}${rank}` },
+      }));
+    }
     old_file = file;
     old_rank = rank;
   });

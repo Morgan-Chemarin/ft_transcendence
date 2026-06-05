@@ -3,10 +3,10 @@ pub mod engine;
 
 // Ces imports sans `pub` restent accessibles à tous les sous-modules via crate::Board,
 // crate::Color, crate::Coord — ne pas mettre de cfg guard sur ces lignes.
-use board::Board;
 use crate::board::cell::Color;
 #[allow(unused_imports)]
 use crate::board::cell::Coord;
+use board::Board;
 
 #[cfg(all(test, target_arch = "wasm32"))]
 wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
@@ -55,7 +55,7 @@ impl ChessEngine {
         let best = iterative_deepening(
             &mut board,
             active_color,
-            16, // max_depth : faire une globale ?
+            12, // max_depth : faire une globale ?
             &mut reached_depth,
             0.0, // pas de timeout : il faut revoir le budget temps
             &mut params,

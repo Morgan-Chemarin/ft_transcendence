@@ -20,15 +20,15 @@ export function App(): JSX.Element {
       console.log("Best move:", e.data.move);
     };
 
-    const onBabylonClick = (e: Event) => {
-      const ev = e as CustomEvent<{ x: number; y: number }>;
-      console.log("babylon-click coords:", ev.detail.x, ev.detail.y);
+    const onMove = (e: Event) => {
+      const { from, to } = (e as CustomEvent<{ from: string; to: string }>).detail;
+      console.log(`chess-move: ${from} -> ${to}`);
       workerRef.current?.postMessage({
         type: "move",
         fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
       } satisfies WorkerRequest);
     };
-    window.addEventListener("babylon-click", onBabylonClick as EventListener);
+    window.addEventListener("chess-move", onMove);
 
     if (!canvasRef.current) return;
     //Cancled prevent race condition between the async initChess and the effect cleanup
@@ -48,10 +48,7 @@ export function App(): JSX.Element {
     return () => {
       cancelled = true;
       if (cleanup) cleanup();
-      window.removeEventListener(
-        "babylon-click",
-        onBabylonClick as EventListener,
-      );
+      window.removeEventListener("chess-move", onMove);
       //we terminate our worker on unmount
       workerRef.current?.terminate();
       workerRef.current = null;
