@@ -12,8 +12,6 @@ use engine::search_context::{SearchContext, SearchParams};
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 
-//Il faudra virer toutes les gates
-
 #[wasm_bindgen]
 pub struct ChessEngine {
     ctx: SearchContext,
