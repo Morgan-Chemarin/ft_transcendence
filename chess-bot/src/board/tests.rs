@@ -7,6 +7,9 @@ use crate::board::cell::Piece::{Bishop, King, Knight, Pawn, Queen, Rook};
 use crate::board::is_king_exposed::is_king_exposed;
 use crate::board::moves::move_gen::generate_moves;
 use crate::board::moves::move_structs::{Move, MoveList};
+
+//To documentate
+
 fn gen_moves(board: &mut Board, color: &crate::board::cell::Color) -> Vec<Move> {
     let mut list = MoveList::new();
     generate_moves(board, color, &mut list, false);
