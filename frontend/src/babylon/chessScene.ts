@@ -67,7 +67,12 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> 
     new Vector3(3.5, 0, 3.5),
     scene,
   );
-  camera.attachControl(canvas, true); // contrôle souris : clic+glisser, molette
+  // contrôle souris : clic+glisser, molette, max zoom/dezoom
+  camera.wheelPrecision = 10;
+  camera.upperBetaLimit = Math.PI / 2;
+  camera.lowerRadiusLimit = 7;
+  camera.upperRadiusLimit = 50;
+  camera.attachControl(canvas, true); 
 
   createBoard(scene);
   await createPieces(scene);
@@ -86,7 +91,7 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> 
 
   window.addEventListener("resize", () => engine.resize());
   return () => {
-	window.addEventListener("resize", () => engine.resize());
+	window.removeEventListener("resize", () => engine.resize());
 	scene.onPointerDown = null;
     try {
       engine.stopRenderLoop();
