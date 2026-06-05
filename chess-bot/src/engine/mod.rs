@@ -9,3 +9,6 @@ pub mod zobrist;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod bench;

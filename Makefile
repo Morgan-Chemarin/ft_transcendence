@@ -59,5 +59,7 @@ test-minimax:
 	cd chess-bot && wasm-pack test --headless --chrome; \
 		rm -f webdriver.json
 
+bench-minimax:
+	cd chess-bot && BENCH_MAX_DEPTH=12 cargo test bench_find_best_move --target x86_64-unknown-linux-gnu --release -- --nocapture
 
-.PHONY: all up down re dev dev-down dev-re status logs build clean shell-% test-minimax
+.PHONY: all up down re dev dev-down dev-re status logs build clean shell-% test-minimax bench-minimax

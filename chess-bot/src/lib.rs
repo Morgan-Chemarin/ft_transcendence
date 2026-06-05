@@ -1,17 +1,28 @@
 pub mod board;
 pub mod engine;
 
-#[cfg(test)]
-wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
-use crate::board::cell::Color;
-use crate::board::cell::Coord;
+// Ces imports sans `pub` restent accessibles à tous les sous-modules via crate::Board,
+// crate::Color, crate::Coord — ne pas mettre de cfg guard sur ces lignes.
 use board::Board;
+use crate::board::cell::Color;
+#[allow(unused_imports)]
+use crate::board::cell::Coord;
+
+#[cfg(all(test, target_arch = "wasm32"))]
+wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
+
+#[cfg(target_arch = "wasm32")]
 use board::fen::FenInfo;
+#[cfg(target_arch = "wasm32")]
 use engine::minimax::iterative_deepening;
+#[cfg(target_arch = "wasm32")]
 use engine::search_context::{SearchContext, SearchParams};
+#[cfg(target_arch = "wasm32")]
 use std::collections::HashMap;
+#[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
+#[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub struct ChessEngine {
     ctx: SearchContext,
@@ -20,6 +31,7 @@ pub struct ChessEngine {
 
 // https://wasm-bindgen.github.io/wasm-bindgen/
 
+#[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 impl ChessEngine {
     #[wasm_bindgen(constructor)]
@@ -30,6 +42,7 @@ impl ChessEngine {
             game_history: HashMap::new(),
         }
     }
+
     pub fn find_best_move(&mut self, fen: &str) -> String {
         let FenInfo {
             mut board,
