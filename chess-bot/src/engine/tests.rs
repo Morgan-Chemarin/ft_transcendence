@@ -104,7 +104,6 @@ fn perft_d3() {
     assert_eq!(perft(&mut board, White, 3), 8902);
 }
 #[wasm_bindgen_test]
-#[ignore]
 fn perft_d4() {
     let mut board = Board::init_board();
     assert_eq!(perft(&mut board, White, 4), 197281);
