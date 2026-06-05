@@ -54,7 +54,10 @@ shell-%:
 	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
 
 test-minimax:
-	cd chess-bot && wasm-pack test --node
+	@echo '{"goog:chromeOptions":{"args":["--no-sandbox","--disable-gpu","--disable-dev-shm-usage","--no-zygote","--disable-features=ParcelBasedSharedMemory"]}}' \
+		> chess-bot/webdriver.json
+	cd chess-bot && wasm-pack test --headless --chrome; \
+		rm -f webdriver.json
 
 
 .PHONY: all up down re dev dev-down dev-re status logs build clean shell-% test-minimax
