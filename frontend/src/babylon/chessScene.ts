@@ -58,6 +58,7 @@ async function createPieces(scene: Scene): Promise<void> {
 function setupClickHandler(
   canvas: HTMLCanvasElement,
   scene: Scene,
+  onSelect: (pos: [number, number]) => void
 ): () => void {
 
   const handler = (evt: MouseEvent) => {
@@ -70,11 +71,12 @@ function setupClickHandler(
     {
       if (current.name.startsWith("tile_"))
         mesh = current as Mesh;
-      current = current.parent;
+        current = current.parent;
     }
 
-    if (mesh.name.startsWith("tile_"))
-        console.log(mesh.position.x, mesh.position.z);
+    if (mesh.name.startsWith("tile_")) {
+      onSelect([mesh.position.x, mesh.position.z]);
+    }
   };
 
   canvas.addEventListener("click", handler);
@@ -94,7 +96,7 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> 
     "cam",
     3 * Math.PI / 2,
     Math.PI / 4,
-    16,
+    10,
     new Vector3(4.5, 0, 4.5),
     scene,
   );
@@ -107,11 +109,20 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> 
 
   createBoard(scene);
   await createPieces(scene);
-
+  let old_file: string;
+  let old_rank: number;
   const highlightMat = new StandardMaterial("highlight", scene);
   highlightMat.diffuseColor = new Color3(1, 0.8, 0);
   highlightMat.emissiveColor = new Color3(0.3, 0.2, 0);
-  const cleanupClick = setupClickHandler(canvas, scene, highlightMat);
+  const cleanupClick = setupClickHandler(canvas, scene, (pos) => {
+    const [x, z] = pos;
+
+    const file = String.fromCharCode(96 + x); // 1->a
+    const rank = z;
+    console.log(`square = ${old_file}${old_rank}->${file}${rank}`);
+    old_file = file;
+    old_rank = rank;
+  });
   // placeholder added to test the minimal : click in babylon -> to react -> to server -> to client -> to bot
   // React want to catch THIS somewhere, so in reaction we can : ask server validation and if then it's bot turn, make the bot play
   scene.onPointerDown = () => {
