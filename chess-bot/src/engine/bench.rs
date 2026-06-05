@@ -3,7 +3,9 @@ mod bench_tests {
     use std::collections::HashMap;
     use std::time::Instant;
 
+    use super::super::tests::perft;
     use crate::Board;
+    use crate::board::cell::Color::White;
     use crate::engine::minimax::find_best_move;
     use crate::engine::search_context::{SearchContext, SearchParams};
 
@@ -18,7 +20,7 @@ mod bench_tests {
         ),
     ];
 
-    // Reads BENCH_MAX_DEPTH from env (default 16).
+    // Reads BENCH_MAX_DEPTH from env (default 12).
     // CI:    BENCH_MAX_DEPTH=5 cargo test bench_ --profile bench-native --target x86_64-unknown-linux-gnu -- --nocapture
     // Local: cargo test bench_ --profile bench-native --target x86_64-unknown-linux-gnu -- --nocapture
     #[test]
@@ -26,13 +28,13 @@ mod bench_tests {
         let max_depth: u8 = std::env::var("BENCH_MAX_DEPTH")
             .ok()
             .and_then(|v| v.parse().ok())
-            .unwrap_or(16);
+            .unwrap_or(12);
 
         for (label, fen) in POSITIONS {
             let fi = Board::board_from_fen(fen);
             println!("\n[bench] {label}  (max depth = {max_depth})");
 
-            for depth in 1u8..=max_depth {
+            for depth in 1..=max_depth {
                 let mut board = fi.board.clone();
                 let color = fi.active_color;
                 board.sync_hash(color);
@@ -53,6 +55,30 @@ mod bench_tests {
                     ctx.stats.nodes as u64 * 1000 / ms as u64,
                 );
             }
+        }
+    }
+
+    // Reads BENCH_PERFT_DEPTH from env (default 5).
+    // Depth 5 = 4 865 609 nodes from start — prend ~1s en release.
+    #[test]
+    fn bench_perft() {
+        let max_depth: u8 = std::env::var("BENCH_PERFT_DEPTH")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(5);
+
+        println!();
+        for depth in 1..=max_depth {
+            let mut board = Board::init_board();
+            let start = Instant::now();
+            let nodes = perft(&mut board, White, depth);
+            let ms = start.elapsed().as_millis().max(1);
+            println!(
+                "[bench] perft d{depth} : {:6}ms | {:8} nodes | {} nps",
+                ms,
+                nodes,
+                nodes * 1000 / ms as u64,
+            );
         }
     }
 }
