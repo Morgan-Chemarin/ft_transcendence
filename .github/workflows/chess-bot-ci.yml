@@ -2,7 +2,7 @@ name: chess-bot CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, feat/bot-tests-bench]
     paths: ["chess-bot/**"]
   pull_request:
     paths: ["chess-bot/**"]
