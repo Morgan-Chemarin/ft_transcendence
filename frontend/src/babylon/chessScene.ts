@@ -35,8 +35,10 @@ function createBoard(scene: Scene): void {
   }
 }
 
-// Fonction pour cree les pieces et les placer
-async function createPieces(scene: Scene): Promise<void> {
+// Fonction pour cree les pieces, les placer et retourner une map case -> mesh
+async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
+	const pieceMap = new Map<string, Mesh>();
+	const files = "abcdefgh";
 	const whiteMat = new StandardMaterial("White", scene);
 	whiteMat.diffuseColor = new Color3(0.9, 0.9, 0.9);
 	whiteMat.specularColor = Color3.Black();
@@ -47,12 +49,15 @@ async function createPieces(scene: Scene): Promise<void> {
 	for (let i = 1; i < 9; i++) {
 		for (let j = 1; j < 9; j++) {
 			if (i === 1 || i === 2 || i === 7 || i === 8) {
-				const piece = MeshBuilder.CreateBox(`piece_${i}_${j}`, { width: 0.4, height: 0.4, depth: 0.4 }, scene);
+				const sq = `${files[j - 1]}${i}`;
+				const piece = MeshBuilder.CreateBox(`piece_${sq}`, { width: 0.4, height: 0.4, depth: 0.4 }, scene);
 				piece.position = new Vector3(j, 0.3, i);
 				piece.material = (i === 1 || i === 2) ? whiteMat : blackMat;
+				pieceMap.set(sq, piece);
 			}
 		}
 	}
+	return pieceMap;
 }
 
 // on clique sur une case cela le prend en compte et garde mesh.position(x,z)
@@ -163,7 +168,7 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> 
   const { engine, scene } = createEngineAndScene(canvas);
   setupCamera(scene, canvas);
   createBoard(scene);
-  await createPieces(scene);
+  const _pieceMap = await createPieces(scene);
 
   const cleanupMove = setupMoveLogger(canvas, scene);
   const cleanupDispatcher = setupPointerDispatcher(scene);
