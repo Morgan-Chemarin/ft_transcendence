@@ -1,34 +1,52 @@
 import React, { useEffect, useRef } from "react";
-import { initChess } from "./babylon/chessScene";
-import type { WorkerRequest, WorkerResponse } from  "./webworker/types";
-  import ChessWorker from
-  "./webworker/chess.worker?worker";
-
+import { initChess, applyMove } from "./babylon/chessScene";
+import type { ChessInit } from "./babylon/chessScene";
+import type { WorkerRequest, WorkerResponse } from "./webworker/types";
+import ChessWorker from "./webworker/chess.worker?worker";
 
 export function App(): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   //Vite nous permet d'instancier un worker comme ceci, et d'eviter la syntax plus verbeuse new URL(...)
-  const worker = new ChessWorker();
+  // useRef pour garder le worker et la pieceMap sans déclencher de re-render
+  const workerRef = useRef<InstanceType<typeof ChessWorker> | null>(null);
+  const chessInitRef = useRef<ChessInit | null>(null);
 
   useEffect(() => {
+    workerRef.current = new ChessWorker();
+    // quand le bot répond, on applique son move visuellement
+    workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
+      const move = e.data.move;
+      console.log("Best move:", move);
+      if (!move || move.length < 4 || !chessInitRef.current) return;
+      applyMove(move.slice(0, 2), move.slice(2, 4), chessInitRef.current.pieceMap);
+    };
+
 	const onBabylonClick = (e: Event) => {
       const ev = e as CustomEvent<{ x: number; y: number }>;
-      console.log("babylon-click coords:", ev.detail.x, ev.detail.y);
-		worker.postMessage({ fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1" } satisfies WorkerRequest);
-		worker.onmessage = (e: MessageEvent<WorkerResponse>) => { console.log("Best move:", e.data.move); };
+    //   console.log("babylon-click coords:", ev.detail.x, ev.detail.y);
+      workerRef.current?.postMessage({ type: "move", fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1" } satisfies WorkerRequest);
     };
     window.addEventListener("babylon-click", onBabylonClick as EventListener);
 
 	if (!canvasRef.current) return;
-	let cleanup: (() => void) | undefined;
+	let cancelled = false;
 
 	(async () => {
-		cleanup = await initChess(canvasRef.current!);
+		const init = await initChess(canvasRef.current!);
+		if (cancelled) {
+			init.cleanup();
+		} else {
+			chessInitRef.current = init;
+		}
 	})();
 
 	return () => {
-		if (cleanup) cleanup();
+		cancelled = true;
+		chessInitRef.current?.cleanup();
+		chessInitRef.current = null;
 		window.removeEventListener("babylon-click", onBabylonClick as EventListener);
+		workerRef.current?.terminate();
+		workerRef.current = null;
 	};
   }, []);
 

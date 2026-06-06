@@ -60,6 +60,16 @@ async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
 	return pieceMap;
 }
 
+// Déplace une pièce visuellement et met à jour la map
+export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>): void {
+  const mesh = pieceMap.get(from);
+  if (!mesh) return;
+  pieceMap.get(to)?.dispose(); // capture
+  mesh.position = new Vector3(to.charCodeAt(0) - 96, 0.3, parseInt(to[1]));
+  pieceMap.set(to, mesh);
+  pieceMap.delete(from);
+}
+
 // on clique sur une case cela le prend en compte et garde mesh.position(x,z)
 function setupClickHandler(
   canvas: HTMLCanvasElement,
@@ -159,23 +169,31 @@ function setupRenderLoop(engine: Engine, scene: Scene): () => void {
   };
 }
 
+export type ChessInit = {
+  pieceMap: Map<string, Mesh>;
+  cleanup: () => void;
+};
+
 // Boucle principale
-export async function initChess(canvas: HTMLCanvasElement): Promise<() => void> {
+export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
   const { engine, scene } = createEngineAndScene(canvas);
   setupCamera(scene, canvas);
   createBoard(scene);
-  const _pieceMap = await createPieces(scene);
+  const pieceMap = await createPieces(scene);
 
   const cleanupMove = setupMoveLogger(canvas, scene);
   const cleanupDispatcher = setupPointerDispatcher(scene);
   const cleanupRender = setupRenderLoop(engine, scene);
 
-  return () => {
-    cleanupMove();
-    cleanupDispatcher();
-    cleanupRender();
-    scene.dispose();
-    engine.dispose();
+  return {
+    pieceMap,
+    cleanup: () => {
+      cleanupMove();
+      cleanupDispatcher();
+      cleanupRender();
+      scene.dispose();
+      engine.dispose();
+    },
   };
 }
 
