@@ -1,59 +1,93 @@
 import React, { useEffect, useRef } from "react";
-import { initChess } from "./babylon/chessScene";
+import { initChess, applyMove } from "./babylon/chessScene";
+import type { ChessInit } from "./babylon/chessScene";
 import type { WorkerRequest, WorkerResponse } from "./webworker/types";
 import ChessWorker from "./webworker/chess.worker?worker";
 
+// position initiale — majuscule = blanc, minuscule = noir
+const INIT_BOARD: Record<string, string> = {
+  a1:"R", b1:"N", c1:"B", d1:"Q", e1:"K", f1:"B", g1:"N", h1:"R",
+  a2:"P", b2:"P", c2:"P", d2:"P", e2:"P", f2:"P", g2:"P", h2:"P",
+  a7:"p", b7:"p", c7:"p", d7:"p", e7:"p", f7:"p", g7:"p", h7:"p",
+  a8:"r", b8:"n", c8:"b", d8:"q", e8:"k", f8:"b", g8:"n", h8:"r",
+};
+
+// construit la string FEN à partir du board logique
+function boardToFen(board: Record<string, string>): string {
+  let fen = "";
+  for (let rank = 8; rank >= 1; rank--) {
+    let empty = 0;
+    for (const file of "abcdefgh") {
+      const piece = board[`${file}${rank}`];
+      if (piece) {
+        if (empty) { fen += empty; empty = 0; }
+        fen += piece;
+      } else {
+        empty++;
+      }
+    }
+    if (empty) fen += empty;
+    if (rank > 1) fen += "/";
+  }
+  return fen + " b - - 0 1";
+}
+
 export function App(): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  // useRef keeps the worker alive even after re-renders, without triggering the rerender.
-  // without a ref, it would create a new worker (engine) on each render
+  //Vite nous permet d'instancier un worker comme ceci, et d'eviter la syntax plus verbeuse new URL(...)
+  // useRef pour garder le worker et la pieceMap sans déclencher de re-render
   const workerRef = useRef<InstanceType<typeof ChessWorker> | null>(null);
+  const chessInitRef = useRef<ChessInit | null>(null);
+  // état logique du board pour générer le FEN
+  const boardRef = useRef<Record<string, string>>({ ...INIT_BOARD });
 
   //use effect = du code avec side effects (interact with DOM, workers, timers event listeners ...)
   // It is used to execute code once React updated the DOM, and clean when the component disapear
   useEffect(() => {
-    // Once we have our worker, we can bind our ChessWorker : the WASM module
-    // and waits for FEN positions to compute moves in a background thread.
     workerRef.current = new ChessWorker();
-    // now we can plug our handler if the worker send us a msg
+    // quand le bot répond, on applique son move visuellement et on met à jour le board
     workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
-      console.log("Best move:", e.data.move);
+      const move = e.data.move;
+      console.log("Best move:", move);
+      if (!move || move.length < 4 || !chessInitRef.current) return;
+      const from = move.slice(0, 2);
+      const to = move.slice(2, 4);
+      boardRef.current[to] = boardRef.current[from];
+      delete boardRef.current[from];
+      applyMove(from, to, chessInitRef.current.pieceMap);
     };
 
-    const onMove = (e: Event) => {
+	const onChessMove = (e: Event) => {
       const { from, to } = (e as CustomEvent<{ from: string; to: string }>).detail;
-      console.log(`chess-move: ${from} -> ${to}`);
-      workerRef.current?.postMessage({
-        type: "move",
-        fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
-      } satisfies WorkerRequest);
+      // mettre à jour le board logique avec le move du joueur
+      boardRef.current[to] = boardRef.current[from];
+      delete boardRef.current[from];
+      const fen = boardToFen(boardRef.current);
+      console.log(`chess-move: ${from} -> ${to} | FEN: ${fen}`);
+      workerRef.current?.postMessage({ type: "move", fen } satisfies WorkerRequest);
     };
-    window.addEventListener("chess-move", onMove);
+    window.addEventListener("chess-move", onChessMove as EventListener);
 
-    if (!canvasRef.current) return;
-    //Cancled prevent race condition between the async initChess and the effect cleanup
-    //Thus the engine is cleaned even if the cleanup function ran first
-    let cancelled = false;
-    let cleanup: (() => void) | undefined;
+	if (!canvasRef.current) return;
+	let cancelled = false;
 
-    (async () => {
-      const fn = await initChess(canvasRef.current!);
-      if (cancelled) {
-        fn();
-      } else {
-        cleanup = fn;
-      }
-    })();
+	(async () => {
+		const init = await initChess(canvasRef.current!);
+		if (cancelled) {
+			init.cleanup();
+		} else {
+			chessInitRef.current = init;
+		}
+	})();
 
-    return () => {
-      cancelled = true;
-      if (cleanup) cleanup();
-      window.removeEventListener("chess-move", onMove);
-      //we terminate our worker on unmount
-      workerRef.current?.terminate();
-      workerRef.current = null;
-    };
-    //[] as second argument of useEffect means : run only one time at mount : otherwise it would return at each render
+	return () => {
+		cancelled = true;
+		chessInitRef.current?.cleanup();
+		chessInitRef.current = null;
+		window.removeEventListener("chess-move", onChessMove as EventListener);
+		workerRef.current?.terminate();
+		workerRef.current = null;
+	};
   }, []);
 
   return (
