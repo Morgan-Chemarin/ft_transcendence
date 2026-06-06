@@ -70,29 +70,34 @@ export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>)
   pieceMap.delete(from);
 }
 
-// on clique sur une case cela le prend en compte et garde mesh.position(x,z)
+// on clique sur une case ou une piece, retourne la position et si c'est une piece
 function setupClickHandler(
   canvas: HTMLCanvasElement,
   scene: Scene,
-  onSelect: (pos: [number, number]) => void
+  onSelect: (pos: [number, number], isPiece: boolean) => void
 ): () => void {
 
   const handler = (evt: MouseEvent) => {
     const pick = scene.pick(evt.offsetX, evt.offsetY);
     if (!pick.hit || !pick.pickedMesh) return;
 
-    let mesh = pick.pickedMesh as Mesh;
-    let current = mesh.parent;
-    while (current)
-    {
+    let found: Mesh | null = null;
+    let isPiece = false;
+    let current: any = pick.pickedMesh;
+
+    while (current) {
+      if (current.name.startsWith("piece_")) {
+        found = current as Mesh;
+        isPiece = true;
+        break; // piece prioritaire sur la tile en dessous
+      }
       if (current.name.startsWith("tile_"))
-        mesh = current as Mesh;
-        current = current.parent;
+        found = current as Mesh;
+      current = current.parent;
     }
 
-    if (mesh.name.startsWith("tile_")) {
-      onSelect([mesh.position.x, mesh.position.z]);
-    }
+    if (found)
+      onSelect([found.position.x, found.position.z], isPiece);
   };
 
   canvas.addEventListener("click", handler);
@@ -126,36 +131,30 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement): void {
   camera.attachControl(canvas, true);
 }
 
-// Gere le log des coups (deux clics = un move)
-function setupMoveLogger(canvas: HTMLCanvasElement, scene: Scene): () => void {
-  let old_file: string;
-  let old_rank: number;
-  const highlightMat = new StandardMaterial("highlight", scene);
-  highlightMat.diffuseColor = new Color3(1, 0.8, 0);
-  highlightMat.emissiveColor = new Color3(0.3, 0.2, 0);
+// Gere les deux clics joueur : 1er clic = selection piece, 2eme clic = arrivee
+function setupClickDispatcher(
+  canvas: HTMLCanvasElement,
+  scene: Scene,
+  pieceMap: Map<string, Mesh>
+): () => void {
+  let from: string = "";
 
-  return setupClickHandler(canvas, scene, (pos) => {
-    const [x, z] = pos;
-    const file = String.fromCharCode(96 + x); // 1->a
-    const rank = z;
-    console.log(`move: ${old_file}${old_rank}->${file}${rank}`); //print le move en console
-    old_file = file;
-    old_rank = rank;
+  return setupClickHandler(canvas, scene, (pos, isPiece) => {
+    const file = String.fromCharCode(96 + pos[0]); // 1->a
+    const rank = pos[1];
+    const sq = `${file}${rank}`;
+
+    if (!from) {
+      if (!isPiece) return; // premier clic doit etre sur une piece
+      from = sq;
+    } else {
+      applyMove(from, sq, pieceMap);
+      window.dispatchEvent(new CustomEvent("chess-move", { detail: { from, to: sq } }));
+      from = "";
+    }
   });
 }
 
-// placeholder added to test the minimal : click in babylon -> to react -> to server -> to client -> to bot
-// React want to catch THIS somewhere, so in reaction we can : ask server validation and if then it's bot turn, make the bot play
-function setupPointerDispatcher(scene: Scene): () => void {
-  scene.onPointerDown = () => {
-    window.dispatchEvent(
-      new CustomEvent("babylon-click", {
-        detail: { x: scene.pointerX, y: scene.pointerY },
-      }),
-    );
-  }; // recuperer cette event en react
-  return () => { scene.onPointerDown = null; };
-}
 
 // --- Boucle de rendu ---
 // resizeHandler gardé en référence pour pouvoir le retirer proprement
@@ -181,15 +180,13 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
   createBoard(scene);
   const pieceMap = await createPieces(scene);
 
-  const cleanupMove = setupMoveLogger(canvas, scene);
-  const cleanupDispatcher = setupPointerDispatcher(scene);
+  const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap);
   const cleanupRender = setupRenderLoop(engine, scene);
 
   return {
     pieceMap,
     cleanup: () => {
       cleanupMove();
-      cleanupDispatcher();
       cleanupRender();
       scene.dispose();
       engine.dispose();
