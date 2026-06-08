@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB_NAME}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     ports:
       - "5432:5432"
 
@@ -40,4 +40,6 @@ services:
 
 volumes:
   frontend_wasm:
+    name: transcendence_wasm
   postgres_data:
+    name: transcendence_postgres
