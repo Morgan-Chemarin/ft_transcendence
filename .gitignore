@@ -13,3 +13,6 @@ prisma/*.db
 chess-wasm/target/
 chess-wasm/pkg/
 dist
+en.subject-1.pdf
+CLAUDE.md
+target
