@@ -1,20 +1,120 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 datasource db {
   provider = "postgresql"
 }
 
+// We declare that Prisma must generate a Client for TypeScript : allow to use ts instead of SQL to query db
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
 }
 
-model User { 
-  id        Int      @id @default(autoincrement()) 
-  createdAt DateTime @default(now()) 
-  email     String   @unique
-  name      String?
-} 
+// Syntax :
+// @id : This is a primary key
+// each table like USER, or GAME, have :
+//  - as much column as fields
+//  - as much id / first column / lines in the db as we created USER
+//
+// @default(autoincrement()) -> PostgreSQL generate automaticaly a new ID for a new USER
+//    Postgre will reject the INSERT with an error in case of double entry
+//
+// USER Table :
+// ID | Username | email | ..
+// 1  |  jmagand | j@m.fr | ..
+// 2  |  mchemari | m@m.fr | ..
+//
+//
+// if we add a field to this struct, the table will have one more column
+//
+// ? makes the field nullable : for ex, a game with a whiteId non null but a blackid null => white was a player, and black was the bot
+// for anonymisation and RGPD, we want to prepare ou tables to be nullable without deletion
+//
+// using @unique : the db would reject any INSERT or UPDATE which would produce a doublon on that field (2 users cant have same mail)
+// The error would be P2002 and catchable in our service
+// in addition, Prisma create an index on the column itself, and allows to do a "WHERE email = " quicker
+// it simplify SQL command such as : CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
+//
+// default(false) : false if the INSERT op didnt gave a value
+//
+
+// FK = Foreign Key -> match an existing primary key of another table
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  email        String?  @unique // nullable : we do not delete our user, we anonymize it if requested : so email field must be nullable
+  passwordHash String?
+  anonymized   Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
+  createdAt    DateTime @default(now())
+  // gdprConsentAt    DateTime? // DateTime? → timestamp nullable (null = utilisateur pas encore passé par la Privacy Policy)
+  // gdprConsentAt is optional for RGPD module
+
+  // Ces lignes ne créent PAS de colonnes en base
+  // Elles déclarent des relations virtuelles : Prisma les utilise pour générer
+  // des méthodes include/select mais elles n'existent pas dans le SQL
+  gamesAsWhite Game[] @relation("WhitePlayer")
+  gamesAsBlack Game[] @relation("BlackPlayer")
+  // We want gameAsBlack and gameAsWhite to anonymize easily all games of a user requesting to be forgoten
+
+  // To discuss with mchemari and mvachon when they will be available to anticipate game stats/ history and gamification
+  // sentMessages  Message[]         @relation("Sender")
+  // friendsSent   Friendship[]      @relation("Requester")
+  // friendsRecv   Friendship[]      @relation("Receiver")
+  // refreshTokens RefreshToken[]
+  // eloHistory    EloHistory[]
+  // achievements  UserAchievement[]
+
+  // Only if i push RGPD beyond
+  // dataRequests  DataRequest[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id Int @id @default(autoincrement())
+
+  // We never want to store clear token in db : in case of leak it would allow session steal
+  // we must hash it on back side (jmagand) before sending it in db
+  tokenHash String @unique
+
+  // This ID link with our User id
+  userId Int
+
+  // @relation(fields: [userId], references: [id])
+  //   "userId dans cette table fait référence à id dans User"
+  // onDelete: Cascade
+  //   si le User est supprimé, tous ses RefreshTokens sont supprimés automatiquement
+  //   sans ça, la suppression d'un User échouerait (violation de contrainte de clé étrangère)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // We should set an expiration time ?
+  // expiresAt DateTime
+  // createdAt DateTime @default(now())
+}
+
+model Game {
+  id Int @id @default(autoincrement())
+
+  // Since we have two keys pointing to User, Prisma must name it to not confuse : one point to a first User "Whiteplayer" the other to antoher User "Blackplayer"
+  // it must match in our model the field whiteid and in User the filed id
+  // ? everywhere so either black or white player can be a bot
+  // /!\ Dans on le code on doit rejeter les deux null si on ne fait pas bot vs bot
+  whiteId Int?
+  white   User? @relation("WhitePlayer", fields: [whiteId], references: [id])
+  blackId Int?
+  black   User? @relation("BlackPlayer", fields: [blackId], references: [id])
+
+  // i deliberately didnt put any "?" here so we must set this field to :
+  // "ongoing" | "white_win" | "black_win" | "draw" | "canceled"
+  result String
+  //we could use prisma enum
+
+  // fen list ?
+  // with Move list in UCI ?
+  // or PGN but more complicated
+  // pgn          String?
+  // if we need it ..
+  // timeControl Int? -> blitz, classical ...
+  // durationSecs Int?
+  // we could do without isVsAi but it might make our code clearer and cleaner using it
+  isVsAi    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
