@@ -1,4 +1,16 @@
 services:
+  db:
+    image: postgres:18.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB_NAME}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
   backend:
     container_name: backend-dev
     build:
@@ -6,6 +18,10 @@ services:
       target: dev
     ports:
       - "3000:3000"
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+    depends_on:
+      - db
     volumes:
       - ./backend/src:/app/src # hot reload Nest
 
@@ -17,10 +33,11 @@ services:
     ports:
       - "5173:5173"
     volumes:
-      - ./frontend/src:/app/src   # hot reload Vite
-      - frontend_wasm:/app/src/wasm  # wasm compilé dans l'image, préservé du bind mount
+      - ./frontend/src:/app/src        # hot reload Vite
+      - frontend_wasm:/app/src/wasm    # wasm compilé dans l'image, préservé du bind mount
     depends_on:
       - backend
 
 volumes:
   frontend_wasm:
+  postgres_data:

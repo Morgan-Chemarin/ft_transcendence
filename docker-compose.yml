@@ -1,30 +1,43 @@
 services:
+  db:
+    image: postgres:18.4
+    restart: unless-stopped # On failure ?
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB_NAME}
+    volumes: # persistency ?
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
   backend:
     container_name: backend
     build:
-      context: ./backend
-      target: prod
+      context: ./backend # if we need the dockerfile to load surrounding stuff
+      target: prod # prevent the multi stage building ?
     ports:
-      - "3000:3000" # host:containeur
-    # depends_on:
-    #   db:
-    #     condition: service_healthy # Wait for db to be ready
-    env_file:
-      - .env
+      - "3000:3000"
     environment:
-      - DATABASE_URL=${DATABASE_URL} # Use .env variable
-    # volumes:
-    #   - ./backend:/app # local mount (hot-reload)
-    #   - /app/node_modules # Ne pas écraser node_modules du conteneur
-
-#volume bind + nomme
+      - DATABASE_URL=${DATABASE_URL}
+    depends_on:
+      - db #rename ?
+    volumes:
+      - ./backend:/app # Plus propre a faire ?
+      - /app/node_modules
 
   frontend:
     container_name: frontend
     build:
-      context: .
+      context: . # a revoir ? pour le chess-bot ? ou on bouge le chess-bot dans frontend ?
       dockerfile: frontend/Dockerfile.prod
     ports:
       - "4173:4173"
     depends_on:
       - backend
+
+  # un service a installe par Matteo : nginx
+
+# a revoir si on veut la peristence
+volumes:
+  postgres_data:
