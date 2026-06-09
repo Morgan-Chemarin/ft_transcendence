@@ -16,6 +16,7 @@ TERM = terminator
 
 BENCH_MAX_DEPTH   ?= 12
 BENCH_PERFT_DEPTH ?= 5
+QSEARCH_DEPTH     ?= 4
 FLAMEGRAPH_DEPTH  ?= 7
 FLAMEGRAPH_SECS   ?= 20
 BROWSER           ?= xdg-open
@@ -69,13 +70,24 @@ bench-minimax:
 	cd chess-bot && \
 		BENCH_MAX_DEPTH=$(BENCH_MAX_DEPTH) \
 		BENCH_PERFT_DEPTH=$(BENCH_PERFT_DEPTH) \
+		QSEARCH_DEPTH=$(QSEARCH_DEPTH) \
 		cargo test bench_ --profile bench-native --target x86_64-unknown-linux-gnu -- --nocapture --test-threads=1
 
-flamegraph:
+bench-save:
+	mkdir -p chess-bot/bench-results
+	$(MAKE) bench-minimax 2>&1 | tee chess-bot/bench-results/$(shell date +%Y%m%d_%H%M%S).txt
+
+flamegraph-gen:
 	cd chess-bot && \
 		FLAMEGRAPH_DEPTH=$(FLAMEGRAPH_DEPTH) \
 		FLAMEGRAPH_SECS=$(FLAMEGRAPH_SECS) \
 		cargo run --profile bench-native --target x86_64-unknown-linux-gnu --bin flamegraph-bench
+
+flamegraph: flamegraph-gen
 	@$(BROWSER) $(CURDIR)/chess-bot/flamegraph.svg
 
-.PHONY: all up down re dev dev-down dev-re status logs build clean shell-% test-minimax bench-minimax flamegraph
+baseline: bench-save flamegraph-gen
+	cp chess-bot/flamegraph.svg chess-bot/flamegraph-before.svg
+	@echo "Baseline saved: bench-results/ + flamegraph-before.svg"
+
+.PHONY: all up down re dev dev-down dev-re status logs build clean shell-% test-minimax bench-minimax bench-save baseline flamegraph-gen flamegraph
