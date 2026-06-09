@@ -9,6 +9,7 @@ pub struct SearchParams<'a> {
     pub game_history: &'a HashMap<u64, usize>,
     pub fifty_count: u32,
     pub null_move_allowed: bool,
+    pub qsearch_depth: i8,
 }
 
 impl<'a> SearchParams<'a> {
@@ -22,6 +23,7 @@ impl<'a> SearchParams<'a> {
             game_history,
             fifty_count,
             null_move_allowed: true,
+            qsearch_depth: 4,
         }
     }
 }

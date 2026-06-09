@@ -61,7 +61,7 @@ pub fn minimax(
 
     if depth == 0 {
         params.ctx.stats.leafs += 1;
-        return quiescence_minimax(board, alpha, beta, active_player, params.ctx, 4, ply + 1);
+        return quiescence_minimax(board, alpha, beta, active_player, params.ctx, params.qsearch_depth, ply + 1);
     }
 
     let orig_alpha = alpha;
