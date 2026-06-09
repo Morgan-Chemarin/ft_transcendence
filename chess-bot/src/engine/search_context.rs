@@ -23,7 +23,7 @@ impl<'a> SearchParams<'a> {
             game_history,
             fifty_count,
             null_move_allowed: true,
-            qsearch_depth: 99, //ilimited depth, we should remove this param if it's validated
+            qsearch_depth: 99, // 99 = unlimited depth, we should remove this param if it's validated
         }
     }
 }

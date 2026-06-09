@@ -717,10 +717,7 @@ pub fn quiescence_minimax(
     {
         let idx = (board.hash as usize) & (TT_SIZE - 1);
         let entry = ctx.tt[idx];
-        if entry.key == board.hash
-            && entry.generation == ctx.tt_generation
-            && entry.depth >= q_depth
-        {
+        if entry.key == board.hash && entry.generation == ctx.tt_generation && entry.depth == 0 {
             let s = score_from_tt(entry.score, ply as i32);
             match entry.flag {
                 TtFlag::Exact => return s,
@@ -745,7 +742,7 @@ pub fn quiescence_minimax(
                     ctx.tt[idx] = TtEntry {
                         key: board.hash,
                         score: score_to_tt(stand_pat, ply as i32),
-                        depth: q_depth,
+                        depth: 0,
                         generation: ctx.tt_generation,
                         flag: TtFlag::LowerBound,
                         best_move: None,
@@ -766,7 +763,7 @@ pub fn quiescence_minimax(
                     ctx.tt[idx] = TtEntry {
                         key: board.hash,
                         score: score_to_tt(stand_pat, ply as i32),
-                        depth: q_depth,
+                        depth: 0,
                         generation: ctx.tt_generation,
                         flag: TtFlag::UpperBound,
                         best_move: None,
@@ -796,11 +793,11 @@ pub fn quiescence_minimax(
         {
             let idx = (board.hash as usize) & (TT_SIZE - 1);
             let slot = &ctx.tt[idx];
-            if slot.key == 0 || slot.generation != ctx.tt_generation || q_depth >= slot.depth {
+            if slot.key == 0 || slot.generation != ctx.tt_generation || slot.depth == 0 {
                 ctx.tt[idx] = TtEntry {
                     key: board.hash,
                     score: score_to_tt(result, ply as i32),
-                    depth: q_depth,
+                    depth: 0,
                     generation: ctx.tt_generation,
                     flag,
                     best_move: None,
@@ -873,7 +870,7 @@ pub fn quiescence_minimax(
                         ctx.tt[idx] = TtEntry {
                             key: board.hash,
                             score: score_to_tt(alpha, ply as i32),
-                            depth: q_depth,
+                            depth: 0,
                             generation: ctx.tt_generation,
                             flag: TtFlag::LowerBound,
                             best_move: best_move_found,
@@ -898,7 +895,7 @@ pub fn quiescence_minimax(
                         ctx.tt[idx] = TtEntry {
                             key: board.hash,
                             score: score_to_tt(beta, ply as i32),
-                            depth: q_depth,
+                            depth: 0,
                             generation: ctx.tt_generation,
                             flag: TtFlag::UpperBound,
                             best_move: best_move_found,
@@ -925,11 +922,11 @@ pub fn quiescence_minimax(
     {
         let idx = (board.hash as usize) & (TT_SIZE - 1);
         let slot = &ctx.tt[idx];
-        if slot.key == 0 || slot.generation != ctx.tt_generation || q_depth >= slot.depth {
+        if slot.key == 0 || slot.generation != ctx.tt_generation || slot.depth == 0 {
             ctx.tt[idx] = TtEntry {
                 key: board.hash,
                 score: score_to_tt(result, ply as i32),
-                depth: q_depth,
+                depth: 0,
                 generation: ctx.tt_generation,
                 flag,
                 best_move: best_move_found,

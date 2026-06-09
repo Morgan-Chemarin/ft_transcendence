@@ -52,15 +52,33 @@ impl ChessEngine {
         } = Board::board_from_fen(fen);
         let mut reached_depth = 0;
         let mut params = SearchParams::new(&mut self.ctx, &self.game_history, halfmove_clock);
+        let start = js_sys::Date::now();
         let best = iterative_deepening(
             &mut board,
             active_color,
-            12, // max_depth : faire une globale ?
+            12, // on start position it takes 12 secs for the first move with depth 14
             &mut reached_depth,
-            0.0, // pas de timeout : il faut revoir le budget temps
+            0.0,
             &mut params,
         );
-        best.map(|m| m.to_uci()).unwrap_or_default() //virer ce unwrap en gerant l'erreur
+        let elapsed = js_sys::Date::now() - start;
+        let uci = best.map(|m| m.to_uci()).unwrap_or_default();
+        let mut log =
+            format!("[ChessEngine] move={uci}  depth={reached_depth}  time={elapsed:.0}ms\n");
+        let results = &params.ctx.stats.depth_results;
+        for i in 0..results.len() {
+            let (d, score, _, nodes) = results[i];
+            let delta = if i == 0 {
+                nodes
+            } else {
+                nodes.saturating_sub(results[i - 1].3)
+            };
+            log.push_str(&format!(
+                "  d{d:02}  score={score:+6}  nodes={nodes:>10}  Δ{delta}\n"
+            ));
+        }
+        web_sys::console::log_1(&log.into());
+        uci
     }
 
     //apres chaque coup bot / humain, on veut call cette fonction pour garder les infos sur toute une game ou plus, a voir quand on decide de faire engine.reset()
