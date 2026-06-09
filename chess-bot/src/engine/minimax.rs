@@ -35,6 +35,19 @@ fn now_ms() -> f64 {
 const MATE_SCORE: i32 = 1_000_000;
 const MATE_THRESHOLD: i32 = 990_000;
 
+// Swap the highest-scored move in moves[0..] to the front.
+// Scores and moves stay in sync. Called once per loop iteration.
+fn pick_best(moves: &mut [Move], scores: &mut [i32]) {
+    let mut best = 0;
+    for j in 1..moves.len() {
+        if scores[j] > scores[best] {
+            best = j;
+        }
+    }
+    moves.swap(0, best);
+    scores.swap(0, best);
+}
+
 pub fn minimax(
     board: &mut Board,
     depth: u8,
@@ -179,20 +192,25 @@ pub fn minimax(
 
     params.null_move_allowed = true;
 
+    let moves_n = moves.len();
+    let mut scores = [0i32; 256];
+    for (j, mv) in moves.iter().enumerate() {
+        scores[j] = move_order_score(
+            mv,
+            board[(mv.origin.row as usize, mv.origin.col as usize)].get_piece(),
+            killer1,
+            killer2,
+            &params.ctx.history,
+            tt_move,
+        );
+    }
+
     if active_player == Color::White {
-        moves.sort_unstable_by_key(|mv| {
-            std::cmp::Reverse(move_order_score(
-                mv,
-                board[(mv.origin.row as usize, mv.origin.col as usize)].get_piece(),
-                killer1,
-                killer2,
-                &params.ctx.history,
-                tt_move,
-            ))
-        });
         let mut max_eval = i32::MIN;
         let mut best_move_found: Option<Move> = None;
-        for (i, &m) in moves.iter().enumerate() {
+        for i in 0..moves_n {
+            pick_best(&mut moves[i..], &mut scores[i..moves_n]);
+            let m = moves[i];
             if depth == 1
                 && m.capture == Free
                 && !matches!(m.move_type, Promotion(_))
@@ -299,19 +317,11 @@ pub fn minimax(
         params.null_move_allowed = original_null;
         max_eval
     } else {
-        moves.sort_unstable_by_key(|mv| {
-            std::cmp::Reverse(move_order_score(
-                mv,
-                board[(mv.origin.row as usize, mv.origin.col as usize)].get_piece(),
-                killer1,
-                killer2,
-                &params.ctx.history,
-                tt_move,
-            ))
-        });
         let mut min_eval = i32::MAX;
         let mut best_move_found: Option<Move> = None;
-        for (i, &m) in moves.iter().enumerate() {
+        for i in 0..moves_n {
+            pick_best(&mut moves[i..], &mut scores[i..moves_n]);
+            let m = moves[i];
             if depth == 1
                 && m.capture == Free
                 && !matches!(m.move_type, Promotion(_))
@@ -485,20 +495,25 @@ pub fn find_best_move(
     let original_fifty = params.fifty_count;
     params.null_move_allowed = true;
 
+    let moves_n = moves.len();
+    let mut scores = [0i32; 256];
+    for (j, mv) in moves.iter().enumerate() {
+        scores[j] = move_order_score(
+            mv,
+            board[(mv.origin.row as usize, mv.origin.col as usize)].get_piece(),
+            killer1,
+            killer2,
+            &params.ctx.history,
+            tt_move,
+        );
+    }
+
     if active_player == Color::White {
-        moves.sort_unstable_by_key(|mv| {
-            std::cmp::Reverse(move_order_score(
-                mv,
-                board[(mv.origin.row as usize, mv.origin.col as usize)].get_piece(),
-                killer1,
-                killer2,
-                &params.ctx.history,
-                tt_move,
-            ))
-        });
         best_score = i32::MIN;
         let mut alpha = alpha;
-        for (i, &m) in moves.iter().enumerate() {
+        for i in 0..moves_n {
+            pick_best(&mut moves[i..], &mut scores[i..moves_n]);
+            let m = moves[i];
             params.fifty_count = update_fifty_count(board, &m, original_fifty);
             board.apply_move(&m, active_player);
             let gives_check = is_king_exposed(board, &opponent);
@@ -532,19 +547,11 @@ pub fn find_best_move(
             }
         }
     } else {
-        moves.sort_unstable_by_key(|mv| {
-            std::cmp::Reverse(move_order_score(
-                mv,
-                board[(mv.origin.row as usize, mv.origin.col as usize)].get_piece(),
-                killer1,
-                killer2,
-                &params.ctx.history,
-                tt_move,
-            ))
-        });
         best_score = i32::MAX;
         let mut beta = beta;
-        for (i, &m) in moves.iter().enumerate() {
+        for i in 0..moves_n {
+            pick_best(&mut moves[i..], &mut scores[i..moves_n]);
+            let m = moves[i];
             params.fifty_count = update_fifty_count(board, &m, original_fifty);
             board.apply_move(&m, active_player);
             let gives_check = is_king_exposed(board, &opponent);
