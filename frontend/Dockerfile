@@ -21,7 +21,7 @@ FROM rust:1.95-alpine AS wasm-builder
 RUN rustup target add wasm32-unknown-unknown
 RUN cargo install wasm-bindgen-cli
 WORKDIR /chess
-COPY chess-wasm/ .
+COPY chess-bot/ .
 RUN cargo build --target wasm32-unknown-unknown --release
 RUN wasm-bindgen \
     target/wasm32-unknown-unknown/release/chess_wasm.wasm \
@@ -32,7 +32,7 @@ FROM node:20-alpine
 WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm install
-# RUN React deps to add here 
+# RUN React deps to add here
 COPY frontend/ .
 COPY --from=wasm-builder /chess/pkg ./src/wasm
 EXPOSE 5173

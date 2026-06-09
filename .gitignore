@@ -13,3 +13,6 @@ flamegraph.svg
 CLAUDE.md
 bench-results/
 *.svg
+*.txt
+chess-bot/baseline/
+chess-bot/baseline/*
