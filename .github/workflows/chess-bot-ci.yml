@@ -1,0 +1,38 @@
+name: chess-bot CI
+
+on:
+  push:
+    branches: [main, dev, feat/bot-tests-bench]
+    paths: ["chess-bot/**"]
+  pull_request:
+    paths: ["chess-bot/**"]
+
+jobs:
+  test:
+    name: WASM Tests (Chrome headless)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable + wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            chess-bot/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('chess-bot/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      - name: Run tests
+        working-directory: chess-bot
+        run: wasm-pack test --headless --chrome

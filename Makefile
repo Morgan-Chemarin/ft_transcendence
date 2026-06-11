@@ -43,6 +43,7 @@ dev-re:
 
 status:
 	docker compose ps
+	docker compose ps -a
 
 logs:
 	docker compose logs -f
@@ -59,10 +60,24 @@ fclean: down
 shell-%:
 	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
 
-migrate-%:
-	cd backend && npm install && npx prisma migrate dev --name $*
+
+# --- Prisma ------
 
 check-db:
 	cd backend && npx prisma studio && xdg-open "http://localhost:5555"
 
-.PHONY: all up down re dev dev-down dev-re status logs build clean shell-% logs-%
+migrate:
+	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate dev
+
+db-shell:
+	docker compose -f docker-compose.dev.yml exec db psql -U user -d transcendence
+# Dans psql :
+# \dt             # → tables users, games, moves
+# \dT             # → enum type "GameStatus"
+# \q              # quitter
+
+
+db-reset:
+	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate reset --force
+
+.PHONY: migrate db-shell db-reset check-db all up down re dev dev-down dev-re status logs build clean shell-% logs-%

@@ -16,3 +16,8 @@ dist
 en.subject-1.pdf
 CLAUDE.md
 target
+env.local
+chess-bot/baseline
+chess-bot/bench-results
+
+*.svg
