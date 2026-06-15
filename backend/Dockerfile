@@ -5,7 +5,7 @@ RUN npm install
 COPY . .
 RUN npx prisma generate
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma migrate deploy && npm run start:dev"]
+CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db push && npm run start:dev"]
 
 FROM node:26-alpine AS prod
 WORKDIR /app
@@ -16,4 +16,4 @@ RUN npm run build
 RUN npx prisma generate
 RUN npm prune --omit=dev
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma migrate deploy && npm run start:prod"]
+CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db push && npm run start:prod"]

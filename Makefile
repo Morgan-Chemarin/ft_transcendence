@@ -64,7 +64,7 @@ shell-%:
 # --- Prisma ------
 
 check-db:
-	cd backend && npx prisma studio && xdg-open "http://localhost:5555"
+	cd backend && npx prisma studio && xdg-open "http://localhost:5555 && cd .."
 
 migrate:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate dev

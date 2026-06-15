@@ -4,8 +4,7 @@ datasource db {
 
 // We declare that Prisma must generate a Client for TypeScript : allow to use ts instead of SQL to query db
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
 }
 
 // Syntax :
