@@ -60,3 +60,29 @@ SWC (Speedy Web Compiler) is an extensible Rust-based platform that can be used 
 SWC is approximately x20 times faster than the default TypeScript compiler.
 
 
+# 🔑 Workflow
+
+DTO → Service → Controller → Module → AppModule
+
+Is the order to proceed !
+
+
+<!-- TESTS: 
+
+Register:
+curl -X POST http://localhost:3000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "Jessy",
+    "email": "jessy@test.com",
+    "password": "password1234"
+  }'
+
+Login:
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "jessy@test.com",
+    "password": "password1234"
+  }'
+ -->
