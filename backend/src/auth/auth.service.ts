@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { LoginResponseDTO } from './dto/login-res.dto';
+import bcrypt from 'bcryptjs';
 
 @Injectable()
 export class AuthService {
@@ -23,17 +24,22 @@ export class AuthService {
       throw new BadRequestException('Username or email already taken');
     }
 
+    const saltRounds = 12;
+    const hashedPassword = await bcrypt.hash(dto.password, saltRounds);
+
     const user = await this.prisma.user.create({
       data: {
         username: dto.username,
         email: dto.email,
-        passwordHash: dto.password,
+        passwordHash: hashedPassword 
       },
     });
+    
+    const { passwordHash, ...safeUser } = user;
 
     return {
       message: `${user.username} has been created`,
-      user,
+      user: safeUser,
     };
   }
 
