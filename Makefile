@@ -22,7 +22,11 @@ TERM = terminator
 
 all: up
 
-up:
+# Checks/installs local deps (npm backend+frontend, cargo chess-wasm)
+check-deps:
+	@bash scripts/check-deps.sh
+
+up: check-deps
 	docker compose up --build -d
 
 down:
@@ -31,13 +35,13 @@ down:
 re: down up
 
 # using make dev gives Vite hotreload
-dev:
+dev: check-deps
 	docker compose -f docker-compose.dev.yml up --build -d
 
 dev-down:
 	docker compose -f docker-compose.dev.yml down
 
-dev-re:
+dev-re: check-deps
 	docker compose -f docker-compose.dev.yml down -v
 	docker compose -f docker-compose.dev.yml up --build -d
 
@@ -80,4 +84,4 @@ db-shell:
 db-reset:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate reset --force
 
-.PHONY: migrate db-shell db-reset check-db all up down re dev dev-down dev-re status logs build clean shell-% logs-%
+.PHONY: migrate db-shell db-reset check-db check-deps all up down re dev dev-down dev-re status logs build clean shell-% logs-%
