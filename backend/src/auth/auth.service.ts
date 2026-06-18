@@ -2,8 +2,10 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  UnauthorizedException
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { JwtService } from '@nestjs/jwt';
 import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { LoginResponseDTO } from './dto/login-res.dto';
@@ -11,7 +13,10 @@ import bcrypt from 'bcryptjs';
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private jwtService: JwtService,
+  ) {}
 
   async register(dto: RegisterRequestDTO) {
     const existing = await this.prisma.user.findFirst({

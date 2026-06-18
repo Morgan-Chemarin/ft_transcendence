@@ -4,17 +4,15 @@
 export class LoginResponseDTO {
   id: number;
   username: string;
-//   user: UserPublicDTO;
-  // TODO: accessToken: string;
+  //   user: UserPublicDTO;
+  accessToken: string; // Needed by the front to include Authorization header for API calls
+  refreshToken: string; // Not in JSON but needed here to reach the controller (and creates HttpOnly cookie)
 }
-
-// No refresh token there because it willl be sent with httpOnly cookie (recomended)
-
 
 // TODO: In user module
 // A sub-DTO to keep things clean (Separation of Concerns)
 // class UserPublicDTO {
 //   id: number;
 //   username: string;
-  // No email, no hash, no dates
+// No email, no hash, no dates
 // }
