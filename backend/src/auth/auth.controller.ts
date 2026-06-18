@@ -10,10 +10,14 @@ import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
+import { ConfigService } from '@nestjs/config';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private authService: AuthService,
+    private configService: ConfigService,
+  ) {}
 
   @Post('register')
   register(@Body() dto: RegisterRequestDTO) {
@@ -23,21 +27,23 @@ export class AuthController {
   @Post('login')
   async login(
     @Body() dto: LoginRequestDTO,
-    @Res({ passthrough: true }) res: Response, // "passthrough" let NestJS handle JSON 
+    @Res({ passthrough: true })
+    res: Response /* "passthrough" let NestJS handle JSON  */,
   ) {
-    // Authenticate and get both tokens (Access for Auth, Refresh for persistence)
+    /* Authenticate and get both tokens (Access for Auth, Refresh for persistence) */
     const result = await this.authService.login(dto);
 
-    // The refresh token is stored in a cookie.
-    // httpOnly: true -> Prevents JS from reading this cookie, blocking XSS based attacks.
-    // sameSite: 'strict' -> Ensures the cookie is only sent for requests to our domain, blocking CSRF.
+    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_WITHOUT_UNIT');
+    /* The refresh token is stored in a cookie. */
+    /* httpOnly: true -> Prevents JS from reading this cookie, blocking XSS based attacks. */
+    /* sameSite: 'strict' -> Ensures the cookie is only sent for requests to our domain, blocking CSRF. */
     res.cookie('refreshToken', result.refreshToken, {
       httpOnly: true,
       sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // Expire in 7 days
+      maxAge: (duration as number) * 24 * 60 * 60 * 1000,
     });
 
-    // 3. Extract refreshToken from datas to keep client-side unaware
+    /* Extract refreshToken from datas to keep client-side unaware */
     const { refreshToken, ...publicData } = result;
 
     return publicData;
@@ -48,29 +54,30 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    // Retrieve the token from the protected cookie
+    /* Retrieve the token from the protected cookie */
     const refreshToken = req.cookies['refreshToken'];
 
     if (!refreshToken) {
       throw new UnauthorizedException('No refresh token');
     }
 
-    // The service verifies the token, rotates it for security, abd returns new tokens
+    /* The service verifies the token, rotates it for security, abd returns new tokens */
     const tokens = await this.authService.refreshToken(refreshToken);
 
-    // Update cookie with the new refresh token
+    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_WITHOUT_UNIT');
+    /* Update cookie with the new refresh token */
     res.cookie('refreshToken', tokens.refreshToken, {
       httpOnly: true,
       sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: (duration as number) * 24 * 60 * 60 * 1000,
     });
 
     return { accessToken: tokens.accessToken };
   }
 
   @Post('logout')
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    // Remove the cookie from the browser and invalidate the token in our db
+  async logout(@Res({ passthrough: true }) res: Response) {
+    /* Remove the cookie from the browser and invalidate the token in our db */
     res.clearCookie('refreshToken');
     return { message: 'Disconnected' };
   }
