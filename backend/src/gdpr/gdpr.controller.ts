@@ -10,8 +10,8 @@ import {
 import { GdprService } from './gdpr.service.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 
-@Controler('users')
-export class GdprControler {
+@Controller('users')
+export class GdprController {
   constructor(private readonly gdpr: GdprService) {}
 
   //Get /users/:id/gdpr -> we export data about user 'id'

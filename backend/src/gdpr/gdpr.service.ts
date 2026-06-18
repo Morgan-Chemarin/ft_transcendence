@@ -13,7 +13,7 @@ export class GdprService {
     const user = await this.prisma.user.findUnique({
       where: { id },
     });
-    if (!user) throw new NotFoundException('User ${id} not found');
+    if (!user) throw new NotFoundException(`User ${id} not found`);
     return user;
   }
 
@@ -23,8 +23,8 @@ export class GdprService {
     const user = await this.prisma.user.findUnique({
       where: { id },
       include: {
-        gameAsWhite: true,
-        gameAsBlack: true,
+        gamesAsWhite: true,
+        gamesAsBlack: true,
       },
       //if we change schemes and add more personal infos we should extend this
     });

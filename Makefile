@@ -1,23 +1,3 @@
-# Lancer le projet (prod)
-# make
-
-# Lancer en dev (hot reload, WASM pré-buildé)
-# make dev
-
-# Recompiler le WASM quand chess-wasm/ change
-# make wasm
-
-# Couper
-# make down
-# make dev-down
-
-# Voir les logs
-# make logs
-
-# Rebuild propre depuis zéro
-# make re
-# make dev-re
-
 TERM = terminator
 
 all: up
@@ -34,7 +14,7 @@ down:
 
 re: down up
 
-# using make dev gives Vite hotreload
+# using make dev gives Vite hotreload and wasm prebuilt
 dev: check-deps
 	docker compose -f docker-compose.dev.yml up --build -d
 
