@@ -1,8 +1,7 @@
+.env
 .vscode
 
-.env
-.env.local
-.vscode
+env.local
 
 # Node
 node_modules
@@ -10,14 +9,18 @@ node_modules
 # Prisma
 prisma/*.db
 
-chess-wasm/target/
-chess-wasm/pkg/
 dist
-en.subject-1.pdf
-CLAUDE.md
 target
-env.local
 chess-bot/baseline
 chess-bot/bench-results
-
+chess-bot/pkg/
+frontend/src/wasm/*.js
+frontend/src/wasm/*.wasm
+pkg
+*.pdf
+CLAUDE.md
+bench-results/
 *.svg
+*.txt
+chess-bot/baseline/
+chess-bot/baseline/*

@@ -1,3 +1,4 @@
+
 TERM = terminator
 
 all: up
@@ -43,7 +44,6 @@ fclean: down
 
 shell-%:
 	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
-
 
 # --- Prisma ------
 
