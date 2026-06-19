@@ -11,6 +11,9 @@ import { AuthService } from './auth.service';
 import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { ConfigService } from '@nestjs/config';
+import { Public } from './public.decorator';
+// Importing the interface forces TS to load the declaration merging
+import './interfaces/auth-request.interface';
 
 @Controller('auth')
 export class AuthController {
@@ -19,11 +22,13 @@ export class AuthController {
     private configService: ConfigService,
   ) {}
 
+  @Public() // No JWT needed
   @Post('register')
   register(@Body() dto: RegisterRequestDTO) {
     return this.authService.register(dto);
   }
 
+  @Public()
   @Post('login')
   async login(
     @Body() dto: LoginRequestDTO,
@@ -33,7 +38,9 @@ export class AuthController {
     /* Authenticate and get both tokens (Access for Auth, Refresh for persistence) */
     const result = await this.authService.login(dto);
 
-    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_WITHOUT_UNIT');
+    const duration = this.configService.get(
+      'JWT_REFRESH_EXPIRATION_WITHOUT_UNIT',
+    );
     /* The refresh token is stored in a cookie. */
     /* httpOnly: true -> Prevents JS from reading this cookie, blocking XSS based attacks. */
     /* sameSite: 'strict' -> Ensures the cookie is only sent for requests to our domain, blocking CSRF. */
@@ -49,6 +56,7 @@ export class AuthController {
     return publicData;
   }
 
+  @Public() // User haven´t his new accessToken
   @Post('refresh')
   async refresh(
     @Req() req: Request,
@@ -64,7 +72,9 @@ export class AuthController {
     /* The service verifies the token, rotates it for security, abd returns new tokens */
     const tokens = await this.authService.refreshToken(refreshToken);
 
-    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_WITHOUT_UNIT');
+    const duration = this.configService.get(
+      'JWT_REFRESH_EXPIRATION_WITHOUT_UNIT',
+    );
     /* Update cookie with the new refresh token */
     res.cookie('refreshToken', tokens.refreshToken, {
       httpOnly: true,
@@ -76,9 +86,17 @@ export class AuthController {
   }
 
   @Post('logout')
-  async logout(@Res({ passthrough: true }) res: Response) {
-    /* Remove the cookie from the browser and invalidate the token in our db */
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // TS knows req.user has id, email, username...
+    if (!req.user) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    const userId = req.user.id;
+
+    await this.authService.logout(userId);
+
     res.clearCookie('refreshToken');
-    return { message: 'Disconnected' };
+    return { message: `See you soon, ${req.user.username}!` }
   }
 }

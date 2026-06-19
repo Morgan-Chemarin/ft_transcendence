@@ -7,6 +7,7 @@ export class LoginResponseDTO {
   //   user: UserPublicDTO;
   accessToken: string; // Needed by the front to include Authorization header for API calls
   refreshToken: string; // Not in JSON but needed here to reach the controller (and creates HttpOnly cookie)
+  message?: string;
 }
 
 // TODO: In user module

@@ -46,7 +46,7 @@ export class AuthService {
     const { passwordHash, ...safeUser } = user;
 
     return {
-      message: `${user.username} has been created`,
+      message: `Welcome to the game ${user.username}! (Acc created)`,
       user: safeUser,
     };
   }
@@ -81,6 +81,7 @@ export class AuthService {
       username: user.username,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
+      message: `Welcome back, ${user.username}!`,
     }
   }
 
@@ -108,7 +109,6 @@ export class AuthService {
       for (const rt of user.refreshTokens) {
         const isMatch = await bcrypt.compare(refreshToken, rt.tokenHash);
         if (isMatch) {
-          isValidTokenFound = true;
           matchedTokenId = rt.id;
           break;
         }
