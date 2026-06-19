@@ -65,6 +65,8 @@ model User {
   // Only if i push RGPD beyond
   // dataRequests  DataRequest[]
   refreshTokens RefreshToken[]
+
+  // verificationTokens VerificationToken[]
 }
 
 model RefreshToken {
@@ -84,10 +86,31 @@ model RefreshToken {
   //   sans ça, la suppression d'un User échouerait (violation de contrainte de clé étrangère)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // We should set an expiration time ?
-  // expiresAt DateTime
-  // createdAt DateTime @default(now())
+  // expiresAt DateTime // Security
+  // createdAt DateTime @default(now()) // For session traceability
+
+  // // accelerates user-based search/deletion
+  // @@index([userId])
 }
+
+// enum TokenType {
+//   ACCOUNT_VALIDATION
+//   PASSWORD_RESET
+// }
+
+// model VerificationToken {
+//   type      TokenType
+//   id        Int       @id @default(autoincrement())
+//   tokenHash String    @unique
+//   createdAt DateTime  @default(now())
+//   expiresAt DateTime // token must expires (security)
+//   userId    Int
+//   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+//   @@unique([userId, type]) /* Make sure that user got only one active token at the same time 
+//   it uses upsert (in db), so when user ask for a new token, old one in db is deleted */
+//   @@index([tokenHash]) // Perf: Prisma creates index to find faster the token hash
+// }
 
 model Game {
   id Int @id @default(autoincrement())

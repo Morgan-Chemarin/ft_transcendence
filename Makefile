@@ -15,7 +15,7 @@ down:
 re: down up
 
 # using make dev gives Vite hotreload and wasm prebuilt
-dev: check-deps
+dev: check-deps migrate
 	docker compose -f docker-compose.dev.yml up --build -d
 
 dev-down:
