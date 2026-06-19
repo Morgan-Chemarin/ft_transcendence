@@ -1,13 +1,13 @@
 services:
   db:
-    container_name: postgres-dev
+    container_name: postgres
     image: postgres:17-alpine
     restart: unless-stopped
     ports:
       - "5432:5432"
     env_file: .env
     volumes:
-      - postgres_data_dev:/var/lib/postgresql
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U user -d transcendence"]
       interval: 5s
@@ -18,7 +18,7 @@ services:
       - transcendence
 
   backend:
-    container_name: backend-dev
+    container_name: backend
     build:
       context: ./backend
       target: dev
@@ -37,8 +37,8 @@ services:
       DATABASE_URL: $DATABASE_URL
 
   frontend:
-    container_name: frontend-dev
-    image: ft_transcendence-frontend-dev
+    container_name: frontend
+    image: ft_transcendence-frontend
     build:
       context: .
       dockerfile: frontend/Dockerfile.dev
@@ -54,7 +54,7 @@ services:
 
 volumes:
   frontend_wasm:
-  postgres_data_dev:
+  postgres_data:
 
 networks:
   transcendence:
