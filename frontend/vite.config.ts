@@ -8,6 +8,11 @@ export default defineConfig({
     watch: {
       usePolling: true,
     },
+    // Proxy provisoire (dev only) : le front appelle /auth (meme origine que :5173)
+    // et Vite relaie vers le backend. A remplacer par un reverse proxy nginx en prod.
+    proxy: {
+      "/auth": { target: "http://backend:3000", changeOrigin: true },
+    },
   },
   preview: {
     host: "0.0.0.0",

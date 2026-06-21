@@ -1,125 +1,33 @@
-import React, { useEffect, useRef } from "react";
-import { initChess, applyMove } from "./babylon/chessScene";
-import type { ChessInit } from "./babylon/chessScene";
-import type { WorkerRequest, WorkerResponse } from "./webworker/types";
-import ChessWorker from "./webworker/chess.worker?worker";
+import React, { useState } from "react";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { GamePage } from "./pages/GamePage";
 
-// position initiale — majuscule = blanc, minuscule = noir
-const INIT_BOARD: Record<string, string> = {
-  a1:"R", b1:"N", c1:"B", d1:"Q", e1:"K", f1:"B", g1:"N", h1:"R",
-  a2:"P", b2:"P", c2:"P", d2:"P", e2:"P", f2:"P", g2:"P", h2:"P",
-  a7:"p", b7:"p", c7:"p", d7:"p", e7:"p", f7:"p", g7:"p", h7:"p",
-  a8:"r", b8:"n", c8:"b", d8:"q", e8:"k", f8:"b", g8:"n", h8:"r",
-};
-
-// construit la string FEN à partir du board logique
-function boardToFen(board: Record<string, string>): string {
-  let fen = "";
-  for (let rank = 8; rank >= 1; rank--) {
-    let empty = 0;
-    for (const file of "abcdefgh") {
-      const piece = board[`${file}${rank}`];
-      if (piece) {
-        if (empty) { fen += empty; empty = 0; }
-        fen += piece;
-      } else {
-        empty++;
-      }
-    }
-    if (empty) fen += empty;
-    if (rank > 1) fen += "/";
-  }
-  return fen + " b - - 0 1";
-}
+// Routeur placeholder : bascule de vue via useState (0 dependance, pas d'URL reelle).
+// A migrer vers react-router si ce front devient la vraie base.
+type View = "login" | "register" | "game";
 
 export function App(): JSX.Element {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  //Vite nous permet d'instancier un worker comme ceci, et d'eviter la syntax plus verbeuse new URL(...)
-  // useRef pour garder le worker et la pieceMap sans déclencher de re-render
-  const workerRef = useRef<InstanceType<typeof ChessWorker> | null>(null);
-  const chessInitRef = useRef<ChessInit | null>(null);
-  // état logique du board pour générer le FEN
-  const boardRef = useRef<Record<string, string>>({ ...INIT_BOARD });
+  const [view, setView] = useState<View>("login");
 
-  //use effect = du code avec side effects (interact with DOM, workers, timers event listeners ...)
-  // It is used to execute code once React updated the DOM, and clean when the component disapear
-  useEffect(() => {
-    workerRef.current = new ChessWorker();
-    // quand le bot répond, on applique son move visuellement et on met à jour le board
-    workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
-      const move = e.data.move;
-      console.log("Best move:", move);
-      if (!move || move.length < 4 || !chessInitRef.current) return;
-      const from = move.slice(0, 2);
-      const to = move.slice(2, 4);
-      boardRef.current[to] = boardRef.current[from];
-      delete boardRef.current[from];
-      applyMove(from, to, chessInitRef.current.pieceMap);
-    };
-
-	const onChessMove = (e: Event) => {
-      const { from, to } = (e as CustomEvent<{ from: string; to: string }>).detail;
-      // mettre à jour le board logique avec le move du joueur
-      boardRef.current[to] = boardRef.current[from];
-      delete boardRef.current[from];
-      const fen = boardToFen(boardRef.current);
-      console.log(`chess-move: ${from} -> ${to} | FEN: ${fen}`);
-      workerRef.current?.postMessage({ type: "move", fen } satisfies WorkerRequest);
-    };
-    window.addEventListener("chess-move", onChessMove as EventListener);
-
-	if (!canvasRef.current) return;
-	let cancelled = false;
-
-	(async () => {
-		const init = await initChess(canvasRef.current!);
-		if (cancelled) {
-			init.cleanup();
-		} else {
-			chessInitRef.current = init;
-		}
-	})();
-
-	return () => {
-		cancelled = true;
-		chessInitRef.current?.cleanup();
-		chessInitRef.current = null;
-		window.removeEventListener("chess-move", onChessMove as EventListener);
-		workerRef.current?.terminate();
-		workerRef.current = null;
-	};
-  }, []);
-
-  return (
-    <div
-      style={{
-        height: "100vh",
-        background: "#1a1a1a",
-        color: "#fff",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        padding: 20,
-      }}
-    >
-      <h1>Hello World</h1>
-
-      <div
-        id="babylon-window"
-        style={{
-          width: "75vw",
-          height: "75vh",
-          borderRadius: 8,
-          overflow: "hidden",
-          boxShadow: "0 8px 32px rgba(0,0,0,0.6)",
-        }}
-      >
-        <canvas
-          id="canvas"
-          ref={canvasRef}
-          style={{ width: "100%", height: "100%", display: "block" }}
+  switch (view) {
+    case "register":
+      return (
+        <RegisterPage
+          onRegistered={() => setView("login")}
+          onGoToLogin={() => setView("login")}
         />
-      </div>
-    </div>
-  );
+      );
+    case "game":
+      return <GamePage onBack={() => setView("login")} />;
+    case "login":
+    default:
+      return (
+        <LoginPage
+          onLoggedIn={() => setView("game")}
+          onGoToRegister={() => setView("register")}
+          onPlayAsGuest={() => setView("game")}
+        />
+      );
+  }
 }

@@ -1,0 +1,54 @@
+// Helper API placeholder pour brancher le front sur l'auth backend.
+// Les appels passent par /auth (proxy Vite -> backend:3000), donc meme origine.
+
+// Lit le message d'erreur renvoye par le backend, sinon un message generique.
+async function extractError(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { message?: string | string[] };
+    if (Array.isArray(body.message)) return body.message.join(", ");
+    if (body.message) return body.message;
+  } catch {
+    // corps non-JSON, on ignore
+  }
+  return `Erreur ${res.status}`;
+}
+
+export async function register(
+  username: string,
+  email: string,
+  password: string,
+): Promise<void> {
+  const res = await fetch("/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ username, email, password }),
+  });
+  if (!res.ok) throw new Error(await extractError(res));
+}
+
+interface LoginResponse {
+  id: number;
+  username: string;
+  accessToken: string;
+}
+
+export async function login(
+  email: string,
+  password: string,
+): Promise<LoginResponse> {
+  const res = await fetch("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw new Error(await extractError(res));
+
+  const data = (await res.json()) as LoginResponse;
+  // Stockage placeholder : sert juste a afficher l'etat connecte.
+  // (pas de refresh auto ni de logout cable pour l'instant)
+  localStorage.setItem("accessToken", data.accessToken);
+  localStorage.setItem("username", data.username);
+  return data;
+}
