@@ -183,11 +183,14 @@ export class AuthService {
        2. It was revoked (logout)
        3. It was never issued by us (forged) */
       if (!matchedTokenId) {
+        await this.prisma.refreshToken.deleteMany({ // disconnect from ALL devices
+          where: { userId: payload.sub },
+        });
+
         throw new UnauthorizedException('Reused or invalid refresh token');
       }
 
-      /* ROTATION: Delete
-       Refresh token can only be used ONCE. */
+      /* ROTATION: Delete it because a refresh token can only be used ONCE. */
       await this.prisma.refreshToken.delete({
         where: { id: matchedTokenId },
       });
