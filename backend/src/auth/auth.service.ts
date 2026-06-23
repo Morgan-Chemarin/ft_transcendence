@@ -102,7 +102,6 @@ export class AuthService {
         throw new UnauthorizedException('User not found');
       }
 
-      let isValidTokenFound = false;
       let matchedTokenId: number | null = null;
 
       /* Here we loop to check if one token in base correspond to send token */
@@ -114,12 +113,13 @@ export class AuthService {
         }
       }
 
-      /* If a token is found, we delete it to prevent reuse attacks */
-      if (matchedTokenId) {
-        await this.prisma.refreshToken.delete({
-          where: { id: matchedTokenId },
-        });
+      if (!matchedTokenId) {
+        throw new UnauthorizedException('Reused or invalid refresh token');
       }
+
+      await this.prisma.refreshToken.delete({
+        where: { id: matchedTokenId },
+      });
 
       const tokens = await this.generateTokens(user.id, user.email || '');
       await this.saveRefreshToken(user.id, tokens.refreshToken);
