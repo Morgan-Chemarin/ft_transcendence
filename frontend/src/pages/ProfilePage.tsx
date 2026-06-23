@@ -58,6 +58,10 @@ function DataView({ data }: { data: MyData }): JSX.Element {
 
   return (
     <>
+      <button onClick={() => downloadJson(data)} style={downloadBtnStyle}>
+        Download (JSON)
+      </button>
+
       <h3 style={subTitleStyle}>Identity</h3>
       <dl style={dlStyle}>
         <Row label="Username" value={user.username} />
@@ -99,6 +103,20 @@ function Row({ label, value }: { label: string; value: string }): JSX.Element {
 
 function fmtDate(iso: string): string {
   return new Date(iso).toLocaleString("en-GB");
+}
+
+// Portability (GDPR Art. 20): serialize the already-loaded export and trigger a
+// download. No refetch — we reuse the data the page fetched on mount.
+function downloadJson(data: MyData): void {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "my-data.json";
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 const pageStyle: React.CSSProperties = {
@@ -153,4 +171,16 @@ const itemStyle: React.CSSProperties = {
   padding: "6px 0",
   borderBottom: "1px solid #2e2e2e",
   fontSize: 14,
+};
+
+const downloadBtnStyle: React.CSSProperties = {
+  alignSelf: "flex-start",
+  padding: "8px 14px",
+  borderRadius: 6,
+  border: "none",
+  background: "#646cff",
+  color: "#fff",
+  cursor: "pointer",
+  fontWeight: 600,
+  marginBottom: 8,
 };
