@@ -11,6 +11,10 @@ type View = "login" | "register" | "game" | "profile";
 
 export function App(): JSX.Element {
   const [view, setView] = useState<View>("login");
+  // Kept in state so the NavBar updates live after a profile rename.
+  const [username, setUsername] = useState<string | null>(
+    localStorage.getItem("username"),
+  );
 
   // A token in localStorage = logged-in user (vs guest via "Play as guest").
   const authed = !!localStorage.getItem("accessToken");
@@ -18,6 +22,7 @@ export function App(): JSX.Element {
   const logout = () => {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("username");
+    setUsername(null);
     setView("login");
   };
 
@@ -25,7 +30,10 @@ export function App(): JSX.Element {
   if (view === "login") {
     return (
       <LoginPage
-        onLoggedIn={() => setView("game")}
+        onLoggedIn={() => {
+          setUsername(localStorage.getItem("username"));
+          setView("game");
+        }}
         onGoToRegister={() => setView("register")}
         onPlayAsGuest={() => setView("game")}
       />
@@ -43,7 +51,7 @@ export function App(): JSX.Element {
   // App views: shell with NavBar when the user is logged in.
   const page =
     view === "profile" ? (
-      <ProfilePage />
+      <ProfilePage onRenamed={setUsername} />
     ) : (
       <GamePage onBack={() => setView(authed ? "profile" : "login")} />
     );
@@ -53,7 +61,7 @@ export function App(): JSX.Element {
       {authed && (
         <NavBar
           current={view}
-          username={localStorage.getItem("username")}
+          username={username}
           onNavigate={setView}
           onLogout={logout}
         />

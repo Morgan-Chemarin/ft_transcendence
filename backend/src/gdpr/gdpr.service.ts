@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 
@@ -19,9 +24,6 @@ export class GdprService {
 
   // Export of all the personal data we hold about the authenticated user.
   async exportData(id: number) {
-    // Explicit select (whitelist) rather than include + spread: we return ONLY
-    // the chosen fields, so a future sensitive column (token, 2FA secret...)
-    // won't leak by default. The internal surrogate id is intentionally omitted.
     const user = await this.prisma.user.findUnique({
       where: { id },
       select: {
@@ -44,5 +46,35 @@ export class GdprService {
       exportedAt: new Date().toISOString(),
       user,
     };
+  }
+
+  // rectification (article 16): the user can edit his username, email, but only if not taken (@unique)
+  async updateData(id: number, dto: UpdateUserDto) {
+    await this.getUserOr404(id);
+
+    try {
+      return await this.prisma.user.update({
+        where: { id },
+        data: dto,
+        select: {
+          username: true,
+          email: true,
+          anonymized: true,
+          createdAt: true,
+        },
+      });
+    } catch (e) {
+      //in case the user try to update to an already existing username / email
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        const fields = Array.isArray(e.meta?.target)
+          ? (e.meta.target as string[]).join(', ')
+          : 'username or email';
+        throw new ConflictException(`Already in use: ${fields}`);
+      }
+      throw e;
+    }
   }
 }

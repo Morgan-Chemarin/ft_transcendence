@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { getMyData } from "../api/gdpr";
-import type { MyData } from "../api/gdpr";
+import { getMyData, updateProfile } from "../api/gdpr";
+import type { MyData, ProfileFields, UpdateProfileInput } from "../api/gdpr";
 
-// Profile page — Privacy section: human-readable view of personal data (GDPR, right of access).
-// Source: GET /users/me/gdpr (the same JSON will later feed the download / portability).
-export function ProfilePage(): JSX.Element {
-  const username = localStorage.getItem("username");
+// Profile page — Privacy section: human-readable view of personal data (GDPR, right of access)
+// plus an edit form (GDPR Art. 16, rectification).
+// Source: GET /users/me/gdpr (the same JSON feeds the download / portability).
+export function ProfilePage({
+  onRenamed,
+}: {
+  onRenamed: (username: string) => void;
+}): JSX.Element {
   const [data, setData] = useState<MyData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -27,10 +31,19 @@ export function ProfilePage(): JSX.Element {
     };
   }, []);
 
+  // Merge the PATCH response back into the loaded data, and keep the rest of the
+  // app (NavBar) in sync via localStorage + onRenamed.
+  const handleSaved = (updated: ProfileFields) => {
+    setData((prev) =>
+      prev ? { ...prev, user: { ...prev.user, ...updated } } : prev,
+    );
+    localStorage.setItem("username", updated.username);
+    onRenamed(updated.username);
+  };
+
   return (
     <div style={pageStyle}>
       <h1 style={{ margin: 0 }}>Profile</h1>
-      {username && <p style={{ color: "#9aa0ff", margin: 0 }}>{username}</p>}
 
       <section style={sectionStyle}>
         <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Privacy</h2>
@@ -40,7 +53,15 @@ export function ProfilePage(): JSX.Element {
 
         {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
         {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
-        {data && <DataView data={data} />}
+        {data && (
+          <>
+            <DataView data={data} />
+            <EditProfile
+              current={{ username: data.user.username, email: data.user.email }}
+              onSaved={handleSaved}
+            />
+          </>
+        )}
       </section>
     </div>
   );
@@ -89,6 +110,67 @@ function DataView({ data }: { data: MyData }): JSX.Element {
         Exported on {fmtDate(data.exportedAt)}.
       </p>
     </>
+  );
+}
+
+function EditProfile({
+  current,
+  onSaved,
+}: {
+  current: { username: string; email: string | null };
+  onSaved: (p: ProfileFields) => void;
+}): JSX.Element {
+  const [username, setUsername] = useState(current.username);
+  const [email, setEmail] = useState(current.email ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaved(false);
+
+    // Send only the fields that actually changed.
+    const input: UpdateProfileInput = {};
+    if (username !== current.username) input.username = username;
+    if (email !== (current.email ?? "")) input.email = email;
+    if (Object.keys(input).length === 0) return;
+
+    setSaving(true);
+    try {
+      const updated = await updateProfile(input);
+      onSaved(updated);
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} style={formStyle}>
+      <h3 style={subTitleStyle}>Edit profile</h3>
+      <input
+        value={username}
+        onChange={(e) => setUsername(e.target.value)}
+        placeholder="Username"
+        style={inputStyle}
+      />
+      <input
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="Email"
+        style={inputStyle}
+      />
+      {error && <p style={{ color: "#ff6b6b", margin: 0 }}>{error}</p>}
+      {saved && <p style={{ color: "#5cd67a", margin: 0 }}>Saved.</p>}
+      <button type="submit" disabled={saving} style={saveBtnStyle}>
+        {saving ? "..." : "Save changes"}
+      </button>
+    </form>
   );
 }
 
@@ -183,4 +265,31 @@ const downloadBtnStyle: React.CSSProperties = {
   cursor: "pointer",
   fontWeight: 600,
   marginBottom: 8,
+};
+
+const formStyle: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 10,
+  maxWidth: 320,
+  marginTop: 8,
+};
+
+const inputStyle: React.CSSProperties = {
+  padding: "10px 12px",
+  borderRadius: 6,
+  border: "1px solid #555",
+  background: "#1a1a1a",
+  color: "#fff",
+};
+
+const saveBtnStyle: React.CSSProperties = {
+  alignSelf: "flex-start",
+  padding: "8px 14px",
+  borderRadius: 6,
+  border: "none",
+  background: "#646cff",
+  color: "#fff",
+  cursor: "pointer",
+  fontWeight: 600,
 };
