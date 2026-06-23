@@ -23,9 +23,16 @@ dev: check-deps
 dev-down:
 	docker compose -f docker-compose.dev.yml down
 
+# this do not erase db or wasm
 dev-re: check-deps
+	docker compose -f docker-compose.dev.yml up --build -d
+	$(MAKE) migrate
+
+# total clean : containers, volumes (db and wasm)
+dev-fclean: check-deps
 	docker compose -f docker-compose.dev.yml down -v
 	docker compose -f docker-compose.dev.yml up --build -d
+	$(MAKE) migrate
 
 status:
 	docker compose ps
@@ -49,9 +56,14 @@ shell-%:
 # --- Prisma ------
 
 check-db:
-	cd backend && npx prisma studio && xdg-open "http://localhost:5555 && cd .."
+	xdg-open http://localhost:5555 >/dev/null 2>&1 &
+	docker compose -f docker-compose.dev.yml --profile tools up studio
 
 migrate:
+	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate deploy
+
+# À lancer quand on modifie prisma/schema.prisma : crée une nouvelle migration.
+migrate-dev:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate dev
 
 db-shell:
@@ -65,4 +77,4 @@ db-shell:
 db-reset:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate reset --force
 
-.PHONY: migrate db-shell db-reset check-db check-deps all up down re dev dev-down dev-re status logs build clean shell-% logs-%
+.PHONY: migrate migrate-dev db-shell db-reset check-db check-deps all up down re dev dev-down dev-re dev-fclean status logs build clean fclean shell-%
