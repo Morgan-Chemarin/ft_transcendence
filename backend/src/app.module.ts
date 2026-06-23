@@ -8,6 +8,7 @@ import { UsersModule } from './users/users.module';
 import { GdprModule } from './gdpr/gdpr.module';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { JwtAuthGuard } from './auth/jwt-auth.guard';
     AuthModule,
     UsersModule,
     GdprModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [

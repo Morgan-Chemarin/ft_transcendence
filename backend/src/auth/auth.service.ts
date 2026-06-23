@@ -3,6 +3,7 @@ import {
   BadRequestException,
   UnauthorizedException,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
@@ -11,6 +12,8 @@ import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { LoginResponseDTO } from './dto/login-res.dto';
 import * as bcrypt from 'bcryptjs';
+import { MailService } from '../mail/mail.service';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -18,6 +21,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwtService: JwtService,
     private configService: ConfigService,
+    private mailService: MailService,
   ) {}
 
   // -- REGISTER --
@@ -32,7 +36,7 @@ export class AuthService {
       throw new BadRequestException('Username or email already taken');
     }
 
-    const saltRounds = 12; /* Actual norm */
+    const saltRounds = 12; // determines how many times the hashing algorithm runs
     const hashedPassword = await bcrypt.hash(dto.password, saltRounds);
 
     const user = await this.prisma.user.create({
@@ -43,12 +47,65 @@ export class AuthService {
       },
     });
 
+    // Creating validation token for mail
+    const verifyToken = crypto.randomBytes(32).toString('hex');
+
+    const hashedVerifyToken = await bcrypt.hash(verifyToken, 12);
+
+    await this.prisma.verificationToken.create({
+      data: {
+        tokenHash: hashedVerifyToken,
+        type: 'ACCOUNT_VALIDATION',
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24h
+        userId: user.id,
+      },
+    });
+
+    // 'user.mail!' means user.mail cant be null
+    await this.mailService.sendVerificationEmail(user.email!, verifyToken);
+
     const { passwordHash, ...safeUser } = user;
 
     return {
-      message: `Welcome to the game ${user.username}! (Acc created)`,
+      message: `Welcome, ${user.username}! Please check your email to verify your account.`,
       user: safeUser,
     };
+  }
+
+  // -- VERIFY EMAIL --
+  async verifyEmail(token: string) {
+    const validTokens = await this.prisma.verificationToken.findMany({
+      where: { type: 'ACCOUNT_VALIDATION', expiresAt: { gt: new Date() } }, // gt: greater than
+      include: { user: true },
+    });
+
+    type VerificationTokenWithUser = (typeof validTokens)[number];
+    let tokenRecord: VerificationTokenWithUser | null = null;
+    
+    for (const t of validTokens) {
+      const match = await bcrypt.compare(token, t.tokenHash);
+      if (match) {
+        tokenRecord = t;
+        break;
+      }
+    }
+
+    if (!tokenRecord) {
+      throw new BadRequestException('Invalid or expired verification token.');
+    }
+
+    // Prisma's 'update' returns the updated record.
+    await this.prisma.user.update({
+      where: { id: tokenRecord.userId },
+      data: { emailVerified: true },
+    });
+
+    // Delete the used token so it can't be reused.
+    await this.prisma.verificationToken.delete({
+      where: { id: tokenRecord.id },
+    });
+
+    return { message: 'Email successfully verified! You can now log in.' };
   }
 
   // -- LOGIN --
@@ -60,6 +117,14 @@ export class AuthService {
     /* Check if user exists and has a password (anonymized users do not) */
     if (!user || !user.passwordHash) {
       throw new NotFoundException('Invalid ids');
+    }
+
+    if (user.anonymized) {
+      throw new ForbiddenException('This account has been deleted.');
+    }
+
+    if (!user.emailVerified) {
+      throw new UnauthorizedException('Please verify your email first');
     }
 
     const isPasswordValid = await bcrypt.compare(
@@ -82,7 +147,7 @@ export class AuthService {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       message: `Welcome back, ${user.username}!`,
-    }
+    };
   }
 
   // -- REFRESH TOKEN --
@@ -94,7 +159,7 @@ export class AuthService {
       });
 
       const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
+        where: { id: payload.sub }, // 'sub' is standard JWT claim for "subject" (user ID)
         include: { refreshTokens: true },
       });
 
@@ -113,10 +178,16 @@ export class AuthService {
         }
       }
 
+      /* If the token isn't in the database, it means:
+       1. It was already used (and deleted) - possible replay attack
+       2. It was revoked (logout)
+       3. It was never issued by us (forged) */
       if (!matchedTokenId) {
         throw new UnauthorizedException('Reused or invalid refresh token');
       }
 
+      /* ROTATION: Delete
+       Refresh token can only be used ONCE. */
       await this.prisma.refreshToken.delete({
         where: { id: matchedTokenId },
       });
@@ -132,12 +203,14 @@ export class AuthService {
 
   // -- LOGOUT --
   async logout(userId: number) {
-    await this.prisma.refreshToken.deleteMany({
+    await this.prisma.refreshToken.deleteMany({ //deleteMany: disconnect from ALL devices
       where: { userId: userId },
     });
   }
 
   // -- GENERATE TOKENS --
+  /* 'private' - This method can only be called from within this class.
+  It's an internal helper, not part of the public API. */
   private async generateTokens(userId: number, email: string) {
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(

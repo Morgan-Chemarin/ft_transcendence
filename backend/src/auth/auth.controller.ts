@@ -29,6 +29,12 @@ export class AuthController {
   }
 
   @Public()
+  @Post('verify-email')
+  verifyEmail(@Body() body: { token: string }) {
+    return this.authService.verifyEmail(body.token);
+  }
+
+  @Public()
   @Post('login')
   async login(
     @Body() dto: LoginRequestDTO,
