@@ -42,6 +42,7 @@ model User {
   username     String   @unique
   email        String?  @unique // nullable : we do not delete our user, we anonymize it if requested : so email field must be nullable
   passwordHash String?
+  emailVerified Boolean @default(false)
   anonymized   Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
   createdAt    DateTime @default(now())
   // gdprConsentAt    DateTime? // DateTime? → timestamp nullable (null = utilisateur pas encore passé par la Privacy Policy)
@@ -66,7 +67,7 @@ model User {
   // dataRequests  DataRequest[]
   refreshTokens RefreshToken[]
 
-  // verificationTokens VerificationToken[]
+  verificationTokens VerificationToken[]
 }
 
 model RefreshToken {
@@ -93,24 +94,19 @@ model RefreshToken {
   // @@index([userId])
 }
 
-// enum TokenType {
-//   ACCOUNT_VALIDATION
-//   PASSWORD_RESET
-// }
+enum TokenType {
+  ACCOUNT_VALIDATION
+  PASSWORD_RESET
+}
 
-// model VerificationToken {
-//   type      TokenType
-//   id        Int       @id @default(autoincrement())
-//   tokenHash String    @unique
-//   createdAt DateTime  @default(now())
-//   expiresAt DateTime // token must expires (security)
-//   userId    Int
-//   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-//   @@unique([userId, type]) /* Make sure that user got only one active token at the same time 
-//   it uses upsert (in db), so when user ask for a new token, old one in db is deleted */
-//   @@index([tokenHash]) // Perf: Prisma creates index to find faster the token hash
-// }
+model VerificationToken {
+  type      TokenType
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  expiresAt DateTime // token must expires (security)
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
 
 model Game {
   id Int @id @default(autoincrement())
