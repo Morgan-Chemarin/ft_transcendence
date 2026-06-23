@@ -1,7 +1,7 @@
 import React from "react";
 
-// Barre de navigation affichee une fois connecte (token present).
-// Placeholder : navigation via callback, pas d'URL reelle (cf. App.tsx).
+// Navigation bar shown once logged in (token present).
+// Placeholder: navigation via callback, no real URL (see App.tsx).
 type Dest = "game" | "profile";
 
 interface NavBarProps {
@@ -23,20 +23,20 @@ export function NavBar({
 
       <div style={linksStyle}>
         <button onClick={() => onNavigate("game")} style={linkStyle(current === "game")}>
-          Jouer
+          Play
         </button>
         <button
           onClick={() => onNavigate("profile")}
           style={linkStyle(current === "profile")}
         >
-          Profil
+          Profile
         </button>
       </div>
 
       <div style={rightStyle}>
         {username && <span style={userStyle}>{username}</span>}
         <button onClick={onLogout} style={logoutStyle}>
-          Deconnexion
+          Log out
         </button>
       </div>
     </nav>

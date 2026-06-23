@@ -5,14 +5,14 @@ import { GamePage } from "./pages/GamePage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { NavBar } from "./components/NavBar";
 
-// Routeur placeholder : bascule de vue via useState (0 dependance, pas d'URL reelle).
-// A migrer vers react-router si ce front devient la vraie base.
+// Placeholder router: view switch via useState (no dependency, no real URL).
+// Migrate to react-router if this front becomes the real base.
 type View = "login" | "register" | "game" | "profile";
 
 export function App(): JSX.Element {
   const [view, setView] = useState<View>("login");
 
-  // Un token en localStorage = utilisateur connecte (vs invite via "Jouer sans compte").
+  // A token in localStorage = logged-in user (vs guest via "Play as guest").
   const authed = !!localStorage.getItem("accessToken");
 
   const logout = () => {
@@ -21,7 +21,7 @@ export function App(): JSX.Element {
     setView("login");
   };
 
-  // Vues plein ecran, hors coquille (pas encore connecte).
+  // Full-screen views, outside the shell (not logged in yet).
   if (view === "login") {
     return (
       <LoginPage
@@ -40,7 +40,7 @@ export function App(): JSX.Element {
     );
   }
 
-  // Vues applicatives : coquille avec NavBar quand l'utilisateur est connecte.
+  // App views: shell with NavBar when the user is logged in.
   const page =
     view === "profile" ? (
       <ProfilePage />

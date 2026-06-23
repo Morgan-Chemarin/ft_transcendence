@@ -107,7 +107,7 @@ model RefreshToken {
 //   userId    Int
 //   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-//   @@unique([userId, type]) /* Make sure that user got only one active token at the same time 
+//   @@unique([userId, type]) /* Make sure that user got only one active token at the same time
 //   it uses upsert (in db), so when user ask for a new token, old one in db is deleted */
 //   @@index([tokenHash]) // Perf: Prisma creates index to find faster the token hash
 // }
@@ -119,10 +119,10 @@ model Game {
   // it must match in our model the field whiteid and in User the filed id
   // ? everywhere so either black or white player can be a bot
   // /!\ Dans on le code on doit rejeter les deux null si on ne fait pas bot vs bot
-  whiteId Int?
-  white   User? @relation("WhitePlayer", fields: [whiteId], references: [id])
-  blackId Int?
-  black   User? @relation("BlackPlayer", fields: [blackId], references: [id])
+  whiteId Int
+  white   User @relation("WhitePlayer", fields: [whiteId], references: [id])
+  blackId Int
+  black   User @relation("BlackPlayer", fields: [blackId], references: [id])
 
   // i deliberately didnt put any "?" here so we must set this field to :
   // "ongoing" | "white_win" | "black_win" | "draw" | "canceled"
@@ -136,7 +136,5 @@ model Game {
   // if we need it ..
   // timeControl Int? -> blitz, classical ...
   // durationSecs Int?
-  // we could do without isVsAi but it might make our code clearer and cleaner using it
-  isVsAi    Boolean  @default(false)
   createdAt DateTime @default(now())
 }

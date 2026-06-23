@@ -1,8 +1,8 @@
-// Appels RGPD. Auth = header Bearer (cf. backend jwt.strategy :
-// ExtractJwt.fromAuthHeaderAsBearerToken). Le token est pose au login dans localStorage.
+// GDPR calls. Auth = Bearer header (see backend jwt.strategy:
+// ExtractJwt.fromAuthHeaderAsBearerToken). The token is stored at login in localStorage.
 
-// Une partie, vue depuis l'export. Selon la couleur jouee, seul l'ID de l'adversaire
-// est present (whiteId OU blackId) — cf. le select du backend (gdpr.service).
+// A game as seen from the export. Depending on the color played, only the
+// opponent's id is present (whiteId OR blackId) — see the backend select (gdpr.service).
 export interface GameRecord {
   id: number;
   result: string;
@@ -11,12 +11,10 @@ export interface GameRecord {
   blackId?: number | null;
 }
 
-// Type aligne sur GdprService.exportData. A garder synchro si le select evolue.
+// Type mirrors GdprService.exportData. Keep in sync if the select changes.
 export interface MyData {
   exportedAt: string;
-  schemaVersion: number;
   user: {
-    id: number;
     username: string;
     email: string | null;
     anonymized: boolean;
@@ -28,14 +26,14 @@ export interface MyData {
 
 export async function getMyData(): Promise<MyData> {
   const token = localStorage.getItem("accessToken");
-  if (!token) throw new Error("Non authentifie");
+  if (!token) throw new Error("Not authenticated");
 
   const res = await fetch("/users/me/gdpr", {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) {
-    if (res.status === 401) throw new Error("Session expiree, reconnecte-toi");
-    throw new Error(`Erreur ${res.status}`);
+    if (res.status === 401) throw new Error("Session expired, please log in again");
+    throw new Error(`Error ${res.status}`);
   }
   return (await res.json()) as MyData;
 }

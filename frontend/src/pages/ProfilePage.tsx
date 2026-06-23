@@ -2,8 +2,8 @@ import React, { useEffect, useState } from "react";
 import { getMyData } from "../api/gdpr";
 import type { MyData } from "../api/gdpr";
 
-// Page profil — rubrique Confidentialite : consultation lisible des donnees perso (RGPD, droit d'acces).
-// Source : GET /users/me/gdpr (le meme JSON servira plus tard au telechargement / portabilite).
+// Profile page — Privacy section: human-readable view of personal data (GDPR, right of access).
+// Source: GET /users/me/gdpr (the same JSON will later feed the download / portability).
 export function ProfilePage(): JSX.Element {
   const username = localStorage.getItem("username");
   const [data, setData] = useState<MyData | null>(null);
@@ -17,7 +17,7 @@ export function ProfilePage(): JSX.Element {
         if (!cancelled) setData(d);
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Erreur");
+        if (!cancelled) setError(e instanceof Error ? e.message : "Error");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -29,16 +29,16 @@ export function ProfilePage(): JSX.Element {
 
   return (
     <div style={pageStyle}>
-      <h1 style={{ margin: 0 }}>Profil</h1>
+      <h1 style={{ margin: 0 }}>Profile</h1>
       {username && <p style={{ color: "#9aa0ff", margin: 0 }}>{username}</p>}
 
       <section style={sectionStyle}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Confidentialite</h2>
+        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Privacy</h2>
         <p style={{ color: "#aaa", marginTop: 0 }}>
-          Les donnees personnelles que nous stockons sur toi.
+          The personal data we store about you.
         </p>
 
-        {loading && <p style={{ color: "#aaa" }}>Chargement...</p>}
+        {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
         {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
         {data && <DataView data={data} />}
       </section>
@@ -49,27 +49,26 @@ export function ProfilePage(): JSX.Element {
 function DataView({ data }: { data: MyData }): JSX.Element {
   const { user } = data;
 
-  // Vue unifiee des parties : on fusionne les deux relations (blanc/noir) en une
-  // liste, triee du plus recent au plus ancien.
+  // Unified view of games: merge both relations (white/black) into one list,
+  // sorted most recent first.
   const games = [
-    ...user.gamesAsWhite.map((g) => ({ ...g, color: "Blancs" as const })),
-    ...user.gamesAsBlack.map((g) => ({ ...g, color: "Noirs" as const })),
+    ...user.gamesAsWhite.map((g) => ({ ...g, color: "White" as const })),
+    ...user.gamesAsBlack.map((g) => ({ ...g, color: "Black" as const })),
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
     <>
-      <h3 style={subTitleStyle}>Identite</h3>
+      <h3 style={subTitleStyle}>Identity</h3>
       <dl style={dlStyle}>
-        <Row label="Identifiant" value={String(user.id)} />
-        <Row label="Nom d'utilisateur" value={user.username} />
+        <Row label="Username" value={user.username} />
         <Row label="Email" value={user.email ?? "—"} />
-        <Row label="Membre depuis" value={fmtDate(user.createdAt)} />
-        {user.anonymized && <Row label="Statut" value="Compte anonymise" />}
+        <Row label="Member since" value={fmtDate(user.createdAt)} />
+        {user.anonymized && <Row label="Status" value="Anonymized account" />}
       </dl>
 
-      <h3 style={subTitleStyle}>Parties ({games.length})</h3>
+      <h3 style={subTitleStyle}>Games ({games.length})</h3>
       {games.length === 0 ? (
-        <p style={{ color: "#aaa", margin: 0 }}>Aucune partie enregistree.</p>
+        <p style={{ color: "#aaa", margin: 0 }}>No games recorded.</p>
       ) : (
         <ul style={listStyle}>
           {games.map((g) => (
@@ -83,7 +82,7 @@ function DataView({ data }: { data: MyData }): JSX.Element {
       )}
 
       <p style={{ color: "#666", fontSize: 12, marginBottom: 0 }}>
-        Export genere le {fmtDate(data.exportedAt)} (format v{data.schemaVersion}).
+        Exported on {fmtDate(data.exportedAt)}.
       </p>
     </>
   );
@@ -99,7 +98,7 @@ function Row({ label, value }: { label: string; value: string }): JSX.Element {
 }
 
 function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleString("fr-FR");
+  return new Date(iso).toLocaleString("en-GB");
 }
 
 const pageStyle: React.CSSProperties = {

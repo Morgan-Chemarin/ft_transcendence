@@ -17,26 +17,32 @@ export class GdprService {
     return user;
   }
 
-  // GET : we want to get all infos we have about the user requesting
+  // Export of all the personal data we hold about the authenticated user.
   async exportData(id: number) {
-    await this.getUserOr404(id);
+    // Explicit select (whitelist) rather than include + spread: we return ONLY
+    // the chosen fields, so a future sensitive column (token, 2FA secret...)
+    // won't leak by default. The internal surrogate id is intentionally omitted.
     const user = await this.prisma.user.findUnique({
       where: { id },
-      include: {
-        gamesAsWhite: true,
-        gamesAsBlack: true,
+      select: {
+        username: true,
+        email: true,
+        anonymized: true,
+        createdAt: true,
+        gamesAsWhite: {
+          select: { id: true, result: true, createdAt: true, blackId: true },
+        },
+        gamesAsBlack: {
+          select: { id: true, result: true, createdAt: true, whiteId: true },
+        },
+        // if we add personal data (messages, stats...), extend this select
       },
-      //if we change schemes and add more personal infos we should extend this
     });
+    if (!user) throw new NotFoundException(`User ${id} not found`);
 
-    //we don't want to share passwordHash : it's our data, not user one
-    //we should not share secret in clear, so even give the password is not a good idea
-    // about the ! : if user is null, we will have an error : "Cannot destructure property of null".
-    const { passwordHash, ...safe } = user!;
     return {
       exportedAt: new Date().toISOString(),
-      user: safe,
+      user,
     };
-    //we destructued User, separating the passwordHash and the data we want to give
   }
 }
