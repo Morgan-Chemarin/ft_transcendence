@@ -4,6 +4,15 @@ RUN apk add --no-cache musl-dev
 RUN rustup target add wasm32-unknown-unknown
 RUN cargo install wasm-bindgen-cli --version 0.2.122
 WORKDIR /app
+# On compile d'abord uniquement les dépendances (Cargo.toml/lock + stub) pour
+# que ce layer reste en cache tant que les deps ne changent pas. Une modif de
+# chess-bot/src ne recompile alors que notre crate, pas tout l'arbre de deps.
+COPY chess-bot/Cargo.toml chess-bot/Cargo.lock ./
+RUN mkdir -p src/bin \
+    && echo '' > src/lib.rs \
+    && echo 'fn main() {}' > src/bin/flamegraph_bench.rs \
+    && cargo build --target wasm32-unknown-unknown --release \
+    && rm -rf src
 COPY chess-bot/ .
 RUN cargo build --target wasm32-unknown-unknown --release
 RUN wasm-bindgen \
