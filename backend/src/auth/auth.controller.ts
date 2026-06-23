@@ -93,16 +93,30 @@ export class AuthController {
 
   @Post('logout')
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    // TS knows req.user has id, email, username...
     if (!req.user) {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    const userId = req.user.id;
+    const refreshToken = req.cookies?.refreshToken;
 
-    await this.authService.logout(userId);
+    await this.authService.logoutDevice(req.user.id, refreshToken || '');
 
     res.clearCookie('refreshToken');
-    return { message: `See you soon, ${req.user.username}!` }
+    return { message: `See you soon, ${req.user.username}!` };
+  }
+
+  @Post('logout-all')
+  async logoutAll(
+    @Req() req: Request, 
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!req.user) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+  
+    await this.authService.logoutAll(req.user.id);
+  
+    res.clearCookie('refreshToken');
+    return { message: `Logged out from all devices, ${req.user.username}!` };
   }
 }

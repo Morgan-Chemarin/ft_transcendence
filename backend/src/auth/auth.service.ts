@@ -81,7 +81,7 @@ export class AuthService {
 
     type VerificationTokenWithUser = (typeof validTokens)[number];
     let tokenRecord: VerificationTokenWithUser | null = null;
-    
+
     for (const t of validTokens) {
       const match = await bcrypt.compare(token, t.tokenHash);
       if (match) {
@@ -183,7 +183,8 @@ export class AuthService {
        2. It was revoked (logout)
        3. It was never issued by us (forged) */
       if (!matchedTokenId) {
-        await this.prisma.refreshToken.deleteMany({ // disconnect from ALL devices
+        await this.prisma.refreshToken.deleteMany({
+          // disconnect from ALL devices
           where: { userId: payload.sub },
         });
 
@@ -204,10 +205,25 @@ export class AuthService {
     }
   }
 
-  // -- LOGOUT --
-  async logout(userId: number) {
-    await this.prisma.refreshToken.deleteMany({ //deleteMany: disconnect from ALL devices
+  // -- LOGOUT ONE DEVICE --
+  async logoutDevice(userId: number, refreshToken: string) {
+    const storedTokens = await this.prisma.refreshToken.findMany({
       where: { userId: userId },
+    });
+
+    for (const t of storedTokens) {
+      const isMatch = await bcrypt.compare(refreshToken, t.tokenHash);
+      if (isMatch) {
+        await this.prisma.refreshToken.delete({ where: { id: t.id } });
+        return;
+      }
+    }
+  }
+
+  // -- LOGOUT ALL DEVICES --
+  async logoutAll(userId: number) {
+    await this.prisma.refreshToken.deleteMany({
+      where: { userId },
     });
   }
 
