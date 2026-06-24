@@ -3,6 +3,7 @@ import { IsEmail, IsString, MinLength, IsNotEmpty } from 'class-validator';
 export class RegisterRequestDTO {
   @IsString()
   @IsNotEmpty()
+  @MinLength(3)
   username: string;
 
   @IsEmail()
