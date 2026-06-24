@@ -64,6 +64,8 @@ model User {
   refreshTokens RefreshToken[]
 
   // verificationTokens VerificationToken[]
+  friendships Friendship[]
+  friendships Friendship[]
 }
 
 model RefreshToken {
@@ -133,4 +135,14 @@ model Game {
   // timeControl Int? -> blitz, classical ...
   // durationSecs Int?
   createdAt DateTime @default(now())
+}
+
+// to preshot the friend feature in user management
+model Friendship {
+  id          Int    @id @default(autoincrement())
+  requesterId Int
+  requester   User   @relation("Requester", fields: [requesterId], references: [id], onDelete: Cascade)
+  receiverId  Int
+  receiver    User   @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  status      String // "pending" | "accepted"
 }
