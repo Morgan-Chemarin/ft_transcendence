@@ -150,6 +150,91 @@ export class AuthService {
     };
   }
 
+  // -- REQUEST PASSWORD RESET --
+  async requestPasswordReset(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+
+    if (user && !user.anonymized && user.email) {
+      // Delete all old tokens to be sure the used one is the latest
+      await this.prisma.verificationToken.deleteMany({
+        where: { userId: user.id, type: 'PASSWORD_RESET' },
+      });
+
+      const resetToken = crypto.randomBytes(32).toString('hex');
+
+      const hashedResetToken = await bcrypt.hash(resetToken, 12);
+
+      await this.prisma.verificationToken.create({
+        data: {
+          tokenHash: hashedResetToken,
+          type: 'PASSWORD_RESET',
+          expiresAt: new Date(Date.now() + 3600000), // 1h
+          userId: user.id,
+        },
+      });
+
+      await this.mailService.sendPasswordResetEmail(
+        user.email,
+        resetToken,
+      );
+    }
+
+    return {
+      message:
+        'If an account with this email exists, a reset link has been sent.',
+    };
+  }
+
+  // -- RESET PASSWORD --
+  async resetPassword(token: string, newPassword: string) {
+    const tokenRecord = await this.prisma.verificationToken.findFirst({
+      where: {
+        type: 'PASSWORD_RESET',
+        expiresAt: { gt: new Date() },
+      },
+      include: { user: true },
+    });
+  
+    if (!tokenRecord) {
+      throw new BadRequestException('Invalid or expired reset token.');
+    }
+  
+    const isValid = await bcrypt.compare(token, tokenRecord.tokenHash);
+  
+    if (!isValid) {
+      throw new BadRequestException('Invalid reset token.');
+    }
+  
+    if (tokenRecord.user.anonymized) {
+      throw new ForbiddenException('This account has been deleted.');
+    }
+  
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+  
+    try {
+      await this.prisma.$transaction([
+        this.prisma.user.update({
+          where: { id: tokenRecord.userId },
+          data: { passwordHash: hashedPassword },
+        }),
+        this.prisma.verificationToken.delete({
+          where: { id: tokenRecord.id },
+        }),
+        this.prisma.refreshToken.deleteMany({
+          where: { userId: tokenRecord.userId },
+        }),
+      ]);
+  
+    } catch (error) {
+      console.error('TRANSACTION ERROR:', error);
+      throw error;
+    }
+  
+    return {
+      message: 'Password has been successfully reset. Please log in.',
+    };
+  }
+
   // -- REFRESH TOKEN --
   async refreshToken(refreshToken: string) {
     try {

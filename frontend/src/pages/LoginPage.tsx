@@ -5,12 +5,14 @@ interface LoginPageProps {
   onLoggedIn: () => void;
   onGoToRegister: () => void;
   onPlayAsGuest: () => void;
+  onGoToForgotPassword: () => void;
 }
 
 export function LoginPage({
   onLoggedIn,
   onGoToRegister,
   onPlayAsGuest,
+  onGoToForgotPassword,
 }: LoginPageProps): JSX.Element {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -57,6 +59,14 @@ export function LoginPage({
 
         <button type="submit" disabled={loading} style={primaryBtnStyle}>
           {loading ? "..." : "Se connecter"}
+        </button>
+
+        <button
+          type="button"
+          onClick={onGoToForgotPassword}
+          style={linkBtnStyle}
+        >
+          Mot de passe oublié ?
         </button>
 
         <button type="button" onClick={onGoToRegister} style={linkBtnStyle}>

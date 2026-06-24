@@ -14,6 +14,8 @@ import { ConfigService } from '@nestjs/config';
 import { Public } from './public.decorator';
 // Importing the interface forces TS to load the declaration merging
 import './interfaces/auth-request.interface';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -32,6 +34,18 @@ export class AuthController {
   @Post('verify-email')
   verifyEmail(@Body() body: { token: string }) {
     return this.authService.verifyEmail(body.token);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  async requestPasswordReset(@Body() dto: ForgotPasswordDto) {
+    return this.authService.requestPasswordReset(dto.email);
+  }
+
+  @Public()
+  @Post('reset-password')
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto.token, dto.password);
   }
 
   @Public()
