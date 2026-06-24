@@ -77,4 +77,32 @@ export class GdprService {
       throw e;
     }
   }
+
+  //to satisfy article 17 / right to deletion, we anonymize the User
+  async anonymize(id: number) {
+    const user = await this.getUserOr404(id);
+
+    //if we already anonymized nothing todo
+    if (user.anonymized) {
+      return { status: 'already_anonymized', id };
+    }
+
+    // we need a transaction cause we update the User AND delete active sessions,
+    // both must succeed, or be rolled back. If we update user but crashed before wiping refresh token ..
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id },
+        data: {
+          username: `deleted_user_${id}`,
+          email: null,
+          passwordHash: null,
+          anonymized: true,
+        },
+      }),
+      //we shutdown all active sessions -> the confirmation might be done by mail ?
+      this.prisma.refreshToken.deleteMany({ where: { userId: id } }),
+    ]);
+
+    return { status: 'anonymized', id };
+  }
 }
