@@ -72,20 +72,11 @@ async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
       const sq = `${files[j - 1]}${i}`;
       const isWhite = i === 1 || i === 2;
 
-      // if (i === 2 || i === 7) {
-      //   // pions → modèle GLB
         const p = loadPawn(sq, scene, isWhite).then(root => {
           root.position = new Vector3(j, 0.1, i);
           pieceMap.set(sq, root);
         });
         pawnPromises.push(p);
-      // } else {
-      //   // autres pièces → boîte en attendant les autres modèles
-      //   const piece = MeshBuilder.CreateBox(`piece_${sq}`, { width: 0.4, height: 0.4, depth: 0.4 }, scene);
-      //   piece.position = new Vector3(j, 0.3, i);
-      //   piece.material = isWhite ? whiteMat : blackMat;
-      //   pieceMap.set(sq, piece);
-      // }
     }
   }
 
@@ -227,20 +218,3 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
     },
   };
 }
-
-// Est ce que le bot m'envoie directement un FEN et donc je le parse et met les pieces
-// et donc je doit garder l'ancien fen et faire la diff entre les deux pour avoir
-// le move et faire des animations ?
-
-// Babylon click = c1 + c2 (uci) /!\ promotions
-//    -> React produit FEN et valide le move
-//      -> React passe le fen et le move au worker
-//      -> Worker compute et renvoie un nouveau move (e2e4q)
-//    -> react produit FEN et valide le move
-//    => on recommence
-
-// Babylon → "player-move"{x1,z1,x2,z2} → React(chess.js valide, coords→FEN)
-//   → worker(FEN) → React(FEN→coords) → "bot-move"{x1,z1,x2,z2} → Babylon
-
-// Pour les 2 joueur contre je fait un algo different ou c'est au tour par tour ou bien
-// on fait aussi le fen pour les deux ?
