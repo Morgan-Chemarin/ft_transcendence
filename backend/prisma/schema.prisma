@@ -64,8 +64,8 @@ model User {
   refreshTokens RefreshToken[]
 
   // verificationTokens VerificationToken[]
-  friendships Friendship[]
-  friendships Friendship[]
+  friendsSent     Friendship[] @relation("Requester")
+  friendsReceived Friendship[] @relation("Receiver")
 }
 
 model RefreshToken {
