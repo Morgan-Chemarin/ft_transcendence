@@ -162,7 +162,7 @@ function setupClickHandler(
 // Engine = lien entre BabylonJS et le <canvas> HTML
 // Scene  = le "monde" 3D qui contient tous les objets
 function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scene: Scene } {
-  const engine = new Engine(canvas, true);
+  const engine = new Engine(canvas, true, { stencil: true });
   const scene = new Scene(engine);
   return { engine, scene };
 }
@@ -204,9 +204,11 @@ function setupClickDispatcher(
     highlighted = [];
   };
 
-  const setHighlight = (root: Mesh) => {
+  const setHighlight = (root: Mesh, sq: string) => {
     clearHighlight();
     highlighted = [root, ...root.getChildMeshes()].filter((m): m is Mesh => m instanceof Mesh);
+    const tile = scene.getMeshByName(`tile_${sq[1]}_${sq.charCodeAt(0) - 96}`) as Mesh | null;
+    if (tile) highlighted.push(tile);
     highlighted.forEach(m => hl.addMesh(m, new Color3(3, 3, 3)));
   };
 
@@ -219,7 +221,7 @@ function setupClickDispatcher(
       if (!isPiece) return; // premier clic doit etre sur une piece
       from = sq;
       const mesh = pieceMap.get(sq);
-      if (mesh) setHighlight(mesh);
+      if (mesh) setHighlight(mesh, sq);
     } else {
       clearHighlight();
       applyMove(from, sq, pieceMap);
