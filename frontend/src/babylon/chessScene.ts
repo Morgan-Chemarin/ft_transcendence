@@ -12,6 +12,26 @@ import {
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 
+const PIECE_MODELS: Record<string, string> = {
+  P: "/models/Pawn.glb",
+  R: "/models/Rook.glb",
+  N: "/models/Knight.glb",
+  B: "/models/Bishop.glb",
+  Q: "/models/Queen.glb",
+  K: "/models/King.glb",
+};
+
+const PIECE_SCALES: Record<string, { s: number; y: number }> = {
+  P: { s: 0.2,  y: 0.1  },
+  R: { s: 20.0, y: 0.08 },
+  N: { s: 20.0, y: 0.08 },
+  B: { s: 20.0, y: 0.08 },
+  Q: { s: 20.0, y: 0.08 },
+  K: { s: 0.2,  y: 0.08 },
+};
+
+const BACK_RANK = ["R", "N", "B", "Q", "K", "B", "N", "R"];
+
 // Crée les 64 cases du plateau en alternant deux couleurs
 function createBoard(scene: Scene): void {
   const lightBeige = new StandardMaterial("LightBeige", scene);
@@ -37,34 +57,34 @@ function createBoard(scene: Scene): void {
   }
 }
 
-// Charge pawn.glb et retourne le mesh racine renomme
-async function loadPawn(sq: string, scene: Scene, isWhite: boolean): Promise<Mesh> {
-  const result = await ImportMeshAsync("/models/pawn.glb", scene);
+async function loadPiece(
+  sq: string,
+  pieceCode: string,
+  scene: Scene,
+): Promise<{ root: Mesh; yOffset: number }> {
+  const key = pieceCode.toUpperCase();
+  const modelPath = PIECE_MODELS[key] ?? "/models/Pawn.glb";
+  const isWhite = pieceCode === key;
+  const { s, y: yOffset } = PIECE_SCALES[key] ?? { s: 1.5, y: 0.1 };
+
+  const result = await ImportMeshAsync(modelPath, scene);
   const root = result.meshes[0] as Mesh;
   root.name = `piece_${sq}`;
-  root.scaling = new Vector3(1.5, 1.5, 1.5);
+  root.scaling = new Vector3(s, s, s);
+  if (!isWhite) root.rotation.y = Math.PI;
 
-  // coloriser via le premier mesh enfant qui a un materiau
-  const mat = new StandardMaterial(`pawnMat_${sq}`, scene);
+  const mat = new StandardMaterial(`pieceMat_${sq}`, scene);
   mat.diffuseColor = isWhite ? new Color3(0.9, 0.9, 0.9) : new Color3(0.4, 0.4, 0.4);
   mat.specularColor = Color3.Black();
   result.meshes.forEach(m => { m.material = mat; });
 
-  return root;
+  return { root, yOffset };
 }
 
-// Fonction pour cree les pieces, les placer et retourner une map case -> mesh
 async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
   const pieceMap = new Map<string, Mesh>();
   const files = "abcdefgh";
-  const whiteMat = new StandardMaterial("White", scene);
-  whiteMat.diffuseColor = new Color3(0.9, 0.9, 0.9);
-  whiteMat.specularColor = Color3.Black();
-  const blackMat = new StandardMaterial("Black", scene);
-  blackMat.diffuseColor = new Color3(0.3, 0.3, 0.3);
-  blackMat.specularColor = Color3.Black();
-
-  const pawnPromises: Promise<void>[] = [];
+  const promises: Promise<void>[] = [];
 
   for (let i = 1; i < 9; i++) {
     for (let j = 1; j < 9; j++) {
@@ -72,15 +92,22 @@ async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
       const sq = `${files[j - 1]}${i}`;
       const isWhite = i === 1 || i === 2;
 
-        const p = loadPawn(sq, scene, isWhite).then(root => {
-          root.position = new Vector3(j, 0.1, i);
+      const base = (i === 2 || i === 7) ? "P" : BACK_RANK[j - 1];
+      const pieceCode = isWhite ? base : base.toLowerCase();
+
+      const p = loadPiece(sq, pieceCode, scene)
+        .then(({ root, yOffset }) => {
+          root.position = new Vector3(j, yOffset, i);
           pieceMap.set(sq, root);
+        })
+        .catch((err: unknown) => {
+          console.error(`Failed to load piece ${pieceCode} at ${sq}:`, err);
         });
-        pawnPromises.push(p);
+      promises.push(p);
     }
   }
 
-  await Promise.all(pawnPromises);
+  await Promise.all(promises);
   return pieceMap;
 }
 
