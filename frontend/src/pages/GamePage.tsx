@@ -93,7 +93,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   return (
     <div
       style={{
-        height: "100vh",
+        height: "100%",
         background: "#1a1a1a",
         color: "#fff",
         display: "flex",

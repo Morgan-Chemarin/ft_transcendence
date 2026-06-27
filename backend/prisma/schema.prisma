@@ -55,19 +55,19 @@ model User {
   gamesAsBlack Game[] @relation("BlackPlayer")
   // We want gameAsBlack and gameAsWhite to anonymize easily all games of a user requesting to be forgoten
 
-  // To discuss with mchemari and mvachon when they will be available to anticipate game stats/ history and gamification
+  // To discuss with mchemari and mvachon to anticipate game stats/ history and gamification
   // sentMessages  Message[]         @relation("Sender")
   // friendsSent   Friendship[]      @relation("Requester")
   // friendsRecv   Friendship[]      @relation("Receiver")
-  // refreshTokens RefreshToken[]
   // eloHistory    EloHistory[]
   // achievements  UserAchievement[]
 
-  // Only if i push RGPD beyond
-  // dataRequests  DataRequest[]
   refreshTokens RefreshToken[]
 
   verificationTokens VerificationToken[]
+  // verificationTokens VerificationToken[]
+  friendsSent     Friendship[] @relation("Requester")
+  friendsReceived Friendship[] @relation("Receiver")
 }
 
 model RefreshToken {
@@ -87,8 +87,8 @@ model RefreshToken {
   //   sans ça, la suppression d'un User échouerait (violation de contrainte de clé étrangère)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // expiresAt DateTime // Security
-  // createdAt DateTime @default(now()) // For session traceability
+  // expiresAt DateTime
+  // createdAt DateTime @default(now())
 
   // // accelerates user-based search/deletion
   // @@index([userId])
@@ -113,26 +113,33 @@ model Game {
 
   // Since we have two keys pointing to User, Prisma must name it to not confuse : one point to a first User "Whiteplayer" the other to antoher User "Blackplayer"
   // it must match in our model the field whiteid and in User the filed id
-  // ? everywhere so either black or white player can be a bot
-  // /!\ Dans on le code on doit rejeter les deux null si on ne fait pas bot vs bot
-  whiteId Int?
-  white   User? @relation("WhitePlayer", fields: [whiteId], references: [id])
-  blackId Int?
-  black   User? @relation("BlackPlayer", fields: [blackId], references: [id])
+  // Since we decided to not send any data to the back in case of a game vs a bot, we don't need to nullable any field
+  // if a user ask for deletion, all it's user fields switch to null and it keeps it's id, and it's username is renamed anonymized_user_<id>
+  whiteId Int
+  white   User @relation("WhitePlayer", fields: [whiteId], references: [id])
+  blackId Int
+  black   User @relation("BlackPlayer", fields: [blackId], references: [id])
 
   // i deliberately didnt put any "?" here so we must set this field to :
   // "ongoing" | "white_win" | "black_win" | "draw" | "canceled"
   result String
-  //we could use prisma enum
+  //we could use prisma enum as for the validation token earlier
 
-  // fen list ?
-  // with Move list in UCI ?
-  // or PGN but more complicated
-  // pgn          String?
-  // if we need it ..
+  // each fen represent a board (pieces, castles, enpassant, ply, turns etc ...) so we can have a full game history collectionning the fen
+  fen       String[]
+  // each turn we ask our back to validate a move, sent as UCI protocal "e2e4" we can store it too, but it's optional (for game analysis maybe ?)
+  moves     String[]
   // timeControl Int? -> blitz, classical ...
   // durationSecs Int?
-  // we could do without isVsAi but it might make our code clearer and cleaner using it
-  isVsAi    Boolean  @default(false)
   createdAt DateTime @default(now())
+}
+
+// to preshot the friend feature in user management
+model Friendship {
+  id          Int    @id @default(autoincrement())
+  requesterId Int
+  requester   User   @relation("Requester", fields: [requesterId], references: [id], onDelete: Cascade)
+  receiverId  Int
+  receiver    User   @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  status      String // "pending" | "accepted"
 }

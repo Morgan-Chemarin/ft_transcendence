@@ -1,0 +1,26 @@
+# Build context = repo root (frontend Dockerfile.dev).
+# On exclut tout ce qui pollue le contexte et invalide le cache du stage
+# wasm-builder (`COPY chess-bot/ .`) → évite de recompiler le chess-bot pour rien.
+
+# Rust / chess-bot
+**/target
+chess-bot/pkg
+chess-bot/baseline
+chess-bot/bench-results
+
+# Node
+**/node_modules
+**/dist
+
+# WASM généré (re-buildé dans l'image)
+frontend/src/wasm/*.js
+frontend/src/wasm/*.wasm
+
+# Divers
+.git
+.gitignore
+.env
+.vscode
+**/*.pdf
+**/*.svg
+**/bench-results
