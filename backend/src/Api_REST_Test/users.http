@@ -1,0 +1,132 @@
+### ═══════════════════════════════════════════════════════════
+###  USERS API — REST Client Tests
+###  Toutes les routes nécessitent un JWT valide.
+###  ⚠️  Lance d'abord LOGIN ci-dessous pour alimenter
+###      la variable {{login.response.body.accessToken}}
+### ═══════════════════════════════════════════════════════════
+
+@baseUrl      = http://localhost:3000
+@contentType  = Content-Type: application/json
+@testEmail    = seet@seet.com
+@testPassword = password
+
+
+### ── 0. LOGIN (nécessaire pour les tests suivants) ──────────
+# @name login
+# ✅ Attendu : 200 + { accessToken }
+POST {{baseUrl}}/auth/login
+{{contentType}}
+
+{
+  "email": "{{testEmail}}",
+  "password": "{{testPassword}}"
+}
+
+
+### ════════════════════════════════════════════════════════════
+###  GET /users/me
+### ════════════════════════════════════════════════════════════
+
+### ── 1. GET MY PROFILE ───────────────────────────────────────
+# ✅ Attendu : 200 + profil complet de l'utilisateur connecté
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{login.response.body.accessToken}}
+
+
+### ── 1b. GET MY PROFILE — sans token ────────────────────────
+# ❌ Attendu : 401 Unauthorized
+GET {{baseUrl}}/users/me
+
+
+### ── 1c. GET MY PROFILE — token invalide ────────────────────
+# ❌ Attendu : 401 Unauthorized
+GET {{baseUrl}}/users/me
+Authorization: Bearer tokenComplètementFictif.et.invalide
+
+
+### ════════════════════════════════════════════════════════════
+###  PATCH /users/me
+### ════════════════════════════════════════════════════════════
+
+### ── 2. UPDATE MY PROFILE — username ────────────────────────
+# ✅ Attendu : 200 + profil mis à jour
+PATCH {{baseUrl}}/users/me
+{{contentType}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+{
+  "username": "Seet"
+}
+
+
+### ── 2b. UPDATE MY PROFILE — email ──────────────────────────
+# ✅ Attendu : 200 + profil mis à jour
+# ⚠️  Selon ton implémentation, peut nécessiter une re-vérification email
+PATCH {{baseUrl}}/users/me
+{{contentType}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+{
+  "email": "seet@seet.com"
+}
+
+
+### ── 2c. UPDATE MY PROFILE — plusieurs champs ───────────────
+# ✅ Attendu : 200 + profil mis à jour
+PATCH {{baseUrl}}/users/me
+{{contentType}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+{
+  "username": "SyjFinal",
+  "email": "syj@test.com"
+}
+
+
+### ── 2d. UPDATE — body vide ─────────────────────────────────
+# ✅ Attendu : 200 (PATCH accepte une mise à jour partielle, même vide)
+# ❌ ou 400 si ton DTO rejette un body vide, selon ta validation
+PATCH {{baseUrl}}/users/me
+{{contentType}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+{}
+
+
+### ── 2e. UPDATE — champ invalide ────────────────────────────
+# ❌ Attendu : 400 Bad Request (ValidationPipe doit rejeter)
+PATCH {{baseUrl}}/users/me
+{{contentType}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+{
+  "username": ""
+}
+
+
+### ── 2f. UPDATE — email mal formaté ─────────────────────────
+# ❌ Attendu : 400 Bad Request
+PATCH {{baseUrl}}/users/me
+{{contentType}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+{
+  "email": "pas-un-email"
+}
+
+
+### ── 2g. UPDATE — sans token ────────────────────────────────
+# ❌ Attendu : 401 Unauthorized
+PATCH {{baseUrl}}/users/me
+{{contentType}}
+
+{
+  "username": "Hacker"
+}
+
+
+### ── 3. VÉRIFICATION FINALE ──────────────────────────────────
+# Après les updates, vérifie que le profil reflète bien les changements.
+# ✅ Attendu : 200 + les nouvelles valeurs
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{login.response.body.accessToken}}

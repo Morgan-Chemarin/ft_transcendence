@@ -30,7 +30,7 @@ POST {{baseUrl}}/auth/verify-email
 {{contentType}}
 
 {
-  "token": "c7521c06b5a3ffedee3eb1fcd6e1113ae6da1c09b6dcfaeb4141bf4e41af6a4a"
+  "token": "2dee03442b0408fa0057a3fc4c6fde688f47e86f66aebc24501cc16e6f656032"
 }
 
 
