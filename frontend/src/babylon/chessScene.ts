@@ -11,6 +11,7 @@ import {
   Mesh,
   ImportMeshAsync,
   HighlightLayer,
+  Animation,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 
@@ -115,14 +116,30 @@ async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
 }
 
 // Déplace une pièce visuellement et met à jour la map
-export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>): void {
+export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>, scene?: Scene): void {
   const mesh = pieceMap.get(from);
   if (!mesh) return;
   pieceMap.get(to)?.dispose(); // capture
 
-  mesh.position = new Vector3(to.charCodeAt(0) - 96, 0.1, parseInt(to[1]));
+  const target = new Vector3(to.charCodeAt(0) - 96, mesh.position.y, parseInt(to[1]));
   pieceMap.set(to, mesh);
   pieceMap.delete(from);
+
+  if (scene) {
+    const start = mesh.position.clone();
+    const frames = 24;
+    const arc = 1.5;
+    const animX = new Animation("moveX", "position.x", 60, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
+    animX.setKeys([{ frame: 0, value: start.x }, { frame: frames, value: target.x }]);
+    const animZ = new Animation("moveZ", "position.z", 60, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
+    animZ.setKeys([{ frame: 0, value: start.z }, { frame: frames, value: target.z }]);
+    const animY = new Animation("moveY", "position.y", 60, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
+    animY.setKeys([{ frame: 0, value: start.y }, { frame: frames / 2, value: start.y + arc }, { frame: frames, value: target.y }]);
+    mesh.animations = [animX, animY, animZ];
+    scene.beginAnimation(mesh, 0, frames, false);
+  } else {
+    mesh.position = target;
+  }
 }
 
 // on clique sur une case ou une piece, retourne la position et si c'est une piece
@@ -243,7 +260,7 @@ function setupClickDispatcher(
         return;
       }
       clearHighlight();
-      applyMove(from, sq, pieceMap);
+      applyMove(from, sq, pieceMap, scene);
       window.dispatchEvent(new CustomEvent("chess-move", { detail: { from, to: sq } }));
       from = "";
     }
@@ -265,6 +282,7 @@ function setupRenderLoop(engine: Engine, scene: Scene): () => void {
 
 export type ChessInit = {
   pieceMap: Map<string, Mesh>;
+  scene: Scene;
   cleanup: () => void;
 };
 
@@ -280,6 +298,7 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
 
   return {
     pieceMap,
+    scene,
     cleanup: () => {
       cleanupMove();
       cleanupRender();

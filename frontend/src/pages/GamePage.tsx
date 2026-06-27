@@ -37,7 +37,7 @@ function boardToFen(board: Record<string, string>): string {
     if (rank > 1) fen += "/";
   }
   // Allowing the bot to roque 
-  return fen + " b KQkq - 0 1";
+  return fen + " b - - - 0 1";
 }
 
 export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
@@ -62,13 +62,13 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       const to = move.slice(2, 4);
       boardRef.current[to] = boardRef.current[from];
       delete boardRef.current[from];
-      applyMove(from, to, chessInitRef.current.pieceMap);
+      applyMove(from, to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
 
       const castle = CASTLE_ROOK[`${from}${to}`];
       if (castle) {
         boardRef.current[castle.to] = boardRef.current[castle.from];
         delete boardRef.current[castle.from];
-        applyMove(castle.from, castle.to, chessInitRef.current.pieceMap);
+        applyMove(castle.from, castle.to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
       }
     };
 
@@ -82,7 +82,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       if (castle && chessInitRef.current) {
         boardRef.current[castle.to] = boardRef.current[castle.from];
         delete boardRef.current[castle.from];
-        applyMove(castle.from, castle.to, chessInitRef.current.pieceMap);
+        applyMove(castle.from, castle.to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
       }
 
       const fen = boardToFen(boardRef.current);
