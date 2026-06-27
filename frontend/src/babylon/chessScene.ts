@@ -223,6 +223,17 @@ function setupClickDispatcher(
       const mesh = pieceMap.get(sq);
       if (mesh) setHighlight(mesh, sq);
     } else {
+      if (sq === from) {
+        clearHighlight();
+        from = "";
+        return;
+      }
+      const clickedMesh = pieceMap.get(sq);
+      const fromMesh = pieceMap.get(from);
+      if (clickedMesh && fromMesh?.metadata?.isWhite === clickedMesh.metadata?.isWhite) {
+        if (isPiece) { from = sq; setHighlight(clickedMesh, sq); }
+        return;
+      }
       clearHighlight();
       applyMove(from, sq, pieceMap);
       window.dispatchEvent(new CustomEvent("chess-move", { detail: { from, to: sq } }));
