@@ -6,6 +6,7 @@ import {
   Req,
   UnauthorizedException,
   Get,
+  HttpCode,
 } from '@nestjs/common';
 import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
@@ -33,24 +34,28 @@ export class AuthController {
 
   @Public()
   @Post('verify-email')
+  @HttpCode(200)
   verifyEmail(@Body() body: { token: string }) {
     return this.authService.verifyEmail(body.token);
   }
 
   @Public()
   @Post('forgot-password')
+  @HttpCode(200)
   async requestPasswordReset(@Body() dto: ForgotPasswordDto) {
     return this.authService.requestPasswordReset(dto.email);
   }
 
   @Public()
   @Post('reset-password')
+  @HttpCode(200)
   async resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto.token, dto.password);
   }
 
   @Public()
   @Post('login')
+  @HttpCode(200)
   async login(
     @Body() dto: LoginRequestDTO,
     @Res({ passthrough: true })
@@ -79,6 +84,7 @@ export class AuthController {
 
   @Public() // User haven´t his new accessToken
   @Post('refresh')
+  @HttpCode(200)
   async refresh(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
@@ -108,16 +114,12 @@ export class AuthController {
 
   @Get('me')
   async me(@Req() req: Request) {
-    if (!req.user) {
-      throw new UnauthorizedException('User not authenticated');
-    }
-
-    return {
-      user: req.user,
-    };
+    console.log('user:', req.user);
+    return { user: req.user };
   }
 
   @Post('logout')
+  @HttpCode(200)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     if (!req.user) {
       throw new UnauthorizedException('User not authenticated');
@@ -132,16 +134,17 @@ export class AuthController {
   }
 
   @Post('logout-all')
+  @HttpCode(200)
   async logoutAll(
-    @Req() req: Request, 
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
     if (!req.user) {
       throw new UnauthorizedException('User not authenticated');
     }
-  
+
     await this.authService.logoutAll(req.user.id);
-  
+
     res.clearCookie('refreshToken');
     return { message: `Logged out from all devices, ${req.user.username}!` };
   }

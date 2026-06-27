@@ -16,7 +16,6 @@ export class MailService {
     const recipient = this.configService.get('TEST_EMAIL');
 
     console.log('Destinataire :', to);
-    console.log('URL :', verificationUrl);
 
     try {
       const result = await this.resend.emails.send({
@@ -31,8 +30,6 @@ export class MailService {
 		  <p>This link will expire in 24 hours.</p>
 		  <p>If you did not create an account, please ignore this email.</p>`,
       });
-  
-      console.log('Résultat Resend :', JSON.stringify(result));
     } catch (error) {
       console.error('Erreur Resend :', error);
     }
@@ -43,7 +40,6 @@ export class MailService {
     const recipient = this.configService.get('TEST_EMAIL');
 
     console.log('Destinataire :', to);
-    console.log('URL :', resetUrl);
 
     try {
       const result = await this.resend.emails.send({
@@ -59,7 +55,6 @@ export class MailService {
 		  <p>If you did not request a password reset, please ignore this email.</p>`,
       });
 
-      console.log('Résultat Resend :', JSON.stringify(result));
     } catch (error) {
       console.error('Erreur Resend :', error);
     }
