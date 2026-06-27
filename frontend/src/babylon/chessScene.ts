@@ -10,6 +10,7 @@ import {
   Color3,
   Mesh,
   ImportMeshAsync,
+  HighlightLayer,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 
@@ -71,6 +72,7 @@ async function loadPiece(
   const result = await ImportMeshAsync(modelPath, scene);
   const root = result.meshes[0] as Mesh;
   root.name = `piece_${sq}`;
+  root.metadata = { isWhite };
   root.scaling = new Vector3(s, s, s);
   if (!isWhite) root.rotation.y = Math.PI;
 
@@ -192,6 +194,21 @@ function setupClickDispatcher(
   pieceMap: Map<string, Mesh>
 ): () => void {
   let from: string = "";
+  let highlighted: Mesh[] = [];
+  const hl = new HighlightLayer("hl", scene);
+  hl.blurHorizontalSize = 0.7;
+  hl.blurVerticalSize = 0.7;
+
+  const clearHighlight = () => {
+    highlighted.forEach(m => hl.removeMesh(m));
+    highlighted = [];
+  };
+
+  const setHighlight = (root: Mesh) => {
+    clearHighlight();
+    highlighted = [root, ...root.getChildMeshes()].filter((m): m is Mesh => m instanceof Mesh);
+    highlighted.forEach(m => hl.addMesh(m, new Color3(3, 3, 3)));
+  };
 
   return setupClickHandler(canvas, scene, (pos, isPiece) => {
     const file = String.fromCharCode(96 + pos[0]); // 1->a
@@ -201,7 +218,10 @@ function setupClickDispatcher(
     if (!from) {
       if (!isPiece) return; // premier clic doit etre sur une piece
       from = sq;
+      const mesh = pieceMap.get(sq);
+      if (mesh) setHighlight(mesh);
     } else {
+      clearHighlight();
       applyMove(from, sq, pieceMap);
       window.dispatchEvent(new CustomEvent("chess-move", { detail: { from, to: sq } }));
       from = "";
