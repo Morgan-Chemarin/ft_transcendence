@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { initChess, applyMove } from "../babylon/chessScene";
 import type { ChessInit } from "../babylon/chessScene";
 import type { WorkerRequest, WorkerResponse } from "../webworker/types";
@@ -48,6 +48,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const chessInitRef = useRef<ChessInit | null>(null);
   // état logique du board pour générer le FEN
   const boardRef = useRef<Record<string, string>>({ ...INIT_BOARD });
+  const [botThinking, setBotThinking] = useState(false);
 
   //use effect = du code avec side effects (interact with DOM, workers, timers event listeners ...)
   // It is used to execute code once React updated the DOM, and clean when the component disapear
@@ -57,6 +58,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
       const move = e.data.move;
       console.log("Best move:", move);
+      setBotThinking(false);
+      chessInitRef.current?.setEnabled(true);
       if (!move || move.length < 4 || !chessInitRef.current) return;
       const from = move.slice(0, 2);
       const to = move.slice(2, 4);
@@ -87,6 +90,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
       const fen = boardToFen(boardRef.current);
       console.log(`chess-move: ${from} -> ${to} | FEN: ${fen}`);
+      setBotThinking(true);
+      chessInitRef.current?.setEnabled(false);
       workerRef.current?.postMessage({ type: "move", fen } satisfies WorkerRequest);
     };
     window.addEventListener("chess-move", onChessMove as EventListener);
@@ -140,7 +145,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         ← Retour
       </button>
 
-      <h1>Echecs vs Bot</h1>
+      <h1>Chess vs Bot</h1>
 
       <div
         id="babylon-window"
@@ -150,6 +155,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           borderRadius: 8,
           overflow: "hidden",
           boxShadow: "0 8px 32px rgba(0,0,0,0.6)",
+          position: "relative",
         }}
       >
         <canvas
@@ -157,6 +163,41 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           ref={canvasRef}
           style={{ width: "100%", height: "100%", display: "block" }}
         />
+        {botThinking && (
+          <>
+            <style>{`
+              @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&display=swap');
+              @keyframes dot-blink {
+                0%, 80%, 100% { opacity: 0; }
+                40% { opacity: 1; }
+              }
+              .dot { animation: dot-blink 1.4s infinite both; }
+              .dot:nth-child(2) { animation-delay: 0.2s; }
+              .dot:nth-child(3) { animation-delay: 0.4s; }
+            `}</style>
+            <div style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              alignItems: "flex-end",
+              justifyContent: "center",
+              paddingBottom: 16,
+              pointerEvents: "none",
+            }}>
+              <span style={{
+                background: "rgba(0,0,0,0.65)",
+                color: "#fff",
+                padding: "6px 16px",
+                borderRadius: 20,
+                fontSize: 14,
+                fontFamily: "'Exo 2', sans-serif",
+                letterSpacing: "0.08em",
+              }}>
+                Bot thinking<span className="dot">.</span><span className="dot">.</span><span className="dot">.</span>
+              </span>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
