@@ -5,6 +5,7 @@ import {
   Res,
   Req,
   UnauthorizedException,
+  Get,
 } from '@nestjs/common';
 import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
@@ -103,6 +104,17 @@ export class AuthController {
     });
 
     return { accessToken: tokens.accessToken };
+  }
+
+  @Get('me')
+  async me(@Req() req: Request) {
+    if (!req.user) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    return {
+      user: req.user,
+    };
   }
 
   @Post('logout')
