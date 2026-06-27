@@ -2,6 +2,7 @@ import {
   Engine,
   Scene,
   ArcRotateCamera,
+  ArcRotateCameraPointersInput,
   HemisphericLight,
   MeshBuilder,
   Vector3,
@@ -181,6 +182,7 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement): void {
   camera.lowerRadiusLimit = 7;
   camera.upperRadiusLimit = 50;
   camera.attachControl(canvas, true);
+  (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
 }
 
 // Gere les deux clics joueur : 1er clic = selection piece, 2eme clic = arrivee
