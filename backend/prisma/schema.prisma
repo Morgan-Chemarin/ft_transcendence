@@ -45,6 +45,9 @@ model User {
   emailVerified Boolean @default(false)
   anonymized   Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
   createdAt    DateTime @default(now())
+  avatarUrl    String?  @default("default_avatar.png")
+  status       String   @default("offline")            // online, offline, in_game
+
   // gdprConsentAt    DateTime? // DateTime? → timestamp nullable (null = utilisateur pas encore passé par la Privacy Policy)
   // gdprConsentAt is optional for RGPD module
 
@@ -63,9 +66,8 @@ model User {
   // achievements  UserAchievement[]
 
   refreshTokens RefreshToken[]
-
   verificationTokens VerificationToken[]
-  // verificationTokens VerificationToken[]
+
   friendsSent     Friendship[] @relation("Requester")
   friendsReceived Friendship[] @relation("Receiver")
 }
