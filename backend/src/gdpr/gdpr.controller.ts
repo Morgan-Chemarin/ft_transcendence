@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { GdprService } from './gdpr.service.js';
-import { UpdateUserDto } from './dto/update-user.dto.js';
+import { UpdateUserDto } from '../users/dto/update-user.dto.js';
 import '../auth/interfaces/auth-request.interface.js';
 
 @Controller('users')

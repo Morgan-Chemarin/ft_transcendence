@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { UpdateUserDto } from './dto/update-user.dto.js';
+import { UpdateUserDto } from '../users/dto/update-user.dto.js';
 
 // service for GDPR : we want to provide GET / PATCH / DELETE
 
