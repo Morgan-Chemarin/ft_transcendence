@@ -4,6 +4,13 @@ import type { ChessInit } from "../babylon/chessScene";
 import type { WorkerRequest, WorkerResponse } from "../webworker/types";
 import ChessWorker from "../webworker/chess.worker?worker";
 
+const CASTLE_ROOK: Record<string, { from: string; to: string }> = {
+  e1g1: { from: "h1", to: "f1" },
+  e1c1: { from: "a1", to: "d1" },
+  e8g8: { from: "h8", to: "f8" },
+  e8c8: { from: "a8", to: "d8" },
+};
+
 // position initiale — majuscule = blanc, minuscule = noir
 const INIT_BOARD: Record<string, string> = {
   a1:"R", b1:"N", c1:"B", d1:"Q", e1:"K", f1:"B", g1:"N", h1:"R",
@@ -29,7 +36,8 @@ function boardToFen(board: Record<string, string>): string {
     if (empty) fen += empty;
     if (rank > 1) fen += "/";
   }
-  return fen + " b - - 0 1";
+  // Allowing the bot to roque 
+  return fen + " b KQkq - 0 1";
 }
 
 export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
@@ -55,13 +63,28 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       boardRef.current[to] = boardRef.current[from];
       delete boardRef.current[from];
       applyMove(from, to, chessInitRef.current.pieceMap);
+
+      const castle = CASTLE_ROOK[`${from}${to}`];
+      if (castle) {
+        boardRef.current[castle.to] = boardRef.current[castle.from];
+        delete boardRef.current[castle.from];
+        applyMove(castle.from, castle.to, chessInitRef.current.pieceMap);
+      }
     };
 
-	const onChessMove = (e: Event) => {
+    const onChessMove = (e: Event) => {
       const { from, to } = (e as CustomEvent<{ from: string; to: string }>).detail;
       // mettre à jour le board logique avec le move du joueur
       boardRef.current[to] = boardRef.current[from];
       delete boardRef.current[from];
+
+      const castle = CASTLE_ROOK[`${from}${to}`];
+      if (castle && chessInitRef.current) {
+        boardRef.current[castle.to] = boardRef.current[castle.from];
+        delete boardRef.current[castle.from];
+        applyMove(castle.from, castle.to, chessInitRef.current.pieceMap);
+      }
+
       const fen = boardToFen(boardRef.current);
       console.log(`chess-move: ${from} -> ${to} | FEN: ${fen}`);
       workerRef.current?.postMessage({ type: "move", fen } satisfies WorkerRequest);
