@@ -10,7 +10,6 @@ import {
   Color3,
   Mesh,
   ImportMeshAsync,
-  HighlightLayer,
   Animation,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
@@ -73,7 +72,7 @@ async function loadPiece(
   const result = await ImportMeshAsync(modelPath, scene);
   const root = result.meshes[0] as Mesh;
   root.name = `piece_${sq}`;
-  root.metadata = { isWhite };
+  root.metadata = { isWhite, type: key };
   root.scaling = new Vector3(s, s, s);
   if (!isWhite) root.rotation.y = Math.PI;
 
@@ -187,7 +186,7 @@ function setupClickHandler(
 // Engine = lien entre BabylonJS et le <canvas> HTML
 // Scene  = le "monde" 3D qui contient tous les objets
 function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scene: Scene } {
-  const engine = new Engine(canvas, true, { stencil: true });
+  const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
   return { engine, scene };
 }
@@ -219,22 +218,40 @@ function setupClickDispatcher(
   pieceMap: Map<string, Mesh>
 ): () => void {
   let from: string = "";
-  let highlighted: Mesh[] = [];
-  const hl = new HighlightLayer("hl", scene);
-  hl.blurHorizontalSize = 0.7;
-  hl.blurVerticalSize = 0.7;
+  let hlRing: Mesh | null = null;
+  let hlTile: Mesh | null = null;
+  let hlTileOrigMat: StandardMaterial | null = null;
 
   const clearHighlight = () => {
-    highlighted.forEach(m => hl.removeMesh(m));
-    highlighted = [];
+    if (hlRing) { hlRing.dispose(); hlRing = null; }
+    if (hlTile && hlTileOrigMat) {
+      (hlTile.material as StandardMaterial)?.dispose();
+      hlTile.material = hlTileOrigMat;
+      hlTile = null;
+      hlTileOrigMat = null;
+    }
   };
 
   const setHighlight = (root: Mesh, sq: string) => {
     clearHighlight();
-    highlighted = [root, ...root.getChildMeshes()].filter((m): m is Mesh => m instanceof Mesh);
+    const diameter = root.metadata?.type === "K" ? 0.9 : 0.75;
+    const ring = MeshBuilder.CreateTorus("hl_ring", { diameter, thickness: 0.05, tessellation: 40 }, scene);
+    ring.position = new Vector3(root.position.x, 0.12, root.position.z);
+    ring.isPickable = false;
+    const ringMat = new StandardMaterial("hl_ringMat", scene);
+    ringMat.emissiveColor = Color3.White();
+    ringMat.disableLighting = true;
+    ring.material = ringMat;
+    hlRing = ring;
     const tile = scene.getMeshByName(`tile_${sq[1]}_${sq.charCodeAt(0) - 96}`) as Mesh | null;
-    if (tile) highlighted.push(tile);
-    highlighted.forEach(m => hl.addMesh(m, new Color3(3, 3, 3)));
+    if (tile && tile.material instanceof StandardMaterial) {
+      hlTileOrigMat = tile.material;
+      const cloned = tile.material.clone("tileHl") as StandardMaterial;
+      cloned.diffuseColor = Color3.Lerp(hlTileOrigMat.diffuseColor, new Color3(0.75, 0.75, 0.75), 0.3);
+      cloned.emissiveColor = new Color3(0.05, 0.05, 0.05);
+      tile.material = cloned;
+      hlTile = tile;
+    }
   };
 
   return setupClickHandler(canvas, scene, (pos, isPiece) => {
