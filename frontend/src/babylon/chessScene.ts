@@ -171,13 +171,13 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement): void {
   const camera = new ArcRotateCamera(
     "cam",
     3 * Math.PI / 2,
-    Math.PI / 4,
-    10,
+    0.66,
+    11,
     new Vector3(4.5, 0, 4.5),
     scene,
   );
   // contrôle souris : clic+glisser, molette, max zoom/dezoom
-  camera.wheelPrecision = 10;
+  camera.wheelPrecision = 100;
   camera.upperBetaLimit = Math.PI / 2;
   camera.lowerRadiusLimit = 7;
   camera.upperRadiusLimit = 50;
