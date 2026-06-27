@@ -131,8 +131,13 @@ function setupClickHandler(
   scene: Scene,
   onSelect: (pos: [number, number], isPiece: boolean) => void
 ): () => void {
+  let downX = 0, downY = 0;
+  const onDown = (e: PointerEvent) => { downX = e.clientX; downY = e.clientY; };
+  canvas.addEventListener("pointerdown", onDown);
 
   const handler = (evt: MouseEvent) => {
+    const dx = evt.clientX - downX, dy = evt.clientY - downY;
+    if (dx * dx + dy * dy > 25) return; // ignore si drag > 5px
     const pick = scene.pick(evt.offsetX, evt.offsetY);
     if (!pick.hit || !pick.pickedMesh) return;
 
@@ -156,7 +161,10 @@ function setupClickHandler(
   };
 
   canvas.addEventListener("click", handler);
-  return () => canvas.removeEventListener("click", handler);
+  return () => {
+    canvas.removeEventListener("click", handler);
+    canvas.removeEventListener("pointerdown", onDown);
+  };
 }
 
 // Engine = lien entre BabylonJS et le <canvas> HTML
@@ -182,7 +190,7 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement): void {
   camera.wheelPrecision = 100;
   camera.upperBetaLimit = Math.PI / 2;
   camera.lowerRadiusLimit = 7;
-  camera.upperRadiusLimit = 50;
+  camera.upperRadiusLimit = 20;
   camera.attachControl(canvas, true);
   (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
 }
