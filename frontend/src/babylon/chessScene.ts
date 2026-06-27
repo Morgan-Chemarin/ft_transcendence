@@ -193,7 +193,8 @@ function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scen
 
 // --- Caméra et lumière ---
 function setupCamera(scene: Scene, canvas: HTMLCanvasElement): void {
-  new HemisphericLight("light", new Vector3(1, 1, 1), scene);
+  const light = new HemisphericLight("light", new Vector3(1, 1, 1), scene);
+  light.intensity = 1.1;
   const camera = new ArcRotateCamera(
     "cam",
     3 * Math.PI / 2,
@@ -215,7 +216,8 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement): void {
 function setupClickDispatcher(
   canvas: HTMLCanvasElement,
   scene: Scene,
-  pieceMap: Map<string, Mesh>
+  pieceMap: Map<string, Mesh>,
+  enabled: { value: boolean }
 ): () => void {
   let from: string = "";
   let hlRing: Mesh | null = null;
@@ -255,6 +257,7 @@ function setupClickDispatcher(
   };
 
   return setupClickHandler(canvas, scene, (pos, isPiece) => {
+    if (!enabled.value) return;
     const file = String.fromCharCode(96 + pos[0]); // 1->a
     const rank = pos[1];
     const sq = `${file}${rank}`;
@@ -300,6 +303,7 @@ function setupRenderLoop(engine: Engine, scene: Scene): () => void {
 export type ChessInit = {
   pieceMap: Map<string, Mesh>;
   scene: Scene;
+  setEnabled: (v: boolean) => void;
   cleanup: () => void;
 };
 
@@ -310,12 +314,14 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
   createBoard(scene);
   const pieceMap = await createPieces(scene);
 
-  const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap);
+  const enabled = { value: true };
+  const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled);
   const cleanupRender = setupRenderLoop(engine, scene);
 
   return {
     pieceMap,
     scene,
+    setEnabled: (v: boolean) => { enabled.value = v; },
     cleanup: () => {
       cleanupMove();
       cleanupRender();
