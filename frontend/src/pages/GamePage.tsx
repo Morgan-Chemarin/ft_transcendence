@@ -28,7 +28,7 @@ function checkKings(board: Record<string, string>): string | null {
 }
 
 // construit la string FEN à partir du board logique
-function boardToFen(board: Record<string, string>): string {
+function boardToFen(board: Record<string, string>, halfmove: number, fullmove: number): string {
   let fen = "";
   for (let rank = 8; rank >= 1; rank--) {
     let empty = 0;
@@ -44,8 +44,7 @@ function boardToFen(board: Record<string, string>): string {
     if (empty) fen += empty;
     if (rank > 1) fen += "/";
   }
-  // Allowing the bot to roque 
-  return fen + " b - - - 0 1";
+  return `${fen} b - - ${halfmove} ${fullmove}`;
 }
 
 export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
@@ -56,6 +55,9 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const chessInitRef = useRef<ChessInit | null>(null);
   // état logique du board pour générer le FEN
   const boardRef = useRef<Record<string, string>>({ ...INIT_BOARD });
+  // compteurs FEN
+  const halfmoveRef = useRef(0);
+  const fullmoveRef = useRef(1);
   const [botThinking, setBotThinking] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{ sq: string; isWhite: boolean } | null>(null);
@@ -75,7 +77,13 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       const from = move.slice(0, 2);
       const to = move.slice(2, 4);
       const promo = move[4];
-      boardRef.current[to] = promo ?? boardRef.current[from];
+      const piece = boardRef.current[from];
+      const isCapture = !!boardRef.current[to];
+
+      halfmoveRef.current = (piece?.toUpperCase() === "P" || isCapture) ? 0 : halfmoveRef.current + 1;
+      fullmoveRef.current += 1;
+
+      boardRef.current[to] = promo ?? piece;
       delete boardRef.current[from];
       applyMove(from, to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
       if (promo) chessInitRef.current.promotePawn(to, promo);
@@ -98,6 +106,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     const onChessMove = (e: Event) => {
       const { from, to } = (e as CustomEvent<{ from: string; to: string }>).detail;
       const piece = boardRef.current[from];
+      const isCapture = !!boardRef.current[to];
+      halfmoveRef.current = (piece?.toUpperCase() === "P" || isCapture) ? 0 : halfmoveRef.current + 1;
       boardRef.current[to] = piece;
       delete boardRef.current[from];
 
@@ -122,7 +132,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         return;
       }
 
-      const fen = boardToFen(boardRef.current);
+      const fen = boardToFen(boardRef.current, halfmoveRef.current, fullmoveRef.current);
       console.log(`chess-move: ${from} -> ${to} | FEN: ${fen}`);
       setBotThinking(true);
       chessInitRef.current?.setEnabled(false);
@@ -170,7 +180,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     boardRef.current[sq] = pieceCode;
     setPromotionPending(null);
     chessInitRef.current?.promotePawn(sq, pieceCode);
-    const fen = boardToFen(boardRef.current);
+    const fen = boardToFen(boardRef.current, halfmoveRef.current, fullmoveRef.current);
     setBotThinking(true);
     chessInitRef.current?.setEnabled(false);
     workerRef.current?.postMessage({ type: "move", fen } satisfies WorkerRequest);
