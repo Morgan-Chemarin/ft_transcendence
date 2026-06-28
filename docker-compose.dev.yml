@@ -27,6 +27,7 @@ services:
       - "3000:3000"
     volumes:
       - ./backend/src:/app/src
+      - ./backend/uploads:/app/uploads   # Test for uploads
     depends_on:
       db:
         condition: service_healthy
