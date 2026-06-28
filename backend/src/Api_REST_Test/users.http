@@ -1,15 +1,14 @@
 ### ═══════════════════════════════════════════════════════════
 ###  USERS API — REST Client Tests
-###  Toutes les routes nécessitent un JWT valide.
-###  ⚠️  Lance d'abord LOGIN ci-dessous pour alimenter
-###      la variable {{login.response.body.accessToken}}
 ### ═══════════════════════════════════════════════════════════
 
 @baseUrl      = http://localhost:3000
 @contentType  = Content-Type: application/json
-@testEmail    = seet@seet.com
-@testPassword = password
+@testEmail    = test@test.test
+@testPassword = testtest
 
+
+# TODO: If mail is ok but not pw, 401, if mail doesnt exists, 404, is it ok ? HttpCode tells if email exists or not...
 
 ### ── 0. LOGIN (nécessaire pour les tests suivants) ──────────
 # @name login

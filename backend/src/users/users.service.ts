@@ -6,6 +6,8 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateUserDto } from './dto/update-user.dto';
+import path from 'path';
+import { createWriteStream } from 'fs';
 
 @Injectable()
 export class UsersService {
@@ -18,12 +20,12 @@ export class UsersService {
       // select alllows to select the returned fields
       select: {
         id: true,
-		email:true,
+        email: true,
         username: true,
         anonymized: true,
         avatarUrl: true,
         status: true,
-		createdAt: true,
+        createdAt: true,
       },
     });
     if (!user) throw new NotFoundException(`User ${userId} not found`);
@@ -57,5 +59,31 @@ export class UsersService {
       }
       throw e;
     }
+  }
+
+  async uploadAvatar(userId: number, file: Express.Multer.File) {
+    // Generates unique name to avoid conflict
+    const fileExtension = file.originalname.split('.').pop();
+    const fileName = `avatar_${userId}_${Date.now()}.${fileExtension}`;
+    const filePath = path.join(process.cwd(), 'uploads', fileName);
+
+    // Write file
+    return new Promise((resolve, reject) => {
+      const writeStream = createWriteStream(filePath);
+      writeStream.write(file.buffer);
+      writeStream.end();
+
+      writeStream.on('finish', async () => {
+        // Update URL in database
+        const updatedUser = await this.prisma.user.update({
+          where: { id: userId },
+          data: { avatarUrl: fileName }, // Filename
+          select: { id: true, username: true, avatarUrl: true },
+        });
+        resolve(updatedUser);
+      });
+
+      writeStream.on('error', reject);
+    });
   }
 }
