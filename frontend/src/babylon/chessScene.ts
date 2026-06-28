@@ -15,7 +15,7 @@ import {
 import "@babylonjs/loaders/glTF";
 
 export const PIECE_MODELS: Record<string, string> = {
-  P: "/models/Pawn.glb",
+  P: "/models/pawn.glb",
   R: "/models/Rook.glb",
   N: "/models/Knight.glb",
   B: "/models/Bishop.glb",
@@ -183,6 +183,15 @@ function setupClickHandler(
   };
 }
 
+// Charge le décor (tavern) autour du plateau
+async function loadHouse(scene: Scene): Promise<void> {
+  if (scene.isDisposed) return;
+  const result = await ImportMeshAsync("/models/tavern.glb", scene);
+  const root = result.meshes[0];
+  root.position = new Vector3(15, -9.8, 7);
+  root.scaling.scaleInPlace(0.07);
+}
+
 // Engine = lien entre BabylonJS et le <canvas> HTML
 // Scene  = le "monde" 3D qui contient tous les objets
 function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scene: Scene } {
@@ -192,10 +201,11 @@ function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scen
 }
 
 // --- Caméra et lumière ---
-function setupCamera(scene: Scene, canvas: HTMLCanvasElement): () => void {
+function setupCamera(scene: Scene, canvas: HTMLCanvasElement, playerIsWhite: boolean): () => void {
   const light = new HemisphericLight("light", new Vector3(1, 1, 1), scene);
   light.intensity = 1.1;
-  const camera = new ArcRotateCamera("cam", 3 * Math.PI / 2, 0.66, 11, new Vector3(4.5, 0, 4.5), scene);
+  const startAlpha = playerIsWhite ? 3 * Math.PI / 2 : Math.PI / 2;
+  const camera = new ArcRotateCamera("cam", startAlpha, 0.66, 11, new Vector3(4.5, 0, 4.5), scene);
   camera.wheelPrecision = 100;
   camera.upperBetaLimit = Math.PI / 2;
   camera.lowerRadiusLimit = 7;
@@ -203,7 +213,7 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement): () => void {
   camera.attachControl(canvas, true);
   (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
   return () => {
-    const targetAlpha = 3 * Math.PI / 2;
+    const targetAlpha = startAlpha;
     let diff = (camera.alpha - targetAlpha) % (2 * Math.PI);
     if (diff >  Math.PI) diff -= 2 * Math.PI;
     if (diff < -Math.PI) diff += 2 * Math.PI;
@@ -311,11 +321,12 @@ export type ChessInit = {
 };
 
 // Boucle principale
-export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
+export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolean): Promise<ChessInit> {
   const { engine, scene } = createEngineAndScene(canvas);
-  const resetCamera = setupCamera(scene, canvas);
+  const resetCamera = setupCamera(scene, canvas, playerIsWhite);
   createBoard(scene);
   const pieceMap = await createPieces(scene);
+  if (!scene.isDisposed) await loadHouse(scene);
 
   const enabled = { value: true };
   const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled);
