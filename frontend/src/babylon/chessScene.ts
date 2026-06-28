@@ -14,7 +14,7 @@ import {
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 
-const PIECE_MODELS: Record<string, string> = {
+export const PIECE_MODELS: Record<string, string> = {
   P: "/models/Pawn.glb",
   R: "/models/Rook.glb",
   N: "/models/Knight.glb",
@@ -23,7 +23,7 @@ const PIECE_MODELS: Record<string, string> = {
   K: "/models/King.glb",
 };
 
-const PIECE_SCALES: Record<string, { s: number; y: number }> = {
+export const PIECE_SCALES: Record<string, { s: number; y: number }> = {
   P: { s: 0.2,  y: 0.1  },
   R: { s: 20.0, y: 0.08 },
   N: { s: 20.0, y: 0.08 },
@@ -306,6 +306,7 @@ export type ChessInit = {
   scene: Scene;
   setEnabled: (v: boolean) => void;
   resetCamera: () => void;
+  promotePawn: (sq: string, pieceCode: string) => Promise<void>;
   cleanup: () => void;
 };
 
@@ -320,11 +321,20 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
   const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled);
   const cleanupRender = setupRenderLoop(engine, scene);
 
+  const promotePawn = async (sq: string, pieceCode: string): Promise<void> => {
+    pieceMap.get(sq)?.dispose();
+    pieceMap.delete(sq);
+    const { root, yOffset } = await loadPiece(sq, pieceCode, scene);
+    root.position = new Vector3(sq.charCodeAt(0) - 96, yOffset, parseInt(sq[1]));
+    pieceMap.set(sq, root);
+  };
+
   return {
     pieceMap,
     scene,
     setEnabled: (v: boolean) => { enabled.value = v; },
     resetCamera,
+    promotePawn,
     cleanup: () => {
       cleanupMove();
       cleanupRender();

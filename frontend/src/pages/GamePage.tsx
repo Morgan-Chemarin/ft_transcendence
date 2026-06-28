@@ -3,6 +3,7 @@ import { initChess, applyMove } from "../babylon/chessScene";
 import type { ChessInit } from "../babylon/chessScene";
 import type { WorkerRequest, WorkerResponse } from "../webworker/types";
 import ChessWorker from "../webworker/chess.worker?worker";
+import { PromotionOverlay } from "../babylon/PromotionOverlay";
 
 const CASTLE_ROOK: Record<string, { from: string; to: string }> = {
   e1g1: { from: "h1", to: "f1" },
@@ -50,6 +51,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const boardRef = useRef<Record<string, string>>({ ...INIT_BOARD });
   const [botThinking, setBotThinking] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
+  const [promotionPending, setPromotionPending] = useState<{ sq: string; isWhite: boolean } | null>(null);
 
   //use effect = du code avec side effects (interact with DOM, workers, timers event listeners ...)
   // It is used to execute code once React updated the DOM, and clean when the component disapear
@@ -64,9 +66,11 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       if (!move || move.length < 4 || !chessInitRef.current) return;
       const from = move.slice(0, 2);
       const to = move.slice(2, 4);
-      boardRef.current[to] = boardRef.current[from];
+      const promo = move[4];
+      boardRef.current[to] = promo ?? boardRef.current[from];
       delete boardRef.current[from];
       applyMove(from, to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
+      if (promo) chessInitRef.current.promotePawn(to, promo);
 
       const castle = CASTLE_ROOK[`${from}${to}`];
       if (castle) {
@@ -78,8 +82,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
     const onChessMove = (e: Event) => {
       const { from, to } = (e as CustomEvent<{ from: string; to: string }>).detail;
-      // mettre à jour le board logique avec le move du joueur
-      boardRef.current[to] = boardRef.current[from];
+      const piece = boardRef.current[from];
+      boardRef.current[to] = piece;
       delete boardRef.current[from];
 
       const castle = CASTLE_ROOK[`${from}${to}`];
@@ -87,6 +91,13 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         boardRef.current[castle.to] = boardRef.current[castle.from];
         delete boardRef.current[castle.from];
         applyMove(castle.from, castle.to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
+      }
+
+      const isPromotion = (piece === "P" && to[1] === "8") || (piece === "p" && to[1] === "1");
+      if (isPromotion && chessInitRef.current) {
+        chessInitRef.current.setEnabled(false);
+        setPromotionPending({ sq: to, isWhite: piece === "P" });
+        return;
       }
 
       const fen = boardToFen(boardRef.current);
@@ -130,6 +141,18 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 		workerRef.current = null;
 	};
   }, []);
+
+  const onPromotionChoose = (pieceCode: string) => {
+    if (!promotionPending) return;
+    const { sq } = promotionPending;
+    boardRef.current[sq] = pieceCode;
+    setPromotionPending(null);
+    chessInitRef.current?.promotePawn(sq, pieceCode);
+    const fen = boardToFen(boardRef.current);
+    setBotThinking(true);
+    chessInitRef.current?.setEnabled(false);
+    workerRef.current?.postMessage({ type: "move", fen } satisfies WorkerRequest);
+  };
 
   return (
     <div
@@ -186,6 +209,13 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           .dot:nth-child(2) { animation-delay: 0.2s; }
           .dot:nth-child(3) { animation-delay: 0.4s; }
         `}</style>
+
+        {promotionPending && (
+          <PromotionOverlay
+            isWhite={promotionPending.isWhite}
+            onChoose={onPromotionChoose}
+          />
+        )}
 
         {botThinking && (
           <div style={{
