@@ -20,6 +20,13 @@ const INIT_BOARD: Record<string, string> = {
   a8:"r", b8:"n", c8:"b", d8:"q", e8:"k", f8:"b", g8:"n", h8:"r",
 };
 
+function checkKings(board: Record<string, string>): string | null {
+  const pieces = Object.values(board);
+  if (!pieces.includes("K")) return "Black wins!";
+  if (!pieces.includes("k")) return "White wins!";
+  return null;
+}
+
 // construit la string FEN à partir du board logique
 function boardToFen(board: Record<string, string>): string {
   let fen = "";
@@ -52,6 +59,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const [botThinking, setBotThinking] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{ sq: string; isWhite: boolean } | null>(null);
+  const [gameOver, setGameOver] = useState<string | null>(null);
 
   //use effect = du code avec side effects (interact with DOM, workers, timers event listeners ...)
   // It is used to execute code once React updated the DOM, and clean when the component disapear
@@ -78,6 +86,13 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         delete boardRef.current[castle.from];
         applyMove(castle.from, castle.to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
       }
+
+      const result = checkKings(boardRef.current);
+      if (result) {
+        setGameOver(result);
+        chessInitRef.current?.setEnabled(false);
+        return;
+      }
     };
 
     const onChessMove = (e: Event) => {
@@ -91,6 +106,13 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         boardRef.current[castle.to] = boardRef.current[castle.from];
         delete boardRef.current[castle.from];
         applyMove(castle.from, castle.to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
+      }
+
+      const playerResult = checkKings(boardRef.current);
+      if (playerResult) {
+        setGameOver(playerResult);
+        chessInitRef.current?.setEnabled(false);
+        return;
       }
 
       const isPromotion = (piece === "P" && to[1] === "8") || (piece === "p" && to[1] === "1");
@@ -209,6 +231,45 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           .dot:nth-child(2) { animation-delay: 0.2s; }
           .dot:nth-child(3) { animation-delay: 0.4s; }
         `}</style>
+
+        {gameOver && (
+          <div style={{
+            position: "absolute",
+            inset: 0,
+            background: "rgba(0,0,0,0.72)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 20,
+            zIndex: 10,
+          }}>
+            <span style={{
+              fontSize: 32,
+              fontFamily: "'Exo 2', sans-serif",
+              fontWeight: 600,
+              color: "#fff",
+              letterSpacing: "0.05em",
+            }}>
+              {gameOver}
+            </span>
+            <button
+              onClick={onBack}
+              style={{
+                background: "rgba(255,255,255,0.12)",
+                color: "#fff",
+                border: "1px solid rgba(255,255,255,0.35)",
+                borderRadius: 20,
+                padding: "8px 24px",
+                fontSize: 14,
+                fontFamily: "'Exo 2', sans-serif",
+                cursor: "pointer",
+              }}
+            >
+              ← Return
+            </button>
+          </div>
+        )}
 
         {promotionPending && (
           <PromotionOverlay
