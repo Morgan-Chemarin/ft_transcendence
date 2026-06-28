@@ -28,7 +28,7 @@ function checkKings(board: Record<string, string>): string | null {
 }
 
 // construit la string FEN à partir du board logique
-function boardToFen(board: Record<string, string>, halfmove: number, fullmove: number): string {
+function boardToFen(board: Record<string, string>, turn: string, halfmove: number, fullmove: number): string {
   let fen = "";
   for (let rank = 8; rank >= 1; rank--) {
     let empty = 0;
@@ -44,7 +44,7 @@ function boardToFen(board: Record<string, string>, halfmove: number, fullmove: n
     if (empty) fen += empty;
     if (rank > 1) fen += "/";
   }
-  return `${fen} b - - ${halfmove} ${fullmove}`;
+  return `${fen} ${turn} - - ${halfmove} ${fullmove}`;
 }
 
 export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
@@ -62,10 +62,14 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{ sq: string; isWhite: boolean } | null>(null);
   const [gameOver, setGameOver] = useState<string | null>(null);
+  const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(null);
 
   //use effect = du code avec side effects (interact with DOM, workers, timers event listeners ...)
   // It is used to execute code once React updated the DOM, and clean when the component disapear
   useEffect(() => {
+    if (playerIsWhite === null) return;
+    const isWhite = playerIsWhite;
+    const botColor = isWhite ? "b" : "w";
     workerRef.current = new ChessWorker();
     // quand le bot répond, on applique son move visuellement et on met à jour le board
     workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
@@ -81,7 +85,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       const isCapture = !!boardRef.current[to];
 
       halfmoveRef.current = (piece?.toUpperCase() === "P" || isCapture) ? 0 : halfmoveRef.current + 1;
-      fullmoveRef.current += 1;
+      if (isWhite) fullmoveRef.current += 1;
 
       boardRef.current[to] = promo ?? piece;
       delete boardRef.current[from];
@@ -108,6 +112,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       const piece = boardRef.current[from];
       const isCapture = !!boardRef.current[to];
       halfmoveRef.current = (piece?.toUpperCase() === "P" || isCapture) ? 0 : halfmoveRef.current + 1;
+      if (!isWhite) fullmoveRef.current += 1;
       boardRef.current[to] = piece;
       delete boardRef.current[from];
 
@@ -132,7 +137,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         return;
       }
 
-      const fen = boardToFen(boardRef.current, halfmoveRef.current, fullmoveRef.current);
+      const fen = boardToFen(boardRef.current, botColor, halfmoveRef.current, fullmoveRef.current);
       console.log(`chess-move: ${from} -> ${to} | FEN: ${fen}`);
       setBotThinking(true);
       chessInitRef.current?.setEnabled(false);
@@ -153,11 +158,18 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 	canvas.addEventListener("wheel", () => setCameraMoved(true));
 
 	(async () => {
-		const init = await initChess(canvas);
+		const init = await initChess(canvas, isWhite);
 		if (cancelled) {
 			init.cleanup();
 		} else {
 			chessInitRef.current = init;
+			if (!isWhite) {
+				// joueur = noirs → le bot (blancs) ouvre la partie
+				init.setEnabled(false);
+				setBotThinking(true);
+				const fen = boardToFen(boardRef.current, botColor, halfmoveRef.current, fullmoveRef.current);
+				workerRef.current?.postMessage({ type: "move", fen } satisfies WorkerRequest);
+			}
 		}
 	})();
 
@@ -172,7 +184,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 		workerRef.current?.terminate();
 		workerRef.current = null;
 	};
-  }, []);
+  }, [playerIsWhite]);
 
   const onPromotionChoose = (pieceCode: string) => {
     if (!promotionPending) return;
@@ -180,10 +192,23 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     boardRef.current[sq] = pieceCode;
     setPromotionPending(null);
     chessInitRef.current?.promotePawn(sq, pieceCode);
-    const fen = boardToFen(boardRef.current, halfmoveRef.current, fullmoveRef.current);
+    const botColor = playerIsWhite ? "b" : "w";
+    const fen = boardToFen(boardRef.current, botColor, halfmoveRef.current, fullmoveRef.current);
     setBotThinking(true);
     chessInitRef.current?.setEnabled(false);
     workerRef.current?.postMessage({ type: "move", fen } satisfies WorkerRequest);
+  };
+
+  const colorBtnStyle: React.CSSProperties = {
+    background: "rgba(255,255,255,0.12)",
+    color: "#fff",
+    border: "1px solid rgba(255,255,255,0.35)",
+    borderRadius: 20,
+    padding: "10px 28px",
+    fontSize: 16,
+    fontFamily: "'Exo 2', sans-serif",
+    letterSpacing: "0.05em",
+    cursor: "pointer",
   };
 
   return (
@@ -241,6 +266,34 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           .dot:nth-child(2) { animation-delay: 0.2s; }
           .dot:nth-child(3) { animation-delay: 0.4s; }
         `}</style>
+
+        {playerIsWhite === null && (
+          <div style={{
+            position: "absolute",
+            inset: 0,
+            background: "rgba(0,0,0,0.8)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 24,
+            zIndex: 20,
+          }}>
+            <span style={{
+              fontSize: 28,
+              fontFamily: "'Exo 2', sans-serif",
+              fontWeight: 600,
+              color: "#fff",
+              letterSpacing: "0.05em",
+            }}>
+              Choose your pieces
+            </span>
+            <div style={{ display: "flex", gap: 16 }}>
+              <button style={colorBtnStyle} onClick={() => setPlayerIsWhite(false)}>♔ Blacks</button>
+              <button style={colorBtnStyle} onClick={() => setPlayerIsWhite(true)}>♚ Whites</button>
+            </div>
+          </div>
+        )}
 
         {gameOver && (
           <div style={{
