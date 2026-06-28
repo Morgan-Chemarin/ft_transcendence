@@ -192,24 +192,25 @@ function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scen
 }
 
 // --- Caméra et lumière ---
-function setupCamera(scene: Scene, canvas: HTMLCanvasElement): void {
+function setupCamera(scene: Scene, canvas: HTMLCanvasElement): () => void {
   const light = new HemisphericLight("light", new Vector3(1, 1, 1), scene);
   light.intensity = 1.1;
-  const camera = new ArcRotateCamera(
-    "cam",
-    3 * Math.PI / 2,
-    0.66,
-    11,
-    new Vector3(4.5, 0, 4.5),
-    scene,
-  );
-  // contrôle souris : clic+glisser, molette, max zoom/dezoom
+  const camera = new ArcRotateCamera("cam", 3 * Math.PI / 2, 0.66, 11, new Vector3(4.5, 0, 4.5), scene);
   camera.wheelPrecision = 100;
   camera.upperBetaLimit = Math.PI / 2;
   camera.lowerRadiusLimit = 7;
   camera.upperRadiusLimit = 20;
   camera.attachControl(canvas, true);
   (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
+  return () => {
+    const targetAlpha = 3 * Math.PI / 2;
+    let diff = (camera.alpha - targetAlpha) % (2 * Math.PI);
+    if (diff >  Math.PI) diff -= 2 * Math.PI;
+    if (diff < -Math.PI) diff += 2 * Math.PI;
+    Animation.CreateAndStartAnimation("camA", camera, "alpha",  60, 20, targetAlpha + diff, targetAlpha, Animation.ANIMATIONLOOPMODE_CONSTANT);
+    Animation.CreateAndStartAnimation("camB", camera, "beta",   60, 20, camera.beta,        0.66,        Animation.ANIMATIONLOOPMODE_CONSTANT);
+    Animation.CreateAndStartAnimation("camR", camera, "radius", 60, 20, camera.radius,      11,          Animation.ANIMATIONLOOPMODE_CONSTANT);
+  };
 }
 
 // Gere les deux clics joueur : 1er clic = selection piece, 2eme clic = arrivee
@@ -304,13 +305,14 @@ export type ChessInit = {
   pieceMap: Map<string, Mesh>;
   scene: Scene;
   setEnabled: (v: boolean) => void;
+  resetCamera: () => void;
   cleanup: () => void;
 };
 
 // Boucle principale
 export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
   const { engine, scene } = createEngineAndScene(canvas);
-  setupCamera(scene, canvas);
+  const resetCamera = setupCamera(scene, canvas);
   createBoard(scene);
   const pieceMap = await createPieces(scene);
 
@@ -322,6 +324,7 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
     pieceMap,
     scene,
     setEnabled: (v: boolean) => { enabled.value = v; },
+    resetCamera,
     cleanup: () => {
       cleanupMove();
       cleanupRender();

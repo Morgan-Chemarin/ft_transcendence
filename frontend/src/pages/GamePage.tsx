@@ -49,6 +49,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   // état logique du board pour générer le FEN
   const boardRef = useRef<Record<string, string>>({ ...INIT_BOARD });
   const [botThinking, setBotThinking] = useState(false);
+  const [cameraMoved, setCameraMoved] = useState(false);
 
   //use effect = du code avec side effects (interact with DOM, workers, timers event listeners ...)
   // It is used to execute code once React updated the DOM, and clean when the component disapear
@@ -98,9 +99,18 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
 	if (!canvasRef.current) return;
 	let cancelled = false;
+	let dragging = false;
+	const canvas = canvasRef.current;
+	const onDown = () => { dragging = true; };
+	const onMove = () => { if (dragging) setCameraMoved(true); };
+	const onUp = () => { dragging = false; };
+	canvas.addEventListener("pointerdown", onDown);
+	canvas.addEventListener("pointermove", onMove);
+	canvas.addEventListener("pointerup", onUp);
+	canvas.addEventListener("wheel", () => setCameraMoved(true));
 
 	(async () => {
-		const init = await initChess(canvasRef.current!);
+		const init = await initChess(canvas);
 		if (cancelled) {
 			init.cleanup();
 		} else {
@@ -110,6 +120,9 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
 	return () => {
 		cancelled = true;
+		canvas.removeEventListener("pointerdown", onDown);
+		canvas.removeEventListener("pointermove", onMove);
+		canvas.removeEventListener("pointerup", onUp);
 		chessInitRef.current?.cleanup();
 		chessInitRef.current = null;
 		window.removeEventListener("chess-move", onChessMove as EventListener);
@@ -163,40 +176,67 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           ref={canvasRef}
           style={{ width: "100%", height: "100%", display: "block" }}
         />
+        <style>{`
+          @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&display=swap');
+          @keyframes dot-blink {
+            0%, 80%, 100% { opacity: 0; }
+            40% { opacity: 1; }
+          }
+          .dot { animation: dot-blink 1.4s infinite both; }
+          .dot:nth-child(2) { animation-delay: 0.2s; }
+          .dot:nth-child(3) { animation-delay: 0.4s; }
+        `}</style>
+
         {botThinking && (
-          <>
-            <style>{`
-              @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&display=swap');
-              @keyframes dot-blink {
-                0%, 80%, 100% { opacity: 0; }
-                40% { opacity: 1; }
-              }
-              .dot { animation: dot-blink 1.4s infinite both; }
-              .dot:nth-child(2) { animation-delay: 0.2s; }
-              .dot:nth-child(3) { animation-delay: 0.4s; }
-            `}</style>
-            <div style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              alignItems: "flex-end",
-              justifyContent: "center",
-              paddingBottom: 16,
-              pointerEvents: "none",
+          <div style={{
+            position: "absolute",
+            top: 12,
+            left: 0, right: 0,
+            display: "flex",
+            justifyContent: "center",
+            pointerEvents: "none",
+          }}>
+            <span style={{
+              background: "rgba(0,0,0,0.65)",
+              color: "#fff",
+              padding: "6px 16px",
+              borderRadius: 20,
+              fontSize: 14,
+              fontFamily: "'Exo 2', sans-serif",
+              letterSpacing: "0.08em",
             }}>
-              <span style={{
+              Bot thinking<span className="dot">.</span><span className="dot">.</span><span className="dot">.</span>
+            </span>
+          </div>
+        )}
+
+        {cameraMoved && (
+          <div style={{
+            position: "absolute",
+            bottom: 12,
+            left: 0, right: 0,
+            display: "flex",
+            justifyContent: "center",
+            pointerEvents: "none",
+          }}>
+            <button
+              onClick={() => { chessInitRef.current?.resetCamera(); setCameraMoved(false); }}
+              style={{
+                pointerEvents: "all",
                 background: "rgba(0,0,0,0.65)",
                 color: "#fff",
-                padding: "6px 16px",
+                border: "1px solid rgba(255,255,255,0.3)",
                 borderRadius: 20,
-                fontSize: 14,
+                padding: "6px 16px",
+                fontSize: 13,
                 fontFamily: "'Exo 2', sans-serif",
-                letterSpacing: "0.08em",
-              }}>
-                Bot thinking<span className="dot">.</span><span className="dot">.</span><span className="dot">.</span>
-              </span>
-            </div>
-          </>
+                letterSpacing: "0.06em",
+                cursor: "pointer",
+              }}
+            >
+              ⌖ Recentrer ⌖
+            </button>
+          </div>
         )}
       </div>
     </div>
