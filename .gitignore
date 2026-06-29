@@ -25,5 +25,4 @@ bench-results/
 chess-bot/baseline/
 chess-bot/baseline/*
 
-.uploads/
 *.png
