@@ -238,7 +238,8 @@ function setupClickDispatcher(
   canvas: HTMLCanvasElement,
   scene: Scene,
   pieceMap: Map<string, Mesh>,
-  enabled: { value: boolean }
+  enabled: { value: boolean },
+  playerIsWhite: boolean
 ): () => void {
   let from: string = "";
   let hlRing: Mesh | null = null;
@@ -284,9 +285,10 @@ function setupClickDispatcher(
     const sq = `${file}${rank}`;
 
     if (!from) {
-      if (!isPiece) return; // premier clic doit etre sur une piece
-      from = sq;
+      if (!isPiece) return;
       const mesh = pieceMap.get(sq);
+      if (mesh?.metadata?.isWhite !== playerIsWhite) return;
+      from = sq;
       if (mesh) setHighlight(mesh, sq);
     } else {
       if (sq === from) {
@@ -339,7 +341,7 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
   if (!scene.isDisposed) await loadChessBoard(scene);
 
   const enabled = { value: true };
-  const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled);
+  const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled, playerIsWhite);
   const cleanupRender = setupRenderLoop(engine, scene);
 
   const promotePawn = async (sq: string, pieceCode: string): Promise<void> => {
