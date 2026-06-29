@@ -1,8 +1,7 @@
 import {
   WebSocketGateway, // Point d'entrée WS
   OnGatewayConnection, // Interface qui cree "handleConnection"
-  OnGatewayDisconnect,
-  WebSocketServer, // Interface qui cree "handleDisconnect"
+  OnGatewayDisconnect, // Interface qui cree "handleDisconnect"
 } from '@nestjs/websockets';
 import { Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
