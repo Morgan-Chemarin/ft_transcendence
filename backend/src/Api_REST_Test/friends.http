@@ -4,13 +4,13 @@
 @baseUrl        = http://localhost:3000
 @contentType    = Content-Type: application/json
 
-// ⚠️ 2. Copie les "accessToken" des réponses et colle-les ici :
-@tokenA         = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjMsImVtYWlsIjoic2VldEBzZWV0LmNvbSIsImlhdCI6MTc4MjcwMDI4OCwiZXhwIjoxNzgyNzAxMTg4fQ.wnj185ieoU8IKbOTcFmP9qiIF-cdadshQkd7rsK7lqs
-@tokenB         = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsImVtYWlsIjoic3lqQHN5ai5jb20iLCJpYXQiOjE3ODI3MDAzMDEsImV4cCI6MTc4MjcwMTIwMX0.VCw8OXX7qh-IuIeOrRj1AVPrTzSEKnekk8LvvZGDSlM
+// Copie les "accessToken" des réponses
+@tokenA         = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjMsImVtYWlsIjoic2VldEBzZWV0LmNvbSIsImlhdCI6MTc4MjczMDcxMywiZXhwIjoxNzgyNzMxNjEzfQ.FNG7OF3R8xQof_KhwR80QIZPks5kih3C_kx6o46N140
+@tokenB         = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsImVtYWlsIjoic3lqQHN5ai5jb20iLCJpYXQiOjE3ODI3MzA3MjksImV4cCI6MTc4MjczMTYyOX0.21eAFVoV8fgJmL5Aifmwi9P_sJmO0e5vArosKP6i0ts
 
-// ⚠️ Vérifie bien les IDs dans Prisma Studio avant de lancer !
-@idUserA        = 3  // ID de seet@seet.com
-@idUserB        = 1  // ID de syj@syj.com
+// Verify ids on prisma
+@idUserA        = 3
+@idUserB        = 1
 
 
 ###########################################################################
@@ -39,7 +39,7 @@ POST {{baseUrl}}/users/friends/request
 Authorization: Bearer {{tokenA}}
 {{contentType}}
 
-{"receiverId": 1}
+{"receiverId": {{idUserB}}}
 
 ### 4. User B regarde ses demandes en attente
 GET {{baseUrl}}/users/friends/pending

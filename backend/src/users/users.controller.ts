@@ -14,7 +14,6 @@ import {
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
-import type { Request } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AddFriendDto } from './dto/add-friend.dto';
 
@@ -23,13 +22,13 @@ export class UsersController {
   constructor(private usersService: UsersService) {}
 
   @Get('me')
-  getMyProfile(@Req() req: Request) {
+  getMyProfile(@Req() req: any) {
     if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.usersService.getProfile(req.user.id); // req.user comes from JWT
   }
 
   @Patch('me')
-  updateMyProfile(@Req() req: Request, @Body() dto: UpdateUserDto) {
+  updateMyProfile(@Req() req: any, @Body() dto: UpdateUserDto) {
     if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.usersService.updateProfile(req.user.id, dto);
   }
