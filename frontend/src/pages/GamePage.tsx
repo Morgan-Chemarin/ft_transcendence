@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { initChess, applyMove } from "../babylon/chessScene";
+import { initChess, applyMove, triggerCheckmate } from "../babylon/chessScene";
 import type { ChessInit } from "../babylon/chessScene";
 import type { WorkerRequest, WorkerResponse } from "../webworker/types";
 import ChessWorker from "../webworker/chess.worker?worker";
@@ -112,8 +112,10 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
       const result = checkKings(boardRef.current);
       if (result) {
-        setGameOver(result);
+        const loserIsWhite = result.startsWith("Black");
         chessInitRef.current?.setEnabled(false);
+        triggerCheckmate(loserIsWhite, chessInitRef.current.pieceMap, chessInitRef.current.scene)
+          .then(() => setGameOver(result));
         return;
       }
     };
@@ -144,8 +146,11 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
       const playerResult = checkKings(boardRef.current);
       if (playerResult) {
+        const loserIsWhite = playerResult.startsWith("Black");
         chessInitRef.current?.setEnabled(false);
-        setGameOver(playerResult);
+        if (chessInitRef.current)
+          triggerCheckmate(loserIsWhite, chessInitRef.current.pieceMap, chessInitRef.current.scene)
+            .then(() => setGameOver(playerResult));
         return;
       }
 
