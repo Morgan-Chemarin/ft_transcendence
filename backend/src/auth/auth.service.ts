@@ -187,22 +187,23 @@ export class AuthService {
 
   // -- RESET PASSWORD --
   async resetPassword(token: string, newPassword: string) {
-    const tokenRecord = await this.prisma.verificationToken.findFirst({
-      where: {
-        type: 'PASSWORD_RESET',
-        expiresAt: { gt: new Date() },
-      },
+    const validTokens = await this.prisma.verificationToken.findMany({
+      where: { type: 'PASSWORD_RESET', expiresAt: { gt: new Date() } },
       include: { user: true },
     });
+
+    let tokenRecord: (typeof validTokens)[number] | null = null;
+
+    for (const t of validTokens) {
+      const match = await bcrypt.compare(token, t.tokenHash);
+      if (match) {
+        tokenRecord = t;
+        break;
+      }
+    }
   
     if (!tokenRecord) {
       throw new BadRequestException('Invalid or expired reset token.');
-    }
-  
-    const isValid = await bcrypt.compare(token, tokenRecord.tokenHash);
-  
-    if (!isValid) {
-      throw new BadRequestException('Invalid reset token.');
     }
   
     if (tokenRecord.user.anonymized) {
