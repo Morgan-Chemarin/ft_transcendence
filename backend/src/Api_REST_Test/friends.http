@@ -1,0 +1,71 @@
+###########################################################################
+# VARIABLES & CONFIG
+###########################################################################
+@baseUrl        = http://localhost:3000
+@contentType    = Content-Type: application/json
+
+// ⚠️ 2. Copie les "accessToken" des réponses et colle-les ici :
+@tokenA         = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjMsImVtYWlsIjoic2VldEBzZWV0LmNvbSIsImlhdCI6MTc4MjcwMDI4OCwiZXhwIjoxNzgyNzAxMTg4fQ.wnj185ieoU8IKbOTcFmP9qiIF-cdadshQkd7rsK7lqs
+@tokenB         = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsImVtYWlsIjoic3lqQHN5ai5jb20iLCJpYXQiOjE3ODI3MDAzMDEsImV4cCI6MTc4MjcwMTIwMX0.VCw8OXX7qh-IuIeOrRj1AVPrTzSEKnekk8LvvZGDSlM
+
+// ⚠️ Vérifie bien les IDs dans Prisma Studio avant de lancer !
+@idUserA        = 3  // ID de seet@seet.com
+@idUserB        = 1  // ID de syj@syj.com
+
+
+###########################################################################
+# AUTHENTIFICATION
+###########################################################################
+
+### 1. Login User A (seet)
+# @name loginA
+POST {{baseUrl}}/auth/login
+{{contentType}}
+
+{"email": "seet@seet.com", "password": "password"}
+
+### 2. Login User B (syj)
+# @name loginB
+POST {{baseUrl}}/auth/login
+{{contentType}}
+
+{"email": "syj@syj.com", "password": "password"}
+
+
+###########################################################################
+
+### 3. User A envoie une demande à User B
+POST {{baseUrl}}/users/friends/request
+Authorization: Bearer {{tokenA}}
+{{contentType}}
+
+{"receiverId": 1}
+
+### 4. User B regarde ses demandes en attente
+GET {{baseUrl}}/users/friends/pending
+Authorization: Bearer {{tokenA}}
+
+### 5. User B accepte la demande de User A
+PATCH {{baseUrl}}/users/friends/accept/{{idUserA}}
+Authorization: Bearer {{tokenB}}
+
+### 6. User A vérifie sa liste d'amis (doit contenir syj)
+GET {{baseUrl}}/users/friends
+Authorization: Bearer {{tokenA}}
+
+### 7. User B vérifie sa liste d'amis (doit contenir seet)
+GET {{baseUrl}}/users/friends
+Authorization: Bearer {{tokenB}}
+
+
+###########################################################################
+# SCENARIOS ALTERNATIFS (Rejet / Suppression)
+###########################################################################
+
+### 8. User B rejette la demande de User A
+DELETE {{baseUrl}}/users/friends/reject/{{idUserA}}
+Authorization: Bearer {{tokenB}}
+
+### 9. User A supprime User B de ses amis
+DELETE {{baseUrl}}/users/friends/{{idUserB}}
+Authorization: Bearer {{tokenA}}

@@ -10,12 +10,15 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import path from 'path';
 import { createWriteStream } from 'fs';
 import { unlink } from 'fs/promises';
+import { AddFriendDto } from './dto/add-friend.dto';
 
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
-  // Search a user by ID
+  // =========================================================================
+  // PROFILE
+  // =========================================================================
   async getProfile(userId: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -63,6 +66,10 @@ export class UsersService {
     }
   }
 
+
+  // =========================================================================
+  // AVATAR
+  // =========================================================================
   async uploadAvatar(userId: number, file: Express.Multer.File) {
     // Generates unique name to avoid conflict
     const fileExtension = file.originalname.split('.').pop();
@@ -97,7 +104,7 @@ export class UsersService {
       });
 
       // delete old avatar if not default one
-      if (oldAvatar && oldAvatar !== 'default-avatar.png') {
+      if (oldAvatar && oldAvatar !== 'default_avatar.png') {
         const oldAvatarPath = path.join(
           process.cwd(),
           'uploads',
@@ -118,5 +125,141 @@ export class UsersService {
       if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
       throw error;
     }
+  }
+
+  // =========================================================================
+  // FRIENDS
+  // =========================================================================
+  async sendFriendRequest(userId: number, dto: AddFriendDto) {
+    if (userId === dto.receiverId) {
+      throw new BadRequestException('Cannot add yourself as a friend');
+    }
+
+    const targetUser = await this.prisma.user.findUnique({
+      where: { id: dto.receiverId },
+    });
+
+    if (!targetUser) {
+      throw new NotFoundException('Target user not found');
+    }
+
+    const existing = await this.prisma.friendship.findFirst({
+      where: {
+        OR: [
+          { requesterId: userId, receiverId: dto.receiverId },
+          { requesterId: dto.receiverId, receiverId: userId },
+        ],
+      },
+    });
+
+    if (existing) {
+      throw new BadRequestException(
+        'Friend request already sent or you are already friends.',
+      );
+    }
+
+    return this.prisma.friendship.create({
+      data: {
+        requesterId: userId,
+        receiverId: dto.receiverId,
+        status: 'pending',
+      },
+    });
+  }
+
+  async acceptFriendRequest(userId: number, requesterId: number) {
+    const friendship = await this.prisma.friendship.findFirst({
+      where: {
+        requesterId: requesterId,
+        receiverId: userId,
+        status: 'pending',
+      },
+    });
+
+    if (!friendship) {
+      throw new NotFoundException('No pending friend request found from this user');
+    }
+
+    return this.prisma.friendship.update({
+      where: { id: friendship.id },
+      data: { status: 'accepted' },
+    });
+  }
+
+  async rejectFriendRequest(userId: number, requesterId: number) {
+    const friendship = await this.prisma.friendship.findFirst({
+      where: {
+        requesterId: requesterId,
+        receiverId: userId,
+        status: 'pending',
+      },
+    });
+
+    if (!friendship) {
+      throw new NotFoundException('No pending friend request found from this user');
+    }
+
+    await this.prisma.friendship.delete({
+      where: { id: friendship.id },
+    });
+
+    return { message: 'Friend request rejected' };
+  }
+
+  async removeFriend(userId: number, friendId: number) {
+    // Looking for both relations
+    const friendship = await this.prisma.friendship.findFirst({
+      where: {
+        status: 'accepted',
+        OR: [
+          { requesterId: userId, receiverId: friendId },
+          { requesterId: friendId, receiverId: userId },
+        ],
+      },
+    });
+
+    if (!friendship) {
+      throw new NotFoundException('You are not friends with this user');
+    }
+
+    await this.prisma.friendship.delete({
+      where: { id: friendship.id },
+    });
+
+    return { message: 'Friend removed successfully' };
+  }
+
+  async getFriendsList(userId: number) {
+    const friendships = await this.prisma.friendship.findMany({
+      where: {
+        status: 'accepted',
+        OR: [
+          { requesterId: userId },
+          { receiverId: userId },
+        ],
+      },
+      include: {
+        requester: { select: { id: true, username: true, avatarUrl: true, status: true } },
+        receiver: { select: { id: true, username: true, avatarUrl: true, status: true } },
+      },
+    });
+
+    // Send only friend, not our user himself
+    return friendships.map((f) => {
+      return f.requesterId === userId ? f.receiver : f.requester;
+    });
+  }
+
+  async getPendingRequests(userId: number) {
+    return this.prisma.friendship.findMany({
+      where: {
+        receiverId: userId,
+        status: 'pending',
+      },
+      select: {
+        id: true,
+        requester: { select: { id: true, username: true, avatarUrl: true, status: true } },
+      },
+    });
   }
 }
