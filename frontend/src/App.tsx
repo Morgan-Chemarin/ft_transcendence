@@ -7,6 +7,8 @@ import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { NavBar } from "./components/NavBar";
+import { useRef } from "react";                 // TEST WS
+import { io, Socket } from "socket.io-client";  // TEST WS
 
 // Placeholder router: view switch via useState (no dependency, no real URL).
 // Migrate to react-router if this front becomes the real base.
@@ -29,6 +31,45 @@ export function App(): JSX.Element {
 
   // In a cookie-based auth flow, the frontend should ask the backend if the user is logged in.
   const [authed, setAuthed] = useState<boolean>(false);
+
+  // =================================================================================
+  // TEST WS
+  // =================================================================================
+  
+  // Store the socket without re-render React
+  const socketRef = useRef<Socket | null>(null);
+  
+  useEffect(() => {
+    if (authed) {
+      const MY_TEST_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjMsImVtYWlsIjoic2VldEBzZWV0LmNvbSIsImlhdCI6MTc4Mjc1NDUyMiwiZXhwIjoxNzgyNzU1NDIyfQ.lIS14Q7-HJhmfTQ_Pxbdsc_2RlHJKWqWqbo-NXeug1M";
+
+      // Connexion with WebSocket
+      socketRef.current = io("http://localhost:3000", {
+        auth: { token: MY_TEST_TOKEN },
+      });
+
+      socketRef.current.on("connect", () => {
+        console.log("✅ [React] WebSocket connecté !");
+      });
+
+      socketRef.current.on("disconnect", () => {
+        console.log("🔴 [React] WebSocket déconnecté");
+      });
+
+    } else {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+    }
+
+    // 5. Nettoyage (sécurité si le composant est démonté brutalement)
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+      }
+    };
+  }, [authed]);
 
   useEffect(() => {
     fetch("/auth/me", {
