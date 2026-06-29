@@ -183,6 +183,18 @@ function setupClickHandler(
   };
 }
 
+// Charge le plateau 3D GLB
+async function loadChessBoard(scene: Scene): Promise<void> {
+  if (scene.isDisposed) return;
+  const result = await ImportMeshAsync("/models/chess_board.glb", scene);
+  const root = result.meshes[0];
+  root.name = "chess_board_glb";
+  root.position = new Vector3(4.5, -0.48, 4.4);
+  root.rotation = new Vector3(0, 0, 0);
+  root.scaling = new Vector3(-17.6, 17.6, 17.6);
+  result.meshes.forEach(m => { m.isPickable = false; });
+}
+
 // Charge le décor (tavern) autour du plateau
 async function loadHouse(scene: Scene): Promise<void> {
   if (scene.isDisposed) return;
@@ -327,6 +339,7 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
   createBoard(scene);
   const pieceMap = await createPieces(scene);
   if (!scene.isDisposed) await loadHouse(scene);
+  if (!scene.isDisposed) await loadChessBoard(scene);
 
   const enabled = { value: true };
   const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled);
