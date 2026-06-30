@@ -52,3 +52,31 @@ export async function login(
   localStorage.setItem("username", data.username);
   return data;
 }
+
+// Demander un reset (envoie l'email)
+export async function requestPasswordReset(email: string): Promise<void> {
+  const res = await fetch(`/auth/forgot-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+
+  if (!res.ok) {
+    const data = await res.json();
+    throw new Error(data.message || "Erreur");
+  }
+}
+
+// Changer le mot de passe avec le token
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  const res = await fetch(`/auth/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, password: newPassword }),
+  });
+
+  if (!res.ok) {
+    const data = await res.json();
+    throw new Error(data.message || "Erreur");
+  }
+}

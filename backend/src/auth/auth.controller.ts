@@ -5,6 +5,8 @@ import {
   Res,
   Req,
   UnauthorizedException,
+  Get,
+  HttpCode,
 } from '@nestjs/common';
 import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
@@ -14,6 +16,8 @@ import { ConfigService } from '@nestjs/config';
 import { Public } from './public.decorator';
 // Importing the interface forces TS to load the declaration merging
 import './interfaces/auth-request.interface';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -29,7 +33,29 @@ export class AuthController {
   }
 
   @Public()
+  @Post('verify-email')
+  @HttpCode(200)
+  verifyEmail(@Body() body: { token: string }) {
+    return this.authService.verifyEmail(body.token);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(200)
+  async requestPasswordReset(@Body() dto: ForgotPasswordDto) {
+    return this.authService.requestPasswordReset(dto.email);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(200)
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto.token, dto.password);
+  }
+
+  @Public()
   @Post('login')
+  @HttpCode(200)
   async login(
     @Body() dto: LoginRequestDTO,
     @Res({ passthrough: true })
@@ -58,6 +84,7 @@ export class AuthController {
 
   @Public() // User haven´t his new accessToken
   @Post('refresh')
+  @HttpCode(200)
   async refresh(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
@@ -85,18 +112,40 @@ export class AuthController {
     return { accessToken: tokens.accessToken };
   }
 
+  @Get('me')
+  async me(@Req() req: Request) {
+    console.log('user:', req.user);
+    return { user: req.user };
+  }
+
   @Post('logout')
+  @HttpCode(200)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    // TS knows req.user has id, email, username...
     if (!req.user) {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    const userId = req.user.id;
+    const refreshToken = req.cookies?.refreshToken;
 
-    await this.authService.logout(userId);
+    await this.authService.logoutDevice(req.user.id, refreshToken || '');
 
     res.clearCookie('refreshToken');
-    return { message: `See you soon, ${req.user.username}!` }
+    return { message: `See you soon, ${req.user.username}!` };
+  }
+
+  @Post('logout-all')
+  @HttpCode(200)
+  async logoutAll(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!req.user) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    await this.authService.logoutAll(req.user.id);
+
+    res.clearCookie('refreshToken');
+    return { message: `Logged out from all devices, ${req.user.username}!` };
   }
 }

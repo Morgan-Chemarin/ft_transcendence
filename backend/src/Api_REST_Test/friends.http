@@ -1,0 +1,69 @@
+###########################################################################
+# VARIABLES & CONFIG
+###########################################################################
+@baseUrl        = http://localhost:3000
+@contentType    = Content-Type: application/json
+
+// Copie les "accessToken" des réponses
+@tokenA         = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjMsImVtYWlsIjoic2VldEBzZWV0LmNvbSIsImlhdCI6MTc4Mjc1NDk2NCwiZXhwIjoxNzgyNzU1ODY0fQ.5cHZOWckCP3-gugf3wLcWTiHs1wnaMHWEpVqbg08VHc
+@tokenB         = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsImVtYWlsIjoic3lqQHN5ai5jb20iLCJpYXQiOjE3ODI3NTQ5ODEsImV4cCI6MTc4Mjc1NTg4MX0.eVN-3eaCXQQuypcmZdB__MF83WBckyijYj2cx3sQ6H8
+// Verify ids on prisma
+@idUserA        = 3
+@idUserB        = 1
+
+
+###########################################################################
+# AUTHENTIFICATION
+###########################################################################
+
+### 1. Login User A (seet)
+# @name loginA
+POST {{baseUrl}}/auth/login
+{{contentType}}
+
+{"email": "seet@seet.com", "password": "password"}
+
+### 2. Login User B (syj)
+# @name loginB
+POST {{baseUrl}}/auth/login
+{{contentType}}
+
+{"email": "syj@syj.com", "password": "password"}
+
+
+###########################################################################
+
+### 3. User A send friend request to User B
+POST {{baseUrl}}/users/friends/request
+Authorization: Bearer {{tokenA}}
+{{contentType}}
+
+{"receiverId": {{idUserB}}}
+
+### 4. User B get pending requests
+GET {{baseUrl}}/users/friends/pending
+Authorization: Bearer {{tokenB}}
+
+### 5. User B accepts User's A request
+PATCH {{baseUrl}}/users/friends/accept/{{idUserA}}
+Authorization: Bearer {{tokenB}}
+
+### 6. User A check friendlist
+GET {{baseUrl}}/users/friends
+Authorization: Bearer {{tokenA}}
+
+### 7. User B check friendlist
+GET {{baseUrl}}/users/friends
+Authorization: Bearer {{tokenB}}
+
+###########################################################################
+# REJECT / REMOVE
+###########################################################################
+
+### 8. User B rejects User's A request
+DELETE {{baseUrl}}/users/friends/reject/{{idUserA}}
+Authorization: Bearer {{tokenB}}
+
+### 9. User A remove User B from friendlist
+DELETE {{baseUrl}}/users/friends/{{idUserB}}
+Authorization: Bearer {{tokenA}}

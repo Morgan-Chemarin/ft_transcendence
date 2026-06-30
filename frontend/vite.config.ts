@@ -12,6 +12,7 @@ export default defineConfig({
     // et Vite relaie vers le backend. A remplacer par un reverse proxy nginx en prod.
     proxy: {
       "/auth": { target: "http://backend:3000", changeOrigin: true },
+      "/users": { target: "http://backend:3000", changeOrigin: true },
     },
   },
   preview: {
