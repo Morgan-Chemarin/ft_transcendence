@@ -41,7 +41,7 @@ export function App(): JSX.Element {
   
   useEffect(() => {
     if (authed) {
-      const MY_TEST_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjMsImVtYWlsIjoic2VldEBzZWV0LmNvbSIsImlhdCI6MTc4Mjc1NDUyMiwiZXhwIjoxNzgyNzU1NDIyfQ.lIS14Q7-HJhmfTQ_Pxbdsc_2RlHJKWqWqbo-NXeug1M";
+      const MY_TEST_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsImVtYWlsIjoic2VldEBzZWV0LmNvbSIsImlhdCI6MTc4MjgzNjI5NSwiZXhwIjoxNzgyODM3MTk1fQ.g5kdixuLYLXKteGCJHsUo3r3GDdtgfzG91rsRwO8Ca8";
 
       // Connexion with WebSocket
       socketRef.current = io("http://localhost:3000", {

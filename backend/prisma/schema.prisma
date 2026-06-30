@@ -89,9 +89,8 @@ model RefreshToken {
   //   sans ça, la suppression d'un User échouerait (violation de contrainte de clé étrangère)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // expiresAt DateTime
-  // createdAt DateTime @default(now())
-
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
   // // accelerates user-based search/deletion
   // @@index([userId])
 }
