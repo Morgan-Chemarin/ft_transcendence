@@ -3,11 +3,7 @@ TERM = terminator
 
 all: up
 
-# Checks/installs local deps (npm backend+frontend, cargo chess-wasm)
-check-deps:
-	@bash scripts/check-deps.sh
-
-up: check-deps
+up:
 	docker compose up --build -d
 
 down:
@@ -16,7 +12,7 @@ down:
 re: down up
 
 # using make dev gives Vite hotreload and wasm prebuilt
-dev: check-deps
+dev:
 	docker compose -f docker-compose.dev.yml up --build -d
 	$(MAKE) migrate
 
@@ -24,12 +20,12 @@ dev-down:
 	docker compose -f docker-compose.dev.yml down
 
 # this do not erase db or wasm
-dev-re: check-deps
+dev-re:
 	docker compose -f docker-compose.dev.yml up --build -d
 	$(MAKE) migrate
 
 # total clean : containers, volumes (db and wasm)
-dev-fclean: check-deps
+dev-fclean:
 	docker compose -f docker-compose.dev.yml down -v
 	docker compose -f docker-compose.dev.yml up --build -d
 	$(MAKE) migrate
@@ -77,4 +73,4 @@ db-shell:
 db-reset:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate reset --force
 
-.PHONY: migrate migrate-dev db-shell db-reset check-db check-deps all up down re dev dev-down dev-re dev-fclean status logs build clean fclean shell-%
+.PHONY: migrate migrate-dev db-shell db-reset check-db all up down re dev dev-down dev-re dev-fclean status logs build clean fclean shell-%
