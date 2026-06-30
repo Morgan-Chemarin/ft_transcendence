@@ -66,6 +66,7 @@ services:
       - "5173:5173"
     volumes:
       - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
       - ./frontend/vite.config.ts:/app/vite.config.ts
       - frontend_wasm:/app/src/wasm
     depends_on:

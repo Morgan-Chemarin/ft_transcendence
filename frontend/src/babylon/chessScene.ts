@@ -2,6 +2,7 @@ import {
   Engine,
   Scene,
   ArcRotateCamera,
+  ArcRotateCameraPointersInput,
   HemisphericLight,
   MeshBuilder,
   Vector3,
@@ -9,8 +10,29 @@ import {
   Color3,
   Mesh,
   ImportMeshAsync,
+  Animation,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
+
+export const PIECE_MODELS: Record<string, string> = {
+  P: "/models/pawn.glb",
+  R: "/models/Rook.glb",
+  N: "/models/Knight.glb",
+  B: "/models/Bishop.glb",
+  Q: "/models/Queen.glb",
+  K: "/models/King.glb",
+};
+
+export const PIECE_SCALES: Record<string, { s: number; y: number }> = {
+  P: { s: 0.2,  y: 0.1  },
+  R: { s: 20.0, y: 0.08 },
+  N: { s: 20.0, y: 0.08 },
+  B: { s: 20.0, y: 0.08 },
+  Q: { s: 20.0, y: 0.08 },
+  K: { s: 0.2,  y: 0.08 },
+};
+
+const BACK_RANK = ["R", "N", "B", "Q", "K", "B", "N", "R"];
 
 // Crée les 64 cases du plateau en alternant deux couleurs
 function createBoard(scene: Scene): void {
@@ -37,34 +59,35 @@ function createBoard(scene: Scene): void {
   }
 }
 
-// Charge pawn.glb et retourne le mesh racine renomme
-async function loadPawn(sq: string, scene: Scene, isWhite: boolean): Promise<Mesh> {
-  const result = await ImportMeshAsync("/models/pawn.glb", scene);
+async function loadPiece(
+  sq: string,
+  pieceCode: string,
+  scene: Scene,
+): Promise<{ root: Mesh; yOffset: number }> {
+  const key = pieceCode.toUpperCase();
+  const modelPath = PIECE_MODELS[key] ?? "/models/Pawn.glb";
+  const isWhite = pieceCode === key;
+  const { s, y: yOffset } = PIECE_SCALES[key] ?? { s: 1.5, y: 0.1 };
+
+  const result = await ImportMeshAsync(modelPath, scene);
   const root = result.meshes[0] as Mesh;
   root.name = `piece_${sq}`;
-  root.scaling = new Vector3(1.5, 1.5, 1.5);
+  root.metadata = { isWhite, type: key };
+  root.scaling = new Vector3(s, s, s);
+  if (!isWhite) root.rotation.y = Math.PI;
 
-  // coloriser via le premier mesh enfant qui a un materiau
-  const mat = new StandardMaterial(`pawnMat_${sq}`, scene);
+  const mat = new StandardMaterial(`pieceMat_${sq}`, scene);
   mat.diffuseColor = isWhite ? new Color3(0.9, 0.9, 0.9) : new Color3(0.4, 0.4, 0.4);
   mat.specularColor = Color3.Black();
   result.meshes.forEach(m => { m.material = mat; });
 
-  return root;
+  return { root, yOffset };
 }
 
-// Fonction pour cree les pieces, les placer et retourner une map case -> mesh
 async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
   const pieceMap = new Map<string, Mesh>();
   const files = "abcdefgh";
-  const whiteMat = new StandardMaterial("White", scene);
-  whiteMat.diffuseColor = new Color3(0.9, 0.9, 0.9);
-  whiteMat.specularColor = Color3.Black();
-  const blackMat = new StandardMaterial("Black", scene);
-  blackMat.diffuseColor = new Color3(0.3, 0.3, 0.3);
-  blackMat.specularColor = Color3.Black();
-
-  const pawnPromises: Promise<void>[] = [];
+  const promises: Promise<void>[] = [];
 
   for (let i = 1; i < 9; i++) {
     for (let j = 1; j < 9; j++) {
@@ -72,36 +95,48 @@ async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
       const sq = `${files[j - 1]}${i}`;
       const isWhite = i === 1 || i === 2;
 
-      // if (i === 2 || i === 7) {
-      //   // pions → modèle GLB
-        const p = loadPawn(sq, scene, isWhite).then(root => {
-          root.position = new Vector3(j, 0.1, i);
+      const base = (i === 2 || i === 7) ? "P" : BACK_RANK[j - 1];
+      const pieceCode = isWhite ? base : base.toLowerCase();
+
+      const p = loadPiece(sq, pieceCode, scene)
+        .then(({ root, yOffset }) => {
+          root.position = new Vector3(j, yOffset, i);
           pieceMap.set(sq, root);
+        })
+        .catch((err: unknown) => {
+          console.error(`Failed to load piece ${pieceCode} at ${sq}:`, err);
         });
-        pawnPromises.push(p);
-      // } else {
-      //   // autres pièces → boîte en attendant les autres modèles
-      //   const piece = MeshBuilder.CreateBox(`piece_${sq}`, { width: 0.4, height: 0.4, depth: 0.4 }, scene);
-      //   piece.position = new Vector3(j, 0.3, i);
-      //   piece.material = isWhite ? whiteMat : blackMat;
-      //   pieceMap.set(sq, piece);
-      // }
+      promises.push(p);
     }
   }
 
-  await Promise.all(pawnPromises);
+  await Promise.all(promises);
   return pieceMap;
 }
 
 // Déplace une pièce visuellement et met à jour la map
-export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>): void {
+export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>, scene?: Scene): void {
   const mesh = pieceMap.get(from);
   if (!mesh) return;
   pieceMap.get(to)?.dispose(); // capture
 
-  mesh.position = new Vector3(to.charCodeAt(0) - 96, 0.1, parseInt(to[1]));
+  const target = new Vector3(to.charCodeAt(0) - 96, mesh.position.y, parseInt(to[1]));
   pieceMap.set(to, mesh);
   pieceMap.delete(from);
+
+  if (scene) {
+    const start = mesh.position.clone();
+    const anim = new Animation("move", "position", 60, Animation.ANIMATIONTYPE_VECTOR3, Animation.ANIMATIONLOOPMODE_CONSTANT);
+    anim.setKeys([
+      { frame: 0,  value: start },
+      { frame: 12, value: new Vector3(target.x, start.y + 1.5, target.z) },
+      { frame: 24, value: target },
+    ]);
+    mesh.animations = [anim];
+    scene.beginAnimation(mesh, 0, 24, false);
+  } else {
+    mesh.position = target;
+  }
 }
 
 // on clique sur une case ou une piece, retourne la position et si c'est une piece
@@ -110,8 +145,13 @@ function setupClickHandler(
   scene: Scene,
   onSelect: (pos: [number, number], isPiece: boolean) => void
 ): () => void {
+  let downX = 0, downY = 0;
+  const onDown = (e: PointerEvent) => { downX = e.clientX; downY = e.clientY; };
+  canvas.addEventListener("pointerdown", onDown);
 
   const handler = (evt: MouseEvent) => {
+    const dx = evt.clientX - downX, dy = evt.clientY - downY;
+    if (dx * dx + dy * dy > 25) return; // ignore si drag > 5px
     const pick = scene.pick(evt.offsetX, evt.offsetY);
     if (!pick.hit || !pick.pickedMesh) return;
 
@@ -135,7 +175,31 @@ function setupClickHandler(
   };
 
   canvas.addEventListener("click", handler);
-  return () => canvas.removeEventListener("click", handler);
+  return () => {
+    canvas.removeEventListener("click", handler);
+    canvas.removeEventListener("pointerdown", onDown);
+  };
+}
+
+// Charge le plateau 3D GLB
+async function loadChessBoard(scene: Scene): Promise<void> {
+  if (scene.isDisposed) return;
+  const result = await ImportMeshAsync("/models/chess_board.glb", scene);
+  const root = result.meshes[0];
+  root.name = "chess_board_glb";
+  root.position = new Vector3(4.5, -0.48, 4.4);
+  root.rotation = new Vector3(0, 0, 0);
+  root.scaling = new Vector3(-17.6, 17.6, 17.6);
+  result.meshes.forEach(m => { m.isPickable = false; });
+}
+
+// Charge le décor (tavern) autour du plateau
+async function loadHouse(scene: Scene): Promise<void> {
+  if (scene.isDisposed) return;
+  const result = await ImportMeshAsync("/models/tavern.glb", scene);
+  const root = result.meshes[0];
+  root.position = new Vector3(15, -9.8, 7);
+  root.scaling.scaleInPlace(0.07);
 }
 
 // Engine = lien entre BabylonJS et le <canvas> HTML
@@ -147,48 +211,104 @@ function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scen
 }
 
 // --- Caméra et lumière ---
-function setupCamera(scene: Scene, canvas: HTMLCanvasElement): void {
-  new HemisphericLight("light", new Vector3(1, 1, 1), scene);
-  const camera = new ArcRotateCamera(
-    "cam",
-    3 * Math.PI / 2,
-    Math.PI / 4,
-    10,
-    new Vector3(4.5, 0, 4.5),
-    scene,
-  );
-  // contrôle souris : clic+glisser, molette, max zoom/dezoom
-  camera.wheelPrecision = 10;
+function setupCamera(scene: Scene, canvas: HTMLCanvasElement, playerIsWhite: boolean): () => void {
+  const light = new HemisphericLight("light", new Vector3(1, 1, 1), scene);
+  light.intensity = 1.1;
+  const startAlpha = playerIsWhite ? 3 * Math.PI / 2 : Math.PI / 2;
+  const camera = new ArcRotateCamera("cam", startAlpha, 0.66, 11, new Vector3(4.5, 0, 4.5), scene);
+  camera.wheelPrecision = 100;
   camera.upperBetaLimit = Math.PI / 2;
   camera.lowerRadiusLimit = 7;
-  camera.upperRadiusLimit = 50;
+  camera.upperRadiusLimit = 20;
   camera.attachControl(canvas, true);
+  (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
+  return () => {
+    const targetAlpha = startAlpha;
+    let diff = (camera.alpha - targetAlpha) % (2 * Math.PI);
+    if (diff >  Math.PI) diff -= 2 * Math.PI;
+    if (diff < -Math.PI) diff += 2 * Math.PI;
+    Animation.CreateAndStartAnimation("camA", camera, "alpha",  60, 20, targetAlpha + diff, targetAlpha, Animation.ANIMATIONLOOPMODE_CONSTANT);
+    Animation.CreateAndStartAnimation("camB", camera, "beta",   60, 20, camera.beta,        0.66,        Animation.ANIMATIONLOOPMODE_CONSTANT);
+    Animation.CreateAndStartAnimation("camR", camera, "radius", 60, 20, camera.radius,      11,          Animation.ANIMATIONLOOPMODE_CONSTANT);
+  };
 }
 
 // Gere les deux clics joueur : 1er clic = selection piece, 2eme clic = arrivee
 function setupClickDispatcher(
   canvas: HTMLCanvasElement,
   scene: Scene,
-  pieceMap: Map<string, Mesh>
+  pieceMap: Map<string, Mesh>,
+  enabled: { value: boolean },
+  playerIsWhite: boolean
 ): () => void {
   let from: string = "";
+  let hlRing: Mesh | null = null;
+  let hlTile: Mesh | null = null;
+  let hlTileOrigMat: StandardMaterial | null = null;
+
+  const clearHighlight = () => {
+    if (hlRing) { hlRing.dispose(); hlRing = null; }
+    if (hlTile && hlTileOrigMat) {
+      (hlTile.material as StandardMaterial)?.dispose();
+      hlTile.material = hlTileOrigMat;
+      hlTile = null;
+      hlTileOrigMat = null;
+    }
+  };
+
+  const setHighlight = (root: Mesh, sq: string) => {
+    clearHighlight();
+    const diameter = root.metadata?.type === "K" ? 0.9 : 0.75;
+    const ring = MeshBuilder.CreateTorus("hl_ring", { diameter, thickness: 0.05, tessellation: 40 }, scene);
+    ring.position = new Vector3(root.position.x, 0.12, root.position.z);
+    ring.isPickable = false;
+    const ringMat = new StandardMaterial("hl_ringMat", scene);
+    ringMat.emissiveColor = Color3.White();
+    ringMat.disableLighting = true;
+    ring.material = ringMat;
+    hlRing = ring;
+    const tile = scene.getMeshByName(`tile_${sq[1]}_${sq.charCodeAt(0) - 96}`) as Mesh | null;
+    if (tile && tile.material instanceof StandardMaterial) {
+      hlTileOrigMat = tile.material;
+      const cloned = tile.material.clone("tileHl") as StandardMaterial;
+      cloned.diffuseColor = Color3.Lerp(hlTileOrigMat.diffuseColor, new Color3(0.75, 0.75, 0.75), 0.3);
+      cloned.emissiveColor = new Color3(0.05, 0.05, 0.05);
+      tile.material = cloned;
+      hlTile = tile;
+    }
+  };
 
   return setupClickHandler(canvas, scene, (pos, isPiece) => {
+    if (!enabled.value) return;
     const file = String.fromCharCode(96 + pos[0]); // 1->a
     const rank = pos[1];
     const sq = `${file}${rank}`;
 
     if (!from) {
-      if (!isPiece) return; // premier clic doit etre sur une piece
+      if (!isPiece) return;
+      const mesh = pieceMap.get(sq);
+      if (mesh?.metadata?.isWhite !== playerIsWhite) return;
       from = sq;
+      if (mesh) setHighlight(mesh, sq);
     } else {
-      applyMove(from, sq, pieceMap);
+      if (sq === from) {
+        clearHighlight();
+        from = "";
+        return;
+      }
+      const clickedMesh = pieceMap.get(sq);
+      const fromMesh = pieceMap.get(from);
+      if (clickedMesh && fromMesh?.metadata?.isWhite === clickedMesh.metadata?.isWhite) {
+        if (isPiece) { from = sq; setHighlight(clickedMesh, sq); }
+        return;
+      }
+      clearHighlight();
+      applyMove(from, sq, pieceMap, scene);
       window.dispatchEvent(new CustomEvent("chess-move", { detail: { from, to: sq } }));
       from = "";
     }
   });
 }
-
 
 // --- Boucle de rendu ---
 // resizeHandler gardé en référence pour pouvoir le retirer proprement
@@ -204,21 +324,40 @@ function setupRenderLoop(engine: Engine, scene: Scene): () => void {
 
 export type ChessInit = {
   pieceMap: Map<string, Mesh>;
+  scene: Scene;
+  setEnabled: (v: boolean) => void;
+  resetCamera: () => void;
+  promotePawn: (sq: string, pieceCode: string) => Promise<void>;
   cleanup: () => void;
 };
 
 // Boucle principale
-export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
+export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolean): Promise<ChessInit> {
   const { engine, scene } = createEngineAndScene(canvas);
-  setupCamera(scene, canvas);
+  const resetCamera = setupCamera(scene, canvas, playerIsWhite);
   createBoard(scene);
   const pieceMap = await createPieces(scene);
+  if (!scene.isDisposed) await loadHouse(scene);
+  if (!scene.isDisposed) await loadChessBoard(scene);
 
-  const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap);
+  const enabled = { value: true };
+  const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled, playerIsWhite);
   const cleanupRender = setupRenderLoop(engine, scene);
+
+  const promotePawn = async (sq: string, pieceCode: string): Promise<void> => {
+    pieceMap.get(sq)?.dispose();
+    pieceMap.delete(sq);
+    const { root, yOffset } = await loadPiece(sq, pieceCode, scene);
+    root.position = new Vector3(sq.charCodeAt(0) - 96, yOffset, parseInt(sq[1]));
+    pieceMap.set(sq, root);
+  };
 
   return {
     pieceMap,
+    scene,
+    setEnabled: (v: boolean) => { enabled.value = v; },
+    resetCamera,
+    promotePawn,
     cleanup: () => {
       cleanupMove();
       cleanupRender();
@@ -227,20 +366,3 @@ export async function initChess(canvas: HTMLCanvasElement): Promise<ChessInit> {
     },
   };
 }
-
-// Est ce que le bot m'envoie directement un FEN et donc je le parse et met les pieces
-// et donc je doit garder l'ancien fen et faire la diff entre les deux pour avoir
-// le move et faire des animations ?
-
-// Babylon click = c1 + c2 (uci) /!\ promotions
-//    -> React produit FEN et valide le move
-//      -> React passe le fen et le move au worker
-//      -> Worker compute et renvoie un nouveau move (e2e4q)
-//    -> react produit FEN et valide le move
-//    => on recommence
-
-// Babylon → "player-move"{x1,z1,x2,z2} → React(chess.js valide, coords→FEN)
-//   → worker(FEN) → React(FEN→coords) → "bot-move"{x1,z1,x2,z2} → Babylon
-
-// Pour les 2 joueur contre je fait un algo different ou c'est au tour par tour ou bien
-// on fait aussi le fen pour les deux ?
