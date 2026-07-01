@@ -51,6 +51,12 @@ shell-%:
 
 # --- Prisma ------
 
+# Regenerate the Prisma client ON THE HOST, for tsc / the IDE outside containers.
+# (Inside containers it is already done at build time via backend/Dockerfile, and
+#  `prisma migrate dev` re-runs it on its own — this target is host-only.)
+prisma-generate:
+	cd backend && npx prisma generate
+
 check-db:
 	xdg-open http://localhost:5555 >/dev/null 2>&1 &
 	docker compose -f docker-compose.dev.yml --profile tools up studio
@@ -73,4 +79,4 @@ db-shell:
 db-reset:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate reset --force
 
-.PHONY: migrate migrate-dev db-shell db-reset check-db all up down re dev dev-down dev-re dev-fclean status logs build clean fclean shell-%
+.PHONY: prisma-generate migrate migrate-dev db-shell db-reset check-db all up down re dev dev-down dev-re dev-fclean status logs build clean fclean shell-%

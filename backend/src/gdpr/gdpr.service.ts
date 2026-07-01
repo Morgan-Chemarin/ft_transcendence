@@ -1,13 +1,8 @@
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-} from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { UpdateUserDto } from '../users/dto/update-user.dto.js';
 
-// service for GDPR : we want to provide GET / PATCH / DELETE
+// service for GDPR : we provide GET (export, art. 15/20) and DELETE (art. 17).
+// Rectification (art. 16 / PATCH /users/me) is served by UsersService.updateProfile.
 
 @Injectable()
 export class GdprService {
@@ -46,36 +41,6 @@ export class GdprService {
       exportedAt: new Date().toISOString(),
       user,
     };
-  }
-
-  // rectification (article 16): the user can edit his username, email, but only if not taken (@unique)
-  async updateData(id: number, dto: UpdateUserDto) {
-    await this.getUserOr404(id);
-
-    try {
-      return await this.prisma.user.update({
-        where: { id },
-        data: dto,
-        select: {
-          username: true,
-          email: true,
-          anonymized: true,
-          createdAt: true,
-        },
-      });
-    } catch (e) {
-      //in case the user try to update to an already existing username / email
-      if (
-        e instanceof Prisma.PrismaClientKnownRequestError &&
-        e.code === 'P2002'
-      ) {
-        const fields = Array.isArray(e.meta?.target)
-          ? (e.meta.target as string[]).join(', ')
-          : 'username or email';
-        throw new ConflictException(`Already in use: ${fields}`);
-      }
-      throw e;
-    }
   }
 
   //to satisfy article 17 / right to deletion, we anonymize the User
