@@ -2,7 +2,7 @@ import React from "react";
 
 // Navigation bar shown once logged in (token present).
 // Placeholder: navigation via callback, no real URL (see App.tsx).
-type Dest = "game" | "profile";
+type Dest = "game" | "profile" | "bot-training";
 
 interface NavBarProps {
   current: Dest;
@@ -30,6 +30,12 @@ export function NavBar({
           style={linkStyle(current === "profile")}
         >
           Profile
+        </button>
+        <button
+          onClick={() => onNavigate("bot-training")}
+          style={linkStyle(current === "bot-training")}
+        >
+          Bot Training
         </button>
       </div>
 

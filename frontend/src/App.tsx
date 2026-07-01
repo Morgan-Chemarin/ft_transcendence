@@ -6,13 +6,14 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
 import { useRef } from "react";                 // TEST WS
 import { io, Socket } from "socket.io-client";  // TEST WS
 
 // Placeholder router: view switch via useState (no dependency, no real URL).
 // Migrate to react-router if this front becomes the real base.
-type View = "login" | "register" | "game" | "verify-email" | "forgot" | "reset" | "profile";
+type View = "login" | "register" | "game" | "verify-email" | "forgot" | "reset" | "profile" | "bot-training";
 
 export function App(): JSX.Element {
   const [view, setView] = useState<View>(() => {
@@ -153,6 +154,8 @@ export function App(): JSX.Element {
   const page =
     view === "profile" ? (
       <ProfilePage onRenamed={setUsername} />
+    ) : view === "bot-training" ? (
+      <BotTrainingPage />
     ) : (
       <GamePage onBack={() => setView(authed ? "profile" : "login")} />
     );
