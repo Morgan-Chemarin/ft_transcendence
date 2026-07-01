@@ -16,62 +16,25 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     resetCamera,
   } = useChessGame();
 
-  const colorBtnStyle: React.CSSProperties = {
-    background: "rgba(255,255,255,0.12)",
-    color: "#fff",
-    border: "1px solid rgba(255,255,255,0.35)",
-    borderRadius: 20,
-    padding: "10px 28px",
-    fontSize: 16,
-    fontFamily: "'Exo 2', sans-serif",
-    letterSpacing: "0.05em",
-    cursor: "pointer",
-  };
-
   return (
-    <div
-      style={{
-        height: "100%",
-        background: "#1a1a1a",
-        color: "#fff",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        padding: 20,
-      }}
-    >
+    <div className="h-full bg-[#1a1a1a] text-white flex flex-col items-center p-5">
       <button
         onClick={onBack}
-        style={{
-          alignSelf: "flex-start",
-          background: "transparent",
-          color: "#fff",
-          border: "1px solid #555",
-          borderRadius: 6,
-          padding: "6px 12px",
-          cursor: "pointer",
-        }}
+        className="self-start bg-transparent text-white border border-[#555] rounded px-3 py-1.5 cursor-pointer"
       >
         ← Retour
       </button>
 
-      <h1>Chess vs Bot</h1>
+      <h1 className="text-2xl font-semibold my-4">Chess vs Bot</h1>
 
       <div
         id="babylon-window"
-        style={{
-          width: "75vw",
-          height: "75vh",
-          borderRadius: 8,
-          overflow: "hidden",
-          boxShadow: "0 8px 32px rgba(0,0,0,0.6)",
-          position: "relative",
-        }}
+        className="w-[75vw] h-[75vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative"
       >
         <canvas
           id="canvas"
           ref={canvasRef}
-          style={{ width: "100%", height: "100%", display: "block" }}
+          className="w-full h-full block"
         />
         <style>{`
           @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&display=swap');
@@ -85,66 +48,38 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         `}</style>
 
         {playerIsWhite === null && (
-          <div style={{
-            position: "absolute",
-            inset: 0,
-            background: "rgba(0,0,0,0.8)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 24,
-            zIndex: 20,
-          }}>
-            <span style={{
-              fontSize: 28,
-              fontFamily: "'Exo 2', sans-serif",
-              fontWeight: 600,
-              color: "#fff",
-              letterSpacing: "0.05em",
-            }}>
+          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-6 z-20">
+            <span className="text-[28px] font-semibold tracking-wide" style={{ fontFamily: "'Exo 2', sans-serif" }}>
               Choose your pieces
             </span>
-            <div style={{ display: "flex", gap: 16 }}>
-              <button style={colorBtnStyle} onClick={() => setPlayerIsWhite(false)}>♔ Blacks</button>
-              <button style={colorBtnStyle} onClick={() => setPlayerIsWhite(true)}>♚ Whites</button>
+            <div className="flex gap-4">
+              <button
+                onClick={() => setPlayerIsWhite(false)}
+                className="bg-white/10 text-white border border-white/35 rounded-full px-7 py-2.5 text-base tracking-wide cursor-pointer"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                ♔ Blacks
+              </button>
+              <button
+                onClick={() => setPlayerIsWhite(true)}
+                className="bg-white/10 text-white border border-white/35 rounded-full px-7 py-2.5 text-base tracking-wide cursor-pointer"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                ♚ Whites
+              </button>
             </div>
           </div>
         )}
 
         {gameOver && (
-          <div style={{
-            position: "absolute",
-            inset: 0,
-            background: "rgba(0,0,0,0.72)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 20,
-            zIndex: 10,
-          }}>
-            <span style={{
-              fontSize: 32,
-              fontFamily: "'Exo 2', sans-serif",
-              fontWeight: 600,
-              color: "#fff",
-              letterSpacing: "0.05em",
-            }}>
+          <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-5 z-10">
+            <span className="text-[32px] font-semibold tracking-wide" style={{ fontFamily: "'Exo 2', sans-serif" }}>
               {gameOver}
             </span>
             <button
               onClick={onBack}
-              style={{
-                background: "rgba(255,255,255,0.12)",
-                color: "#fff",
-                border: "1px solid rgba(255,255,255,0.35)",
-                borderRadius: 20,
-                padding: "8px 24px",
-                fontSize: 14,
-                fontFamily: "'Exo 2', sans-serif",
-                cursor: "pointer",
-              }}
+              className="bg-white/10 text-white border border-white/35 rounded-full px-6 py-2 text-sm cursor-pointer"
+              style={{ fontFamily: "'Exo 2', sans-serif" }}
             >
               ← Return
             </button>
@@ -159,51 +94,22 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         )}
 
         {botThinking && (
-          <div style={{
-            position: "absolute",
-            top: 12,
-            left: 0, right: 0,
-            display: "flex",
-            justifyContent: "center",
-            pointerEvents: "none",
-          }}>
-            <span style={{
-              background: "rgba(0,0,0,0.65)",
-              color: "#fff",
-              padding: "6px 16px",
-              borderRadius: 20,
-              fontSize: 14,
-              fontFamily: "'Exo 2', sans-serif",
-              letterSpacing: "0.08em",
-            }}>
+          <div className="absolute top-3 left-0 right-0 flex justify-center pointer-events-none">
+            <span
+              className="bg-black/65 text-white px-5 py-2 rounded-full text-sm tracking-widest"
+              style={{ fontFamily: "'Exo 2', sans-serif" }}
+            >
               Bot thinking<span className="dot">.</span><span className="dot">.</span><span className="dot">.</span>
             </span>
           </div>
         )}
 
         {cameraMoved && (
-          <div style={{
-            position: "absolute",
-            bottom: 12,
-            left: 0, right: 0,
-            display: "flex",
-            justifyContent: "center",
-            pointerEvents: "none",
-          }}>
+          <div className="absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none">
             <button
               onClick={() => { resetCamera(); setCameraMoved(false); }}
-              style={{
-                pointerEvents: "all",
-                background: "rgba(0,0,0,0.65)",
-                color: "#fff",
-                border: "1px solid rgba(255,255,255,0.3)",
-                borderRadius: 20,
-                padding: "6px 16px",
-                fontSize: 13,
-                fontFamily: "'Exo 2', sans-serif",
-                letterSpacing: "0.06em",
-                cursor: "pointer",
-              }}
+              className="pointer-events-auto bg-black/65 text-white border border-white/30 rounded-full px-5 py-2 text-[13px] tracking-wider cursor-pointer"
+              style={{ fontFamily: "'Exo 2', sans-serif" }}
             >
               ⌖ Recentrer ⌖
             </button>
