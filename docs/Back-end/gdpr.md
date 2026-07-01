@@ -8,15 +8,19 @@ and erase their personal data — plus a plan for going further.
 
 ## 1. What's done
 
-Three endpoints on the `User` resource, one per GDPR right. **The identity always
-comes from the JWT (`req.user.id`), never from the URL** — a user can only ever
-touch their own data.
+Three GDPR rights, exposed on the `User` resource. **The identity always comes
+from the JWT (`req.user.id`), never from the URL** — a user can only ever touch
+their own data.
 
-| Verb | Route | GDPR right | Effect |
-|---|---|---|---|
-| `GET` | `/users/me/gdpr` | Art. 15 / 20 — access + portability | Returns all personal data we hold, as JSON |
-| `PATCH` | `/users/me` | Art. 16 — rectification | Updates `username` / `email` (rejects duplicates) |
-| `DELETE` | `/users/me` | Art. 17 — right to erasure | **Anonymises** (soft delete) — never drops the row |
+| Verb | Route | GDPR right | Owned by | Effect |
+|---|---|---|---|---|
+| `GET` | `/users/me/gdpr` | Art. 15 / 20 — access + portability | **GDPR module** | Returns all personal data we hold, as JSON |
+| `PATCH` | `/users/me` | Art. 16 — rectification | **Users module** | Updates `username` / `email` (rejects duplicates) |
+| `DELETE` | `/users/me` | Art. 17 — right to erasure | **GDPR module** | **Anonymises** (soft delete) — never drops the row |
+
+The GDPR module owns only the two rights that are *specific* to it (export and
+erasure). Rectification (Art. 16) is an ordinary profile edit and is served by the
+**Users module** — see [§2 "Cohabitation with the Users module"](#patch--rectification-served-by-the-users-module) for why it moved there.
 
 All three are protected by the **global `JwtAuthGuard`** (registered as an
 `APP_GUARD` in `app.module.ts`), so an unauthenticated call gets a 401 before it
@@ -37,11 +41,12 @@ So "delete" = neutralise the personal fields, keep the row.
 ```
 backend/src/gdpr/
 ├── gdpr.module.ts          → wires the controller + service together
-├── gdpr.controller.ts      → the 3 routes, JWT-based
-├── gdpr.service.ts         → the logic (Prisma queries)
-└── dto/
-    └── update-user.dto.ts  → validation shape for PATCH
+├── gdpr.controller.ts      → 2 routes (GET export, DELETE anonymise), JWT-based
+└── gdpr.service.ts         → the logic (Prisma queries)
 ```
+
+The PATCH-rectification DTO is **not** here: it lives with the handler that owns
+that route, in `backend/src/users/dto/update-user.dto.ts`.
 
 (If the structure of a Nest module/controller/service is new to you, read
 [`nestjs_overview.md`](./nestjs_overview.md) first — it uses *this*
@@ -57,12 +62,31 @@ we ever add personal data (messages, stats…), we extend the `select` on purpos
 The games are included so the export is genuinely complete (Art. 20 portability),
 but only with non-sensitive fields (`id`, `result`, `createdAt`, opponent id).
 
-### PATCH — rectification (`updateData`)
+### PATCH — rectification: served by the Users module
 
-`username`/`email` are `@unique` in the schema, so updating to a value already
-taken makes Prisma throw `P2002`. We catch exactly that and turn it into a clean
-**409 Conflict** (with the offending field name) instead of letting it become a
-500:
+`PATCH /users/me` is **not** in the GDPR controller. Rectification (Art. 16) is, in
+practice, an ordinary "edit my profile" operation, and the Users module already
+implements it: `UsersController.updateMyProfile` → `UsersService.updateProfile`.
+
+**Why it moved — the cohabitation problem.** The GDPR module originally declared its
+*own* `@Patch('me')` (`GdprService.updateData`). But both controllers are annotated
+`@Controller('users')`, so the two handlers mapped to the **exact same route**,
+`PATCH /users/me`. NestJS does not error on a duplicate route — it registers both and
+the **last-loaded module wins silently**. In `app.module.ts`, `GdprModule` is imported
+*after* `UsersModule`, so the GDPR handler was shadowing the real profile update. A
+latent bug: depending only on import order, one of the two `PATCH /users/me` handlers
+was dead code.
+
+**The fix (kept minimal).** The GDPR controller's `@Patch('me')` and the service's
+`updateData()` were **removed**. There is now a single handler for that route, in the
+Users module. The two methods were near-duplicates anyway — same `prisma.user.update`,
+same `P2002 → 409 Conflict` mapping — so nothing of value was lost. GDPR keeps only
+what is specific to it: export (Art. 15/20) and anonymisation (Art. 17).
+
+The rectification behaviour is unchanged, it just lives elsewhere now. `username` /
+`email` are `@unique`, so updating to a taken value makes Prisma throw `P2002`, which
+`UsersService.updateProfile` catches and turns into a clean **409 Conflict** instead of
+a 500:
 
 ```ts
 catch (e) {
@@ -73,9 +97,16 @@ catch (e) {
 }
 ```
 
-The request body is validated by `UpdateUserDto` + the global `ValidationPipe`
-(`whitelist: true` strips unknown fields, `forbidNonWhitelisted: true` 400s on
-them). Both fields are `@IsOptional`, so a PATCH can carry just one.
+The body is still validated by `UpdateUserDto` + the global `ValidationPipe`
+(`whitelist: true` strips unknown fields, `forbidNonWhitelisted: true` 400s on them);
+both fields are `@IsOptional`, so a PATCH can carry just one.
+
+**Front-end note.** The response shape changed with the move: `PATCH /users/me` now
+returns the Users payload (`id, username, email, avatarUrl, anonymized, status`)
+instead of the old GDPR one (`username, email, anonymized, createdAt`). This is
+transparent in practice — the profile page merges the response into its existing
+state (`{ ...prev.user, ...updated }`), so `createdAt` is preserved from the prior
+value and the extra fields are harmless.
 
 ### DELETE — anonymisation (`anonymize`)
 
@@ -224,6 +255,10 @@ The "pro" posture, and the part most teams skip:
 
 ## 5. Boundaries with the rest of the project
 
+- **Users module** — owns `PATCH /users/me` (rectification, Art. 16) via
+  `UsersService.updateProfile`, plus profile read, avatar and friends. The GDPR
+  module deliberately does *not* re-implement rectification: a single handler owns
+  that route to avoid the duplicate-route shadowing described in §2.
 - **Privacy Policy / ToS pages** = a separate deliverable (front + content), not
   this module. This module makes them *enforceable*; `gdprConsentAt` is the link.
 - **Front** — a "Export my data" / "Delete my account" UI hitting these three

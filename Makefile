@@ -15,6 +15,9 @@ re: down up
 dev:
 	docker compose -f docker-compose.dev.yml up --build -d
 	$(MAKE) migrate
+	# Load a pre-verified test user (test@test.com / Test1234!) so the app is
+	# usable right away, without the register + email-verification flow.
+	$(MAKE) seed
 
 dev-down:
 	docker compose -f docker-compose.dev.yml down
@@ -23,12 +26,16 @@ dev-down:
 dev-re:
 	docker compose -f docker-compose.dev.yml up --build -d
 	$(MAKE) migrate
+	# Same pre-verified test user as `dev` (see the seed target below).
+	$(MAKE) seed
 
 # total clean : containers, volumes (db and wasm)
 dev-fclean:
 	docker compose -f docker-compose.dev.yml down -v
 	docker compose -f docker-compose.dev.yml up --build -d
 	$(MAKE) migrate
+	# DB volume was wiped above, so re-seed the test user (see the seed target below).
+	$(MAKE) seed
 
 status:
 	docker compose ps
@@ -64,6 +71,11 @@ check-db:
 migrate:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate deploy
 
+# Seeds a verified test user (test@test.com / Test1234!) so you can log in without
+# going through the email-verification flow. Idempotent — safe to re-run.
+seed:
+	docker compose -f docker-compose.dev.yml exec backend node prisma/seed.js
+
 # À lancer quand on modifie prisma/schema.prisma : crée une nouvelle migration.
 migrate-dev:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate dev
@@ -79,4 +91,4 @@ db-shell:
 db-reset:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate reset --force
 
-.PHONY: prisma-generate migrate migrate-dev db-shell db-reset check-db all up down re dev dev-down dev-re dev-fclean status logs build clean fclean shell-%
+.PHONY: prisma-generate seed migrate migrate-dev db-shell db-reset check-db all up down re dev dev-down dev-re dev-fclean status logs build clean fclean shell-%
