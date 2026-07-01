@@ -30,3 +30,13 @@ export function createInitialBoard(): Board {
 	}
 	return board;
 }
+
+/*
+	The purpose of this function is to create a copy of the board (a deep copy). In JavaScript/TypeScript,
+	arrays and objects are passed by reference rather than by value. To work around this, cloneBoard uses a nested
+	loop employing the .map() method and the spread operator (...).
+*/
+
+export function cloneBoard(board: Board): Board{
+	return board.map(row => row.map(piece => piece ? { ...piece } : null));
+}

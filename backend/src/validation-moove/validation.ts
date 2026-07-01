@@ -1,4 +1,5 @@
 import { Board, GameState, MoveAction, PieceType, Position, Color } from './types';
+import { cloneBoard } from './utils';
 
 /*
 	This function checks whether a move is valid: it verifies that the coordinates are within the grid,
@@ -129,4 +130,37 @@ export function isPseudoLegalMove(gameState: GameState, move: MoveAction): boole
 		default:
 			return false;
 	}
+}
+
+/*
+	In this function, a clone of the board is created, and the king belonging to the player
+	whose turn it is is located. Then, the isSquareAttacked function is called for the king's square.
+*/
+
+function isKingInCheckAfterMove(gameState: GameState, move: MoveAction): boolean {
+	const simulatedBoard = cloneBoard(gameState.board);
+	const pieceToMove = simulatedBoard[move.from.row][move.from.col];
+
+	simulatedBoard[move.to.row][move.to.col] = pieceToMove;
+	simulatedBoard[move.from.row][move.from.col] = null;
+
+	let kingPosition: Position | null = null;
+	for (let r = 0; r < 8; r++)
+	{
+		for (let c = 0; c < 8; c++)
+		{
+			const piece = simulatedBoard[r][c];
+			if (piece && piece.type === PieceType.KING && piece.color === gameState.turn)
+			{
+				kingPosition = { row: r, col: c};
+				break;
+			}
+		}
+		if (kingPosition)
+			break;
+	}
+	if (!kingPosition)
+		return false;
+
+	// todo: isSquareAttacked
 }
