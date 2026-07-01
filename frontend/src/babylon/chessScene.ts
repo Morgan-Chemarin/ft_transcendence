@@ -354,6 +354,7 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     pieceMap.get(sq)?.dispose();
     pieceMap.delete(sq);
     const { root, yOffset } = await loadPiece(sq, pieceCode, scene);
+    if (scene.isDisposed) { root.dispose(); return; }
     root.position = new Vector3(sq.charCodeAt(0) - 96, yOffset, parseInt(sq[1]));
     pieceMap.set(sq, root);
   };

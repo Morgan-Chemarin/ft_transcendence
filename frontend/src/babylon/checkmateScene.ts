@@ -28,6 +28,7 @@ export async function triggerCheckmate(loserIsWhite: boolean, pieceMap: Map<stri
 
   const { s } = PIECE_SCALES["K"];
   const res = await ImportMeshAsync(PIECE_MODELS["K"], scene);
+  if (scene.isDisposed) { res.meshes.forEach(m => m.dispose()); return; }
   const fallenKing = res.meshes[0] as Mesh;
   fallenKing.scaling = new Vector3(s, s, s);
   fallenKing.position = new Vector3(center.x + 0.3, 0.22, center.z - 0.6);
@@ -39,6 +40,7 @@ export async function triggerCheckmate(loserIsWhite: boolean, pieceMap: Map<stri
   res.meshes.forEach(m => { m.material = mat; });
 
   await new Promise<void>(r => setTimeout(r, 1000));
+  if (scene.isDisposed) return;
   let targetAlpha = 3 * Math.PI / 2;
   let alphaDiff = targetAlpha - (cam?.alpha ?? 0);
   while (alphaDiff >  Math.PI) alphaDiff -= 2 * Math.PI;
@@ -52,6 +54,7 @@ export async function triggerCheckmate(loserIsWhite: boolean, pieceMap: Map<stri
   }
 
   await new Promise<void>(r => setTimeout(r, 1200));
+  if (scene.isDisposed) return;
 
   const kf = (prop: string, keys: [number, number][]) => {
     const a = new Animation("fall", prop, 60, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
@@ -66,4 +69,5 @@ export async function triggerCheckmate(loserIsWhite: boolean, pieceMap: Map<stri
   scene.beginAnimation(fallenKing, 0, 35, false);
 
   await new Promise<void>(r => setTimeout(r, 700));
+  if (scene.isDisposed) return;
 }

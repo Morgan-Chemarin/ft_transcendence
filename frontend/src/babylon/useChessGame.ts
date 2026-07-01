@@ -141,14 +141,17 @@ export function useChessGame() {
       if (!move || move.length < 4 || !chessInitRef.current) return;
       const from = move.slice(0, 2);
       const to = move.slice(2, 4);
-      const promo = move[4];
+      const botPlaysBlack = isWhite;
+      const promo = move[4] ? (botPlaysBlack ? move[4].toLowerCase() : move[4].toUpperCase()) : undefined;
       const piece = boardRef.current[from];
+      if (!piece || botPlaysBlack !== (piece === piece.toLowerCase())) return;
       const isCapture = !!boardRef.current[to];
 
       const isEnPassant = piece?.toUpperCase() === "P" && from[0] !== to[0] && !boardRef.current[to] && to === enPassantRef.current;
       halfmoveRef.current = (piece?.toUpperCase() === "P" || isCapture) ? 0 : halfmoveRef.current + 1;
       if (isWhite) fullmoveRef.current += 1;
       castlingRef.current = removeCastlingRights(castlingRef.current, from);
+      if (isCapture) castlingRef.current = removeCastlingRights(castlingRef.current, to);
       enPassantRef.current = getEnPassant(piece, from, to);
 
       if (isEnPassant) {
@@ -160,25 +163,30 @@ export function useChessGame() {
 
       boardRef.current[to] = promo ?? piece;
       delete boardRef.current[from];
-      applyMove(from, to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
-      if (promo) chessInitRef.current.promotePawn(to, promo);
+      const ci = chessInitRef.current;
+      applyMove(from, to, ci.pieceMap, ci.scene);
 
-      const castle = CASTLE_ROOK[`${from}${to}`];
-      if (castle) {
-        boardRef.current[castle.to] = boardRef.current[castle.from];
-        delete boardRef.current[castle.from];
-        applyMove(castle.from, castle.to, chessInitRef.current.pieceMap, chessInitRef.current.scene);
-      }
+      (async () => {
+        if (promo) await ci.promotePawn(to, promo);
+        if (ci.scene.isDisposed) return;
 
-      const result = checkKings(boardRef.current);
-      if (result) {
-        const loserIsWhite = result.startsWith("Black");
-        chessInitRef.current?.setEnabled(false);
-        triggerCheckmate(loserIsWhite, chessInitRef.current.pieceMap, chessInitRef.current.scene)
-          .then(() => setGameOver(result));
-      } else {
-        sendHintRequest();
-      }
+        const castle = CASTLE_ROOK[`${from}${to}`];
+        if (castle) {
+          boardRef.current[castle.to] = boardRef.current[castle.from];
+          delete boardRef.current[castle.from];
+          applyMove(castle.from, castle.to, ci.pieceMap, ci.scene);
+        }
+
+        const result = checkKings(boardRef.current);
+        if (result) {
+          const loserIsWhite = result.startsWith("Black");
+          ci.setEnabled(false);
+          triggerCheckmate(loserIsWhite, ci.pieceMap, ci.scene)
+            .then(() => setGameOver(result));
+        } else {
+          sendHintRequest();
+        }
+      })();
     };
 
     const onChessMove = (e: Event) => {
@@ -195,6 +203,7 @@ export function useChessGame() {
       halfmoveRef.current = (piece?.toUpperCase() === "P" || isCapture) ? 0 : halfmoveRef.current + 1;
       if (!isWhite) fullmoveRef.current += 1;
       castlingRef.current = removeCastlingRights(castlingRef.current, from);
+      if (isCapture) castlingRef.current = removeCastlingRights(castlingRef.current, to);
       enPassantRef.current = getEnPassant(piece, from, to);
 
       if (isEnPassant && chessInitRef.current) {
@@ -246,10 +255,11 @@ export function useChessGame() {
     const onDown = () => { dragging = true; };
     const onMove = () => { if (dragging) setCameraMoved(true); };
     const onUp = () => { dragging = false; };
+    const onWheel = () => setCameraMoved(true);
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
-    canvas.addEventListener("wheel", () => setCameraMoved(true));
+    canvas.addEventListener("wheel", onWheel);
 
     (async () => {
       const init = await initChess(canvas, isWhite);
@@ -273,6 +283,7 @@ export function useChessGame() {
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("wheel", onWheel);
       clearHintHighlight();
       chessInitRef.current?.cleanup();
       chessInitRef.current = null;
