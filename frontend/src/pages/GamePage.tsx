@@ -6,6 +6,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const {
     canvasRef,
     botThinking,
+    hintPending,
     cameraMoved,
     setCameraMoved,
     promotionPending,
@@ -14,6 +15,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     setPlayerIsWhite,
     onPromotionChoose,
     resetCamera,
+    requestHint,
   } = useChessGame();
 
   return (
@@ -101,6 +103,22 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
             >
               Bot thinking<span className="dot">.</span><span className="dot">.</span><span className="dot">.</span>
             </span>
+          </div>
+        )}
+
+        {playerIsWhite !== null && !gameOver && (
+          <div className="absolute top-3 right-3 flex items-center gap-2">
+            {hintPending && (
+              <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
+            )}
+            <button
+              onClick={requestHint}
+              disabled={botThinking}
+              className="bg-black/65 text-white border border-white/30 rounded-full px-5 py-2 text-[13px] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ fontFamily: "'Exo 2', sans-serif" }}
+            >
+              Hint
+            </button>
           </div>
         )}
 

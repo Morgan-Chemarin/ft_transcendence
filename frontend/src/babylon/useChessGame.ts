@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { initChess, applyMove } from "./chessScene";
+import { initChess, applyMove, createRing } from "./chessScene";
 import { triggerCheckmate } from "./checkmateScene";
 import type { ChessInit } from "./chessScene";
 import type { WorkerRequest, WorkerResponse } from "../webworker/types";
 import ChessWorker from "../webworker/chess.worker?worker";
+import type { Mesh } from "@babylonjs/core";
 
 const CASTLE_ROOK: Record<string, { from: string; to: string }> = {
   e1g1: { from: "h1", to: "f1" },
@@ -63,17 +64,52 @@ function boardToFen(board: Record<string, string>, turn: string, castling: strin
 export function useChessGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const workerRef = useRef<InstanceType<typeof ChessWorker> | null>(null);
+  const hintWorkerRef = useRef<InstanceType<typeof ChessWorker> | null>(null);
   const chessInitRef = useRef<ChessInit | null>(null);
   const boardRef = useRef<Record<string, string>>({ ...INIT_BOARD });
   const halfmoveRef = useRef(0);
   const fullmoveRef = useRef(1);
   const castlingRef = useRef("KQkq");
   const enPassantRef = useRef("-");
+  const hintRef = useRef<Mesh[]>([]);
+  const hintCacheRef = useRef<{ from: string; to: string } | null>(null);
+  const waitingForHintRef = useRef(false);
   const [botThinking, setBotThinking] = useState(false);
+  const [hintPending, setHintPending] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{ sq: string; isWhite: boolean } | null>(null);
   const [gameOver, setGameOver] = useState<string | null>(null);
   const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(null);
+
+  const clearHintHighlight = () => {
+    for (const ring of hintRef.current) ring.dispose();
+    hintRef.current = [];
+  };
+
+  const highlightHint = (from: string, to: string) => {
+    if (!chessInitRef.current) return;
+    clearHintHighlight();
+    const { scene } = chessInitRef.current;
+    hintRef.current.push(createRing(`hint_ring_${from}`, from, [0.3, 0.5, 0.9], scene));
+    hintRef.current.push(createRing(`hint_ring_${to}`, to, [0.3, 0.8, 0.4], scene));
+  };
+
+  const requestHint = () => {
+    if (hintCacheRef.current) {
+      highlightHint(hintCacheRef.current.from, hintCacheRef.current.to);
+    } else {
+      waitingForHintRef.current = true;
+      setHintPending(true);
+    }
+  };
+
+  const sendHintRequest = () => {
+    if (!hintWorkerRef.current || playerIsWhite === null) return;
+    hintCacheRef.current = null;
+    const playerColor = playerIsWhite ? "w" : "b";
+    const fen = boardToFen(boardRef.current, playerColor, castlingRef.current, enPassantRef.current, halfmoveRef.current, fullmoveRef.current);
+    hintWorkerRef.current.postMessage({ type: "move", fen } satisfies WorkerRequest);
+  };
 
   useEffect(() => {
     if (playerIsWhite === null) return;
@@ -81,9 +117,25 @@ export function useChessGame() {
     const botColor = isWhite ? "b" : "w";
     workerRef.current = new ChessWorker();
 
+    const setupHintWorker = () => {
+      hintWorkerRef.current = new ChessWorker();
+      hintWorkerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
+        const move = e.data.move;
+        if (!move || move.length < 4) return;
+        hintCacheRef.current = { from: move.slice(0, 2), to: move.slice(2, 4) };
+        if (waitingForHintRef.current) {
+          waitingForHintRef.current = false;
+          setHintPending(false);
+          highlightHint(hintCacheRef.current.from, hintCacheRef.current.to);
+        }
+      };
+    };
+    setupHintWorker();
+
     workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
       const move = e.data.move;
       console.log("Best move:", move);
+      clearHintHighlight();
       setBotThinking(false);
       chessInitRef.current?.setEnabled(true);
       if (!move || move.length < 4 || !chessInitRef.current) return;
@@ -124,10 +176,18 @@ export function useChessGame() {
         chessInitRef.current?.setEnabled(false);
         triggerCheckmate(loserIsWhite, chessInitRef.current.pieceMap, chessInitRef.current.scene)
           .then(() => setGameOver(result));
+      } else {
+        sendHintRequest();
       }
     };
 
     const onChessMove = (e: Event) => {
+      clearHintHighlight();
+      hintWorkerRef.current?.terminate();
+      setupHintWorker();
+      hintCacheRef.current = null;
+      waitingForHintRef.current = false;
+      setHintPending(false);
       const { from, to } = (e as CustomEvent<{ from: string; to: string }>).detail;
       const piece = boardRef.current[from];
       const isCapture = !!boardRef.current[to];
@@ -197,7 +257,9 @@ export function useChessGame() {
         init.cleanup();
       } else {
         chessInitRef.current = init;
-        if (!isWhite) {
+        if (isWhite) {
+          sendHintRequest();
+        } else {
           init.setEnabled(false);
           setBotThinking(true);
           const fen = boardToFen(boardRef.current, botColor, castlingRef.current, enPassantRef.current, halfmoveRef.current, fullmoveRef.current);
@@ -211,11 +273,14 @@ export function useChessGame() {
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
+      clearHintHighlight();
       chessInitRef.current?.cleanup();
       chessInitRef.current = null;
       window.removeEventListener("chess-move", onChessMove as EventListener);
       workerRef.current?.terminate();
       workerRef.current = null;
+      hintWorkerRef.current?.terminate();
+      hintWorkerRef.current = null;
     };
   }, [playerIsWhite]);
 
@@ -239,6 +304,7 @@ export function useChessGame() {
   return {
     canvasRef,
     botThinking,
+    hintPending,
     cameraMoved,
     setCameraMoved,
     promotionPending,
@@ -247,5 +313,6 @@ export function useChessGame() {
     setPlayerIsWhite,
     onPromotionChoose,
     resetCamera,
+    requestHint,
   };
 }

@@ -114,6 +114,19 @@ async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
   return pieceMap;
 }
 
+export function createRing(name: string, sq: string, rgb: [number, number, number], scene: Scene, diameter = 0.75): Mesh {
+  const x = sq.charCodeAt(0) - 96;
+  const z = parseInt(sq[1]);
+  const ring = MeshBuilder.CreateTorus(name, { diameter, thickness: 0.05, tessellation: 40 }, scene);
+  ring.position = new Vector3(x, 0.12, z);
+  ring.isPickable = false;
+  const mat = new StandardMaterial(`${name}_mat`, scene);
+  mat.emissiveColor = new Color3(...rgb);
+  mat.disableLighting = true;
+  ring.material = mat;
+  return ring;
+}
+
 // Déplace une pièce visuellement et met à jour la map
 export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>, scene?: Scene): void {
   const mesh = pieceMap.get(from);
@@ -259,14 +272,7 @@ function setupClickDispatcher(
   const setHighlight = (root: Mesh, sq: string) => {
     clearHighlight();
     const diameter = root.metadata?.type === "K" ? 0.9 : 0.75;
-    const ring = MeshBuilder.CreateTorus("hl_ring", { diameter, thickness: 0.05, tessellation: 40 }, scene);
-    ring.position = new Vector3(root.position.x, 0.12, root.position.z);
-    ring.isPickable = false;
-    const ringMat = new StandardMaterial("hl_ringMat", scene);
-    ringMat.emissiveColor = Color3.White();
-    ringMat.disableLighting = true;
-    ring.material = ringMat;
-    hlRing = ring;
+    hlRing = createRing("hl_ring", sq, [1, 1, 1], scene, diameter);
     const tile = scene.getMeshByName(`tile_${sq[1]}_${sq.charCodeAt(0) - 96}`) as Mesh | null;
     if (tile && tile.material instanceof StandardMaterial) {
       hlTileOrigMat = tile.material;
