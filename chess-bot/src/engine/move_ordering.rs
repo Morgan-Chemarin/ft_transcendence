@@ -4,6 +4,7 @@ use crate::board::cell::Piece::*;
 use crate::board::moves::move_structs::Move;
 use crate::board::moves::move_structs::MoveType::Promotion;
 use crate::engine::search_context::HistoryTable;
+use crate::engine::ttentry::{CompactMove, move_matches};
 
 pub fn move_order_score(
     mv: &Move,
@@ -11,9 +12,9 @@ pub fn move_order_score(
     killer1: Option<Move>,
     killer2: Option<Move>,
     history: &HistoryTable,
-    tt_move: Option<Move>,
+    tt_move: Option<CompactMove>,
 ) -> i32 {
-    if tt_move == Some(*mv) {
+    if tt_move.is_some_and(|cm| move_matches(cm, mv)) {
         return 3_000_000;
     }
     if killer1 == Some(*mv) {
