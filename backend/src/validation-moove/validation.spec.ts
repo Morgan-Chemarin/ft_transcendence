@@ -179,9 +179,7 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 			expect(isPseudoLegalMove(gameState, move)).toBe(true);
 		});
 	});
-});
-
-describe('Tests du Roi (Une case dans toutes les directions)', () => {
+	describe('Tests du Roi (Une case dans toutes les directions)', () => {
 		beforeEach(() => {
 			gameState.board[4][3] = { type: PieceType.KING, color: Color.WHITE };
 		});
@@ -256,3 +254,4 @@ describe('Tests du Roi (Une case dans toutes les directions)', () => {
 			expect(isPseudoLegalMove(gameState, emptyDiagMove)).toBe(false);
 		});
 	});
+});
