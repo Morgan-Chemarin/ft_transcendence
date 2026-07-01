@@ -30,7 +30,10 @@ reaches the controller.
 `User` row. We anonymise instead. The reason is in `schema.prisma` — `Game.whiteId`
 and `Game.blackId` are foreign keys to `User.id`. Deleting a user would either be
 refused by Postgres or destroy the game history and stats of their **opponents**.
-So "delete" = neutralise the personal fields, keep the row.
+So "delete" = strip every re-identifying field (and every related token / friendship
+/ avatar file), keep the row and its games. The games are retained under *legitimate
+interest* — the opponents' game integrity. See the DELETE section in §2 for the full
+mechanics and the GDPR rationale.
 
 ---
 
@@ -110,42 +113,85 @@ value and the extra fields are harmless.
 
 ### DELETE — anonymisation (`anonymize`)
 
-The whole point, and the most careful method:
+The whole point, and the most careful method. The goal is an **irreversible
+anonymisation**: keep the row and its `id` purely as a technical key, but strip
+everything that could tie that id back to a real person.
 
 ```ts
 if (user.anonymized) return { status: 'already_anonymized', id }; // idempotent
+
+const anonUsername = `deleted_${randomUUID()}`; // NOT derived from the id
 
 await this.prisma.$transaction([
   this.prisma.user.update({
     where: { id },
     data: {
-      username: `deleted_user_${id}`,  // stays unique thanks to the id
+      username: anonUsername,
       email: null,
       passwordHash: null,
+      avatarUrl: null,
+      status: 'offline',
       anonymized: true,
     },
   }),
-  this.prisma.refreshToken.deleteMany({ where: { userId: id } }), // kill sessions
+  this.prisma.refreshToken.deleteMany({ where: { userId: id } }),      // kill sessions
+  this.prisma.verificationToken.deleteMany({ where: { userId: id } }), // mail/reset tokens
+  this.prisma.friendship.deleteMany({                                  // social graph
+    where: { OR: [{ requesterId: id }, { receiverId: id }] },
+  }),
 ]);
+
+// avatar file lives on disk, not in the DB — best-effort unlink, outside the tx
+if (user.avatarUrl && user.avatarUrl !== 'default_avatar.png') {
+  await unlink(path.join(process.cwd(), 'uploads', user.avatarUrl)).catch(() => {});
+}
 ```
 
 Things to notice:
 
-- **It's a transaction.** We mutate the `User` *and* wipe their refresh tokens —
-  both must succeed or neither does. A crash between the two would leave a
-  "deleted" account with live sessions.
-- **Idempotent.** A double-click or a retry on an already-anonymised user returns
-  a status, not a 500.
-- **`deleted_user_<id>`** keeps the `@unique` username constraint satisfied
-  without a collision, because the id is unique.
+- **Random name, not `deleted_user_<id>`.** The old placeholder embedded the id in
+  the username. We now use `deleted_<uuid>`: still unique for the `@unique`
+  constraint, but it leaks nothing about the original account.
+- **We strip *all* personal fields**, not just email/password: `avatarUrl` and
+  `status` too, and the avatar file is removed from `uploads/` (the shared
+  `default_avatar.png` is skipped).
+- **We clear related records by hand.** `RefreshToken`, `VerificationToken` and
+  `Friendship` are `onDelete: Cascade`, but the cascade only fires on a real row
+  delete — since we *keep* the `User`, we delete them explicitly. The friend graph
+  is personal data too, so it goes.
+- **It's a transaction.** The `User` update and every related delete succeed or roll
+  back together. The avatar file cleanup is *outside* the tx on purpose — the
+  filesystem isn't transactional, and the DB is already the source of truth.
+- **Idempotent.** A double-click or retry on an already-anonymised user returns a
+  status, not a 500.
 - **Games survive.** `whiteId`/`blackId` are untouched, so opponents' stats stay
   correct — the anonymised player just shows under a neutral name.
 
+### Does keeping the `id` respect the GDPR?
+
+Short answer: the `id` itself isn't the issue — what matters is
+*re-identifiability* (Recital 26: "means reasonably likely to be used"). Once every
+direct identifier on the row is gone and **no retained system maps `id → identity`**
+(no stale backup/log), a bare integer is just an opaque key, i.e. anonymous data.
+
+The honest caveat: the `Game` rows stay linked to the `id` (timestamps, opponent id,
+`fen`/`moves`), which is *indirect* linkability — an opponent who knows when they
+played could tie a game back to the id. So strictly this is **strong
+pseudonymisation** for the game data, not perfect anonymity. We accept it under
+**legitimate interest**: keeping the games is necessary to preserve *other players'*
+game integrity. The stance to state plainly (e.g. at defence): "we anonymise the
+account, keep the games for the opponents' integrity, and the `id` is only a
+technical key with no mapping kept elsewhere."
+
+A stricter posture (out of scope for now) would additionally detach the games
+(`whiteId`/`blackId` nullable + `onDelete: SetNull`), or purge `fen`/`moves`, or do a
+real delete.
+
 ### Schema support (no migration needed)
 
-The schema was already built for this: `anonymized Boolean @default(false)`,
-`email String?` and `passwordHash String?` are nullable, the `Game` FKs are
-nullable, and `RefreshToken` has `onDelete: Cascade`. Nothing to migrate.
+The schema was already built for this: `anonymized Boolean @default(false)`, `email`
+`passwordHash` and `avatarUrl` are nullable, and `RefreshToken` / `VerificationToken`
+/ `Friendship` all have `onDelete: Cascade`. Nothing to migrate.
 
 ---
 
@@ -167,7 +213,9 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 curl -X DELETE -H "Authorization: Bearer $TOKEN" http://localhost:3000/users/me
 # → { "status": "anonymized", "id": <id> }
 
-# 4) re-GET → username "deleted_user_<id>", email null, anonymized true,
+# 4) re-GET → username "deleted_<uuid>" (NOT deleted_user_<id>), email null,
+#    avatarUrl null, status "offline", anonymized true; refresh + verification
+#    tokens and friendships gone; the avatar file removed from uploads/ ;
 #    and the user's games are STILL there
 
 # 5) idempotence → re-DELETE → { "status": "already_anonymized", id }
@@ -177,7 +225,8 @@ curl -X DELETE http://localhost:3000/users/me
 ```
 
 What to assert every run: the export **never** contains `passwordHash`; a bad id
-is a 404 not a 500; an invalid body is a 400; and games survive a DELETE.
+is a 404 not a 500; an invalid body is a 400; and after a DELETE the games survive
+while every personal field, related token, friendship and the avatar file are gone.
 
 ### e2e tests (planned)
 
@@ -186,12 +235,14 @@ that matter:
 
 1. `GET` returns data and never exposes `passwordHash`.
 2. `PATCH` rejects a malformed email (400) and a duplicate (409).
-3. `DELETE` sets `anonymized = true`, nulls the email, **keeps** the linked games.
+3. `DELETE` anonymises the row (random `deleted_<uuid>` name, `email` / `avatarUrl`
+   nulled, `status` offline, `anonymized = true`), wipes refresh + verification
+   tokens and friendships, removes the avatar file, and **keeps** the linked games.
 4. `DELETE` on an already-anonymised user is idempotent (no 500).
 5. `GET`/`DELETE` without a token → 401.
 
-Case 3 is the best proof to the evaluator that anonymisation preserves game
-integrity.
+Case 3 is the best proof to the evaluator that erasure is thorough *and* still
+preserves game integrity.
 
 ---
 
