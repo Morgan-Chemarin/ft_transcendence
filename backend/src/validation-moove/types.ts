@@ -20,4 +20,30 @@ export interface Piece
 	color: Color;
 }
 
+export interface Position
+{
+	row: number;
+	col: number;
+}
+
+export interface MoveAction
+{
+	from: Position;
+	to: Position;
+	promotion?: PieceType
+}
+
+export interface GameState
+{
+	board: Board;
+	turn: Color;
+	castling:
+	{
+		wK: boolean, wQ: boolean, bK: boolean, bQ: boolean
+	};
+	enPassantTarget: Position | null;
+	halfMoveClock: number;
+	fullMoveClock: number;
+}
+
 export type Board = (Piece | null)[];
