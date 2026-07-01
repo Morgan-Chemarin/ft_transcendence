@@ -1,4 +1,4 @@
-import { GameState, MoveAction } from './types';
+import { Board, GameState, MoveAction, Position } from './types';
 
 /*
 	This function checks whether a move is valid: it verifies that the coordinates are within the grid,
@@ -22,5 +22,24 @@ export function isMoveCoherent(gameState: GameState, move: MoveAction): boolean 
 		return false;
 	if (move.from.row === move.to.row && move.from.col === move.to.col)
 		return false;
+	return true;
+}
+
+// This function checks whether the diagonals for bishop, knight, and queen pieces are valid.
+
+function isPathClear(board: Board, from: Position, to: Position): boolean {
+	const rowDirection = Math.sign(to.row - from.row);
+	const colDirection = Math.sign(to.col - from.col);
+
+	let currentRow = from.row + rowDirection;
+	let currentCol = from.col + colDirection;
+
+	while (currentRow !== to.row || currentCol !== to.col)
+	{
+		if (board[currentRow][currentCol] !== null)
+				return false;
+		currentCol += colDirection;
+		currentRow += rowDirection;
+	}
 	return true;
 }
