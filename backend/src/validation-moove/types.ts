@@ -46,4 +46,4 @@ export interface GameState
 	fullMoveClock: number;
 }
 
-export type Board = (Piece | null)[];
+export type Board = (Piece | null)[][];
