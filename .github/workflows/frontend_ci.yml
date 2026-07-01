@@ -1,0 +1,17 @@
+name: frontend CI
+
+on:
+    push:
+        branches:
+            - 'main'
+            - 'dev'
+            - 'dev-front'
+        paths:
+            - 'fronten/**'
+
+    pull_request:
+        paths:
+            - 'fronten/**'
+
+jobs:
+    
