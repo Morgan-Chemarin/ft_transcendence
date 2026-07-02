@@ -1,11 +1,14 @@
 import {
   WebSocketGateway, // Point d'entrée WS
   OnGatewayConnection, // Interface qui cree "handleConnection"
-  OnGatewayDisconnect, // Interface qui cree "handleDisconnect"
+  OnGatewayDisconnect,
+  WebSocketServer, // Interface qui cree "handleDisconnect"
 } from '@nestjs/websockets';
-import { Socket } from 'socket.io';
+import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../../prisma/prisma.service';
+import { PresenceService } from '../presence/presence.service';
+import { ConfigService } from '@nestjs/config';
 
 // @WebSocketGateway() is like a @Controller.
 // We can give options, like CORS, because port 5173 != port 3000
@@ -15,11 +18,14 @@ import { PrismaService } from '../prisma/prisma.service';
     credentials: true,
   },
 })
-export class StatusGateway implements OnGatewayConnection, OnGatewayDisconnect {
-  
+export class ConnectionGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  @WebSocketServer() server: Server;
+
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
+    private presenceService: PresenceService,
+    private configService: ConfigService,
   ) {}
 
   // When a client connect (automatically)
@@ -31,7 +37,7 @@ export class StatusGateway implements OnGatewayConnection, OnGatewayDisconnect {
       if (!token) return client.disconnect();
 
       const payload = this.jwtService.verify(token, {
-        secret: process.env.JWT_SECRET,
+        secret: this.configService.get('JWT_SECRET'),
       });
 
       await this.prisma.user.update({
@@ -39,8 +45,8 @@ export class StatusGateway implements OnGatewayConnection, OnGatewayDisconnect {
         data: { status: 'online' },
       });
 
-      // Sore ID in socket's memory to knows who disconnected
-      client.data.userId = payload.sub;
+      client.data.userId = payload.sub; // Store ID in socket's memory to knows who disconnected
+      this.presenceService.addUser(payload.sub, client.id); // Add user to the map (userID - WebSocket ID)
 
       console.log(`[WS] User ${payload.sub} is online`);
     } catch (error) {
@@ -57,6 +63,9 @@ export class StatusGateway implements OnGatewayConnection, OnGatewayDisconnect {
         where: { id: userId },
         data: { status: 'offline' },
       });
+
+      this.presenceService.removeUser(userId); // Remove user of the map
+
       console.log(`[WS] User ${userId} is offline`);
     }
   }
