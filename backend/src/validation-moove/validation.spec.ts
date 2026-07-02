@@ -1,4 +1,4 @@
-import { isMoveCoherent, isPseudoLegalMove } from './validation';
+import { isMoveCoherent, isPseudoLegalMove, isValidMove } from './validation';
 import { createInitialBoard } from './utils';
 import { GameState, MoveAction, Color, PieceType, Board  } from './types';
 
@@ -254,4 +254,66 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 			expect(isPseudoLegalMove(gameState, emptyDiagMove)).toBe(false);
 		});
 	});
+	
+	describe('Validation des mouvements - Phase 3 (isValidMove & Simulation)', () => {
+	let gameState: GameState;
+
+	beforeEach(() => {
+		gameState = {
+			board: createEmptyBoard(),
+			turn: Color.WHITE,
+			castling: { wK: true, wQ: true, bK: true, bQ: true },
+			enPassantTarget: null,
+			halfMoveClock: 0,
+			fullMoveClock: 1,
+		};
+	});
+
+	it('Devrait interdire de bouger une pièce clouée (Pin)', () => {
+		// Le Roi blanc est en E1. Une Tour noire est en E8. Un Cavalier blanc est en E2.
+		// Le Cavalier protège le Roi. Il ne DOIT PAS bouger.
+		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE };   // E1
+		gameState.board[6][4] = { type: PieceType.KNIGHT, color: Color.WHITE }; // E2
+		gameState.board[0][4] = { type: PieceType.ROOK, color: Color.BLACK };   // E8
+
+		const moveKnight: MoveAction = { from: { row: 6, col: 4 }, to: { row: 5, col: 6 } };
+		
+		// Le mouvement est Pseudo-Légal...
+		expect(isPseudoLegalMove(gameState, moveKnight)).toBe(true);
+		// ...mais Absolument Illégal !
+		expect(isValidMove(gameState, moveKnight)).toBe(false); 
+	});
+
+	it('Devrait interdire au Roi de se suicider', () => {
+		// Roi blanc en E1. Fou noir en H4 qui contrôle la diagonale vers E1.
+		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // E1
+		gameState.board[4][7] = { type: PieceType.BISHOP, color: Color.BLACK }; // H4
+
+		// Le Roi essaie d'aller en F2, en plein sur la diagonale du Fou
+		const suicidalMove: MoveAction = { from: { row: 7, col: 4 }, to: { row: 6, col: 5 } };
+		expect(isValidMove(gameState, suicidalMove)).toBe(false);
+	});
+
+	it('Devrait autoriser un coup qui bloque un échec', () => {
+		// Roi blanc en E1. Tour noire en E8 (Échec en cours).
+		// Fou blanc en A2.
+		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE };   // E1
+		gameState.board[0][4] = { type: PieceType.ROOK, color: Color.BLACK };   // E8
+		gameState.board[6][0] = { type: PieceType.BISHOP, color: Color.WHITE }; // A2
+
+		// Le Fou vient se placer en E6 pour bloquer la Tour
+		const blockingMove: MoveAction = { from: { row: 6, col: 0 }, to: { row: 2, col: 4 } };
+		expect(isValidMove(gameState, blockingMove)).toBe(true);
+	});
+
+	it('Devrait autoriser le Roi à capturer la pièce qui le menace (si elle n\'est pas protégée)', () => {
+		// Roi blanc en E1. Tour noire en E2 (juste devant lui, Échec en cours).
+		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // E1
+		gameState.board[6][4] = { type: PieceType.ROOK, color: Color.BLACK }; // E2
+
+		// Le Roi mange la Tour (déplacement d'exactement 1 case)
+		const captureMove: MoveAction = { from: { row: 7, col: 4 }, to: { row: 6, col: 4 } };
+		expect(isValidMove(gameState, captureMove)).toBe(true);
+	});
+});
 });
