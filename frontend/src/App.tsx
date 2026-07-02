@@ -39,21 +39,6 @@ export function App(): JSX.Element {
   
   //! Public view
   if (!authed) {
-    // Full-screen views, outside the shell (not logged in yet).
-    if (view === "login") {
-      return (
-        <LoginPage
-          onLoggedIn={() => {
-            // Optional: reload username from a profile endpoint if needed.
-            setView("game");
-            setAuthed(true);
-          }}
-          onGoToRegister={() => setView("register")}
-          onPlayAsGuest={() => setView("game")}
-          onGoToForgotPassword={() => setView("forgot")}
-        />
-      );
-    }
 
     if (view === "register") {
       return <RegisterPage 
@@ -72,26 +57,44 @@ export function App(): JSX.Element {
     }
 
     if (view === "reset") {
-      return (
-        <ResetPasswordPage
-          token={resetToken ?? ""}
-          onPasswordChanged={() => setView("login")}
-        />
-      );
+      return <ResetPasswordPage
+        token={resetToken ?? ""}
+        onPasswordChanged={() => setView("login")}
+      />;
     }
-  
+
+    return (
+      <LoginPage
+        onLoggedIn={(userData) => {
+          // On passe les données reçues de l'API au contexte d'authentification
+          setAuthUser(userData); 
+          setView("game");
+        }}
+        onGoToRegister={() => setView("register")}
+        onPlayAsGuest={() => setView("game")}
+        onGoToForgotPassword={() => setView("forgot")}
+      />
+    );
   }
 
-  // App views: shell with NavBar when the user is logged in.
-  const page = 
-    view === "profile" ? <ProfilePage onRenamed={setUsername} /> :
-    view === "bot-training" ? <BotTrainingPage /> :
-    <GamePage onBack={() => setView(authed ? "profile" : "login")} />;
-
+const page = 
+    view === "profile" ? (
+      // Plus besoin de onRenamed={setUsername} local ! Le profil mettra directement à jour le contexte (ou se rechargera)
+      <ProfilePage /> 
+    ) : view === "bot-training" ? (
+      <BotTrainingPage />
+    ) : (
+      <GamePage onBack={() => setView("profile")} />
+    );
 
   return (
     <div className="flex h-screen flex-col bg-slate-900 text-white">
-      <NavBar current={view} username={user?.username ?? null} onNavigate={setView} onLogout={logout} />
+      <NavBar 
+        current={view} 
+        username={user?.username ?? null} 
+        onNavigate={setView} 
+        onLogout={logout} 
+      />
       <div className="flex-1 overflow-auto p-4">{page}</div>
     </div>
   );

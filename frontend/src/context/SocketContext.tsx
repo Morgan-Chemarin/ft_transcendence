@@ -14,10 +14,11 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (authed) {
-      const MY_TEST_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjMsImVtYWlsIjoic2VldEBzZWV0LmNvbSIsImlhdCI6MTc4Mjc1NDUyMiwiZXhwIjoxNzgyNzU1NDIyfQ.lIS14Q7-HJhmfTQ_Pxbdsc_2RlHJKWqWqbo-NXeug1M";
+      const token = localStorage.getItem("accessToken");
+      if (!token) return;
 
       socketRef.current = io("http://localhost:3000", {
-        auth: { token: MY_TEST_TOKEN },
+        auth: { token },
       });
 
       socketRef.current.on("connect", () => console.log("✅ WebSocket connecté !"));

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { fetchMyProfile } from "../api/auth";
 
-interface User {
+export interface User {
   id: number;
   username: string;
   email: string;
