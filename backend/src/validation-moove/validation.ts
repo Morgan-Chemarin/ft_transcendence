@@ -87,6 +87,51 @@ function isPawnPseudoLegal(gameState: GameState, move: MoveAction): boolean {
 }
 
 /*
+	This function checks the rules for castling:
+	- The player's castling rights must be valid
+	- The path between the King and the Rook must be clear
+	- The King must not be in check
+	- The King must not pass through a square controlled by the opponent
+*/
+
+function isCastlingValid(gameState: GameState, move: MoveAction): boolean {
+	const piece = gameState.board[move.from.row][move.from.col]!;
+	const isKingside = move.to.col > move.from.col;
+	const row = move.from.row;
+
+	if (piece.color === Color.WHITE)
+	{
+		if (isKingside && !gameState.castling.wK)
+			return false;
+		if (!isKingside && !gameState.castling.wQ)
+			return false;
+	}
+	else
+	{
+		if (isKingside && !gameState.castling.bK)
+			return false;
+		if (!isKingside && !gameState.castling.bQ)
+			return false;
+	}
+
+	const rookCol = isKingside ? 7 : 0;
+	const step = isKingside ? 1 : -1;
+
+	for (let c = move.from.col + step; c !== rookCol; c += step)
+	{
+		if (gameState.board[row][c] !== null)
+			return false;
+	}
+
+	const enemyColor = piece.color === Color.WHITE ? Color.BLACK : Color.WHITE;
+	if (isSquareAttacked(gameState.board,  {row, col: move.from.col}, enemyColor))
+		return false;
+	if (isSquareAttacked(gameState.board, { row, col: move.from.col + step }, enemyColor))
+		return false;
+	return true;
+}
+
+/*
 	This function verifies that the move complies solely with the piece's geometry and physics,
 	without regard for the King's safety status.
 */
@@ -110,23 +155,27 @@ export function isPseudoLegalMove(gameState: GameState, move: MoveAction): boole
 			return false;
 
 		case PieceType.BISHOP:
-			if (Math.abs(move.to.row - move.from.row) !== Math.abs(move.to.col - move.from.col)) return false;
+			if (Math.abs(move.to.row - move.from.row) !== Math.abs(move.to.col - move.from.col))
+				return false;
 			return isPathClear(gameState.board, move.from, move.to);
 
 		case PieceType.ROOK:
-			if (move.to.row !== move.from.row && move.to.col !== move.from.col) return false;
+			if (move.to.row !== move.from.row && move.to.col !== move.from.col)
+				return false;
 			return isPathClear(gameState.board, move.from, move.to)
 		
 		case PieceType.QUEEN:
 			const isDiagonal = Math.abs(move.to.row - move.from.row) === Math.abs(move.to.col - move.from.col);
 			const isStraight = move.to.row === move.from.row || move.to.col === move.from.col;
-			if (!isDiagonal && !isStraight) return false;
+			if (!isDiagonal && !isStraight)
+				return false;
 			return isPathClear(gameState.board, move.from, move.to)
 		
 		case PieceType.KING:
 			if (rowAbs <= 1 && colAbs <= 1)
-					return true;
-			// todo : castling
+				return true;
+			if (rowAbs === 0 && colAbs === 2)
+				return isCastlingValid(gameState, move);
 			return false;
 
 		default:

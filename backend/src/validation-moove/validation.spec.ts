@@ -392,6 +392,52 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 			expect(isValidMove(gameState, suicidalEnPassant)).toBe(false);
 		});
 		});
+		describe('Le Roque (Castling)', () => {
+		beforeEach(() => {
+			// On place le Roi blanc en E1 et ses deux Tours en A1 et H1
+			gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // E1
+			gameState.board[7][0] = { type: PieceType.ROOK, color: Color.WHITE }; // A1 (Reine)
+			gameState.board[7][7] = { type: PieceType.ROOK, color: Color.WHITE }; // H1 (Roi)
+		});
+
+		it('Devrait accepter un petit roque (côté Roi) valide', () => {
+			const kingsideCastling: MoveAction = { from: { row: 7, col: 4 }, to: { row: 7, col: 6 } }; // E1 vers G1
+			expect(isValidMove(gameState, kingsideCastling)).toBe(true);
+		});
+
+		it('Devrait accepter un grand roque (côté Reine) valide', () => {
+			const queensideCastling: MoveAction = { from: { row: 7, col: 4 }, to: { row: 7, col: 2 } }; // E1 vers C1
+			expect(isValidMove(gameState, queensideCastling)).toBe(true);
+		});
+
+		it('Devrait refuser le roque si les droits (gameState.castling) sont à false', () => {
+			// On retire le droit de roquer côté Roi pour les Blancs (wK)
+			gameState.castling.wK = false;
+			const kingsideCastling: MoveAction = { from: { row: 7, col: 4 }, to: { row: 7, col: 6 } };
+			expect(isValidMove(gameState, kingsideCastling)).toBe(false);
+		});
+
+		it('Devrait refuser le roque s\'il y a une pièce entre le Roi et la Tour', () => {
+			// On place un Fou entre le Roi et la Tour H1
+			gameState.board[7][5] = { type: PieceType.BISHOP, color: Color.WHITE }; // F1
+			const kingsideCastling: MoveAction = { from: { row: 7, col: 4 }, to: { row: 7, col: 6 } };
+			expect(isValidMove(gameState, kingsideCastling)).toBe(false);
+		});
+
+		it('Devrait refuser le roque si le Roi est actuellement en échec', () => {
+			// Tour noire en E8 qui fait échec au Roi blanc en E1
+			gameState.board[0][4] = { type: PieceType.ROOK, color: Color.BLACK }; 
+			const kingsideCastling: MoveAction = { from: { row: 7, col: 4 }, to: { row: 7, col: 6 } };
+			expect(isValidMove(gameState, kingsideCastling)).toBe(false);
+		});
+
+		it('Devrait refuser le roque si le Roi traverse une case attaquée', () => {
+			// Tour noire en F8 qui attaque la case F1 (case que le Roi doit traverser pour aller en G1)
+			gameState.board[0][5] = { type: PieceType.ROOK, color: Color.BLACK }; 
+			const kingsideCastling: MoveAction = { from: { row: 7, col: 4 }, to: { row: 7, col: 6 } };
+			expect(isValidMove(gameState, kingsideCastling)).toBe(false);
+		});
+	});
 	});
 });
 });
