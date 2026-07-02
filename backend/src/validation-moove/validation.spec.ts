@@ -315,5 +315,40 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 		const captureMove: MoveAction = { from: { row: 7, col: 4 }, to: { row: 6, col: 4 } };
 		expect(isValidMove(gameState, captureMove)).toBe(true);
 	});
+	describe('Validation des mouvements - Phase 4 (Règles Spéciales)', () => {
+	let gameState: GameState;
+
+	beforeEach(() => {
+		gameState = {
+			board: createEmptyBoard(),
+			turn: Color.WHITE,
+			castling: { wK: true, wQ: true, bK: true, bQ: true },
+			enPassantTarget: null,
+			halfMoveClock: 0,
+			fullMoveClock: 1,
+		};
+	});
+
+	describe('La Promotion du Pion', () => {
+		it('Devrait exiger la propriété "promotion" quand un pion blanc atteint la ligne 0', () => {
+			gameState.board[1][0] = { type: PieceType.PAWN, color: Color.WHITE }; // Pion blanc en A7 (Ligne 1)
+			
+			const moveWithoutPromo: MoveAction = { from: { row: 1, col: 0 }, to: { row: 0, col: 0 } };
+			const moveWithPromo: MoveAction = { from: { row: 1, col: 0 }, to: { row: 0, col: 0 }, promotion: PieceType.QUEEN };
+
+			expect(isValidMove(gameState, moveWithoutPromo)).toBe(false); // Refusé car pas de propriété promotion
+			expect(isValidMove(gameState, moveWithPromo)).toBe(true);     // Accepté !
+		});
+
+		it('Devrait refuser une promotion si la pièce n\'est pas un pion', () => {
+			gameState.board[1][0] = { type: PieceType.ROOK, color: Color.WHITE }; // Tour en A7
+			
+			// Une Tour n'a pas le droit d'avoir la propriété "promotion"
+			const illegalPromoMove: MoveAction = { from: { row: 1, col: 0 }, to: { row: 0, col: 0 }, promotion: PieceType.QUEEN };
+			
+			expect(isValidMove(gameState, illegalPromoMove)).toBe(false);
+		});
+	});
+});
 });
 });

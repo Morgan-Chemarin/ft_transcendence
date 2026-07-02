@@ -100,7 +100,6 @@ export function isPseudoLegalMove(gameState: GameState, move: MoveAction): boole
 	{
 		case PieceType.PAWN:
 			return isPawnPseudoLegal(gameState, move);
-			return false;
 
 		case PieceType.KNIGHT:
 			if ((rowAbs === 2 && colAbs === 1) || (rowAbs === 1 && colAbs === 2)) {
@@ -218,8 +217,25 @@ function isKingInCheckAfterMove(gameState: GameState, move: MoveAction): boolean
 	return isSquareAttacked(simulatedBoard, kingPosition, enemyColor);
 }
 
-//This function orchestrates our move validation, it is the one that will be called by the server.
+/*
+	This function checks the promotion rules:
+		- A pawn on the last rank must have a promotion property.
+		- Other pieces or pawns not on the last rank, must not have it
+*/
 
+function isPromotionValid(gameState: GameState, move: MoveAction): boolean {
+	const piece = gameState.board[move.from.row][move.from.col]!;
+	const isPawn = piece.type === PieceType.PAWN;
+	const isPromotionRank = (piece.color === Color.WHITE && move.to.row === 0) || (piece.color === Color.BLACK && move.to.row === 7);
+
+	if (isPawn && isPromotionRank && !move.promotion)
+		return false;
+	if ((!isPawn || !isPromotionRank) && move.promotion)
+		return false;
+	return true;
+}
+
+//This function orchestrates our move validation, it is the one that will be called by the server.
 
 export function isValidMove(gameState: GameState, move: MoveAction): boolean {
 	if (!isMoveCoherent(gameState, move))
@@ -227,6 +243,8 @@ export function isValidMove(gameState: GameState, move: MoveAction): boolean {
 	if (!isPseudoLegalMove(gameState, move))
 		return false;
 	if (isKingInCheckAfterMove(gameState, move))
+		return false;
+	if (!isPromotionValid(gameState, move))
 		return false;
 	return true;
 }
