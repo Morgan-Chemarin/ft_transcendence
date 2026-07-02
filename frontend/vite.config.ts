@@ -1,4 +1,5 @@
 // this file in frontend/ allow us to use the hot reload of Vite and docker
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -19,4 +20,11 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 5173,
   },
+  test: {
+    exclude: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/tests/**",
+    ],
+  }
 });

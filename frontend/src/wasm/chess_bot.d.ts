@@ -1,27 +1,50 @@
-// Hand-written type stub mirroring what wasm-bindgen generates from lib.rs.
-// The actual chess_bot.js and chess_bot_bg.wasm are produced inside Docker
-// (see frontend/Dockerfile.dev) and are not committed. This file lets
-// TypeScript and Zed resolve types without running the build.
+/* tslint:disable */
+/* eslint-disable */
 
 export class ChessEngine {
-  constructor();
-  free(): void;
-  find_best_move(fen: string): string;
-  register_position(fen: string): void;
-  new_game(): void;
+    free(): void;
+    [Symbol.dispose](): void;
+    find_best_move(fen: string): string;
+    constructor();
+    new_game(): void;
+    register_position(fen: string): void;
 }
 
-export type InitInput =
-  | RequestInfo
-  | URL
-  | Response
-  | BufferSource
-  | WebAssembly.Module;
+export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
-  readonly memory: WebAssembly.Memory;
+    readonly memory: WebAssembly.Memory;
+    readonly __wbg_chessengine_free: (a: number, b: number) => void;
+    readonly chessengine_find_best_move: (a: number, b: number, c: number) => [number, number];
+    readonly chessengine_new: () => number;
+    readonly chessengine_new_game: (a: number) => void;
+    readonly chessengine_register_position: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __externref_table_alloc: () => number;
+    readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_start: () => void;
 }
 
-export default function init(options?: {
-  module_or_path?: InitInput | Promise<InitInput>;
-}): Promise<InitOutput>;
+export type SyncInitInput = BufferSource | WebAssembly.Module;
+
+/**
+ * Instantiates the given `module`, which can either be bytes or
+ * a precompiled `WebAssembly.Module`.
+ *
+ * @param {{ module: SyncInitInput }} module - Passing `SyncInitInput` directly is deprecated.
+ *
+ * @returns {InitOutput}
+ */
+export function initSync(module: { module: SyncInitInput } | SyncInitInput): InitOutput;
+
+/**
+ * If `module_or_path` is {RequestInfo} or {URL}, makes a request and
+ * for everything else, calls `WebAssembly.instantiate` directly.
+ *
+ * @param {{ module_or_path: InitInput | Promise<InitInput> }} module_or_path - Passing `InitInput` directly is deprecated.
+ *
+ * @returns {Promise<InitOutput>}
+ */
+export default function __wbg_init (module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>): Promise<InitOutput>;
