@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Routes, Route, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -16,86 +17,34 @@ type View = "login" | "register" | "game" | "verify-email" | "forgot" | "reset" 
 
 export function App(): JSX.Element {
   const { authed, user, loading, logout, login: setAuthUser } = useAuth();
-  const [view, setView] = useState<View>("login");
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [resetToken, setResetToken] = useState<string | null>(null);
-
-  useEffect(() => {
-    const path = window.location.pathname;
-    const params = new URLSearchParams(window.location.search);
-
-    if (path === "/verify-email") {
-      setView("verify-email");
-    }
-    if (path === "/reset-password") {
-      setView("reset");
-      setResetToken(params.get("token")); // On extrait et sauvegarde le token ici
-    }
-  }, []);
-
-  if (loading) {
+  if (loading)
     return <div className="flex h-screen items-center justify-center bg-slate-900 text-white">Chargement...</div>;
-  }
   
-  //! Public view
-  if (!authed) {
-
-    if (view === "register") {
-      return <RegisterPage 
-        onRegistered={() => setView("login")}
-        onGoToLogin={() => setView("login")}
-      />;
-    }
-
-    if (view === "verify-email") {
-      const token = new URLSearchParams(window.location.search).get("token") ?? "";
-      return <VerifyEmailPage token={token} onGoToLogin={() => setView("login")} />;
-    }
-
-    if (view === "forgot") {
-      return <ForgotPasswordPage onBackToLogin={() => setView("login")} />;
-    }
-
-    if (view === "reset") {
-      return <ResetPasswordPage
-        token={resetToken ?? ""}
-        onPasswordChanged={() => setView("login")}
-      />;
-    }
-
-    return (
-      <LoginPage
-        onLoggedIn={(userData) => {
-          // On passe les données reçues de l'API au contexte d'authentification
-          setAuthUser(userData); 
-          setView("game");
-        }}
-        onGoToRegister={() => setView("register")}
-        onPlayAsGuest={() => setView("game")}
-        onGoToForgotPassword={() => setView("forgot")}
-      />
-    );
-  }
-
-const page = 
-    view === "profile" ? (
-      // Plus besoin de onRenamed={setUsername} local ! Le profil mettra directement à jour le contexte (ou se rechargera)
-      <ProfilePage /> 
-    ) : view === "bot-training" ? (
-      <BotTrainingPage />
-    ) : (
-      <GamePage onBack={() => setView("profile")} />
-    );
-
   return (
     <div className="flex h-screen flex-col bg-slate-900 text-white">
-      <NavBar 
-        current={view} 
-        username={user?.username ?? null} 
-        onNavigate={setView} 
-        onLogout={logout} 
+      <NavBar
+        current=""
+        username={user?.username ?? null}
+        onNavigate={(v) => navigate(v)}
+        onLogout={() => { logout(); navigate("/login"); }}
       />
-      <div className="flex-1 overflow-auto p-4">{page}</div>
+      
+      <div className="flex-1 overflow-auto p-4">
+        <Routes>
+          <Route path="/" element={authed ? <Navigate to="/game" /> : <Navigate to="/login" />}></Route>
+          <Route path="/login" element={<LoginPage onLoggedIn={(u) => { setAuthUser(u); navigate("/game"); }} onGoToRegister={() => navigate("/register")} onPlayAsGuest={() => navigate("/game")} onGoToForgotPassword={() => navigate("/forgot")} />} />
+          <Route path="/register" element={<RegisterPage onRegistered={() => navigate("/login")} onGoToLogin={() => navigate("/login")} />} />
+          <Route path="/game" element={authed ? <GamePage onBack={() => navigate("/profile")} /> : <Navigate to="/login" />} />
+          <Route path="/profile" element={authed ? <ProfilePage /> : <Navigate to="/login" />} />
+          <Route path="/verify-email" element={<VerifyEmailPage token={searchParams.get("token") ?? ""} onGoToLogin={() => navigate("/login")} />} />
+          <Route path="/reset-password" element={<ResetPasswordPage token={searchParams.get("token") ?? ""} onPasswordChanged={() => navigate("/login")} />} />
+          <Route path="/forgot" element={<ForgotPasswordPage onBackToLogin={() => navigate("/login")} />} />
+          <Route path="/bot-training" element={<BotTrainingPage />} />
+        </Routes>
+      </div>
     </div>
   );
 }

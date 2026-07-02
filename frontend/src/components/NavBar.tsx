@@ -1,14 +1,12 @@
-// src/components/NavBar.tsx
 import React, { useState } from "react";
+import { Link, NavLink } from "react-router-dom";
 
 interface NavBarProps {
-  current: string;
   username: string | null;
-  onNavigate: (view: any) => void;
   onLogout: () => void;
 }
 
-export function NavBar({ current, username, onNavigate, onLogout }: NavBarProps) {
+export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }) => {
   const [isOpen, setIsOpen] = useState(false); // Pour le menu mobile
 
   return (
@@ -16,9 +14,9 @@ export function NavBar({ current, username, onNavigate, onLogout }: NavBarProps)
       <div className="flex items-center justify-between max-w-7xl mx-auto">
         
         {/* LOGO */}
-        <div className="text-xl font-bold tracking-wider cursor-pointer" onClick={() => onNavigate("game")}>
+        <Link to="/game" className="text-xl font-bold tracking-wider" onClick={() => setIsOpen(false)}>
           TRANSCENDENCE
-        </div>
+        </Link>
 
         {/* BOUTON BURGER (Visible UNIQUEMENT sur mobile/tablette) */}
         <div className="md:hidden">
@@ -35,52 +33,34 @@ export function NavBar({ current, username, onNavigate, onLogout }: NavBarProps)
 
         {/* MENU ORDINATEUR (Caché sur mobile `hidden`, affiché en flex dès l'écran `md:flex`) */}
         <div className="hidden md:flex items-center space-x-6">
-          <button onClick={() => onNavigate("game")} className={`hover:text-blue-400 ${current === "game" ? "text-blue-500 font-semibold" : "text-gray-300"}`}>
-            Jouer
-          </button>
-          <button onClick={() => onNavigate("bot-training")} className={`hover:text-blue-400 ${current === "bot-training" ? "text-blue-500 font-semibold" : "text-gray-300"}`}>
-            Entraînement Bot
-          </button>
+          <NavLink to="/game" className={({ isActive }) => isActive ? "text-blue-500 font-semibold" : "text-gray-300"}>Jouer</NavLink>
+          <NavLink to="/bot-training" className={({ isActive }) => isActive ? "text-blue-500 font-semibold" : "text-gray-300"}>Entraînement Bot</NavLink>
           
           {username ? (
             <div className="flex items-center space-x-4">
-              <span className="text-sm bg-slate-700 px-3 py-1 rounded-full cursor-pointer" onClick={() => onNavigate("profile")}>
-                👤 {username}
-              </span>
-              <button onClick={onLogout} className="bg-red-600 hover:bg-red-500 px-3 py-1 rounded transition">
-                Déconnexion
-              </button>
+              <NavLink to="/profile" className="text-sm bg-slate-700 px-3 py-1 rounded-full">👤 {username}</NavLink>
+              <button onClick={onLogout} className="bg-red-600 hover:bg-red-500 px-3 py-1 rounded transition">Déconnexion</button>
             </div>
           ) : (
-            <button onClick={() => onNavigate("login")} className="bg-blue-600 hover:bg-blue-500 px-4 py-1 rounded transition">
-              Connexion
-            </button>
+            <NavLink to="/login" className="bg-blue-600 hover:bg-blue-500 px-4 py-1 rounded transition text-white">Connexion</NavLink>
           )}
+
+
         </div>
       </div>
 
       {/* MENU MOBILE DEROULANT (S'affiche uniquement si isOpen est vrai ET sur petit écran) */}
       {isOpen && (
         <div className="md:hidden mt-3 space-y-2 pb-2 border-t border-slate-700 pt-2 flex flex-col">
-          <button onClick={() => { onNavigate("game"); setIsOpen(false); }} className="text-left py-2 text-gray-300 hover:text-white">
-            Jouer
-          </button>
-          <button onClick={() => { onNavigate("bot-training"); setIsOpen(false); }} className="text-left py-2 text-gray-300 hover:text-white">
-            Entraînement Bot
-          </button>
+          <NavLink to="/game" onClick={() => setIsOpen(false)} className="text-left py-2 text-gray-300 hover:text-white">Jouer</NavLink>
+          <NavLink to="/bot-training" onClick={() => setIsOpen(false)} className="text-left py-2 text-gray-300 hover:text-white">Entraînement Bot</NavLink>
           {username ? (
             <>
-              <button onClick={() => { onNavigate("profile"); setIsOpen(false); }} className="text-left py-2 text-blue-400">
-                Mon Profil ({username})
-              </button>
-              <button onClick={() => { onLogout(); setIsOpen(false); }} className="w-full text-center bg-red-600 py-2 rounded mt-2">
-                Déconnexion
-              </button>
+              <NavLink to="/profile" onClick={() => setIsOpen(false)} className="text-left py-2 text-blue-400">Mon Profil ({username})</NavLink>
+              <button onClick={() => { onLogout(); setIsOpen(false); }} className="w-full text-center bg-red-600 py-2 rounded mt-2">Déconnexion</button>
             </>
           ) : (
-            <button onClick={() => { onNavigate("login"); setIsOpen(false); }} className="w-full text-center bg-blue-600 py-2 rounded mt-2">
-              Connexion
-            </button>
+            <NavLink to="/login" onClick={() => setIsOpen(false)} className="w-full text-center bg-blue-600 py-2 rounded mt-2">Connexion</NavLink>
           )}
         </div>
       )}
