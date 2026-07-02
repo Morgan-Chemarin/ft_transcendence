@@ -49,7 +49,6 @@ export class AuthService {
 
     // Creating validation token for mail
     const verifyToken = crypto.randomBytes(32).toString('hex');
-
     const hashedVerifyToken = await bcrypt.hash(verifyToken, 12);
 
     await this.prisma.verificationToken.create({
