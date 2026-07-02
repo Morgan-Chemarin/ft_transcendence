@@ -34,7 +34,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAuthed(false);
       })
       .finally(() => setLoading(false));
-  }, []);
+    // fetch /auth/refresh  
+    (async () => {
+      try {
+        const refreshRes = await fetch('/auth/refresh', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+        });
+
+        let accessToken: string | null = null;
+        if (refreshRes.ok) {
+          const json = await refreshRes.json();
+          accessToken = json.accessToken;
+        }
+
+        if (accessToken) {
+          const meRes = await fetch('/auth/me', {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+          if (meRes.ok) {
+            const json = await meRes.json();
+            setUser(json.user ?? json);
+            setAuthed(true);
+            return;
+          }
+        }
+
+        const userData = await fetchMyProfile();
+        setUser(userData);
+        setAuthed(true);
+      } catch {
+        setUser(null);
+        setAuthed(false);
+      } finally {
+        setLoading(false);
+      }
+    })();
+   }, []);
 
   const login = (userData: User) => {
     setUser(userData);
