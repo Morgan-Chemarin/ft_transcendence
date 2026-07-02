@@ -348,6 +348,50 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 			
 			expect(isValidMove(gameState, illegalPromoMove)).toBe(false);
 		});
+	describe('La Prise en Passant', () => {
+		it('Devrait accepter la prise en passant si la cible est valide', () => {
+			// Pion blanc en D5 (Ligne 3, Col 3)
+			gameState.board[3][3] = { type: PieceType.PAWN, color: Color.WHITE };
+			// Pion noir en E5 (Ligne 3, Col 4) qui vient de faire un double pas depuis E7
+			gameState.board[3][4] = { type: PieceType.PAWN, color: Color.BLACK };
+			
+			// Le jeu nous signale que la case survolée (E6 -> Ligne 2, Col 4) est prenable
+			gameState.enPassantTarget = { row: 2, col: 4 };
+
+			// Le pion blanc attaque la case E6 (qui est pourtant vide)
+			const enPassantMove: MoveAction = { from: { row: 3, col: 3 }, to: { row: 2, col: 4 } };
+			expect(isValidMove(gameState, enPassantMove)).toBe(true);
+		});
+
+		it('Devrait refuser le mouvement en diagonale sur case vide si ce n\'est pas la cible En Passant', () => {
+			gameState.board[3][3] = { type: PieceType.PAWN, color: Color.WHITE };
+			
+			// Pas de cible en passant définie
+			gameState.enPassantTarget = null;
+
+			const invalidMove: MoveAction = { from: { row: 3, col: 3 }, to: { row: 2, col: 4 } };
+			expect(isValidMove(gameState, invalidMove)).toBe(false);
+		});
+
+		it('Devrait interdire une prise en passant qui met son propre Roi en échec (Simulation Phase 3)', () => {
+			// Roi blanc en A5 (Ligne 3, Col 0)
+			gameState.board[3][0] = { type: PieceType.KING, color: Color.WHITE };
+			// Pion blanc en D5 (Ligne 3, Col 3)
+			gameState.board[3][3] = { type: PieceType.PAWN, color: Color.WHITE };
+			// Pion noir en E5 (Ligne 3, Col 4) - Cible de la prise
+			gameState.board[3][4] = { type: PieceType.PAWN, color: Color.BLACK };
+			// Tour noire en H5 (Ligne 3, Col 7)
+			gameState.board[3][7] = { type: PieceType.ROOK, color: Color.BLACK };
+			
+			gameState.enPassantTarget = { row: 2, col: 4 };
+
+			// Si le pion blanc fait sa prise en passant, il libère la ligne 3 pour la Tour noire qui attaquera le Roi blanc !
+			const suicidalEnPassant: MoveAction = { from: { row: 3, col: 3 }, to: { row: 2, col: 4 } };
+			
+			// Le coup doit être bloqué par l'arbitre
+			expect(isValidMove(gameState, suicidalEnPassant)).toBe(false);
+		});
+		});
 	});
 });
 });

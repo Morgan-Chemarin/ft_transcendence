@@ -79,7 +79,9 @@ function isPawnPseudoLegal(gameState: GameState, move: MoveAction): boolean {
 		const target = gameState.board[move.to.row][move.to.col];
 		if (target !== null)
 			return true;
-		// todo: en passant
+		if (gameState.enPassantTarget !== null && gameState.enPassantTarget.col === move.to.col
+			&& gameState.enPassantTarget.row === move.to.row)
+			return true;
 	}
 	return false;
 }
@@ -190,10 +192,15 @@ function isSquareAttacked(board: Board, target: Position, playerColor: Color): b
 
 function isKingInCheckAfterMove(gameState: GameState, move: MoveAction): boolean {
 	const simulatedBoard = cloneBoard(gameState.board);
-	const pieceToMove = simulatedBoard[move.from.row][move.from.col];
+	const pieceToMove = simulatedBoard[move.from.row][move.from.col]!;
+	const isEnPassant = pieceToMove.type === PieceType.PAWN && Math.abs(move.to.col - move.from.col) === 1 
+						&& simulatedBoard[move.to.row][move.to.col] === null;
 
 	simulatedBoard[move.to.row][move.to.col] = pieceToMove;
 	simulatedBoard[move.from.row][move.from.col] = null;
+
+	if (isEnPassant)
+		simulatedBoard[move.from.row][move.to.col] = null;
 
 	let kingPosition: Position | null = null;
 	for (let r = 0; r < 8; r++)
