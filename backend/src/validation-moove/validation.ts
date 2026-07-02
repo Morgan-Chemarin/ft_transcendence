@@ -1,3 +1,4 @@
+import { Game } from '@prisma/client';
 import { Board, GameState, MoveAction, PieceType, Position, Color } from './types';
 import { cloneBoard } from './utils';
 
@@ -133,6 +134,57 @@ export function isPseudoLegalMove(gameState: GameState, move: MoveAction): boole
 }
 
 /*
+	This function will check each square on the board and see if an enemy piece
+	can attack the target square (our King's square).
+*/
+
+function isSquareAttacked(board: Board, target: Position, playerColor: Color): boolean {
+	for (let row = 0; row < 8; row++)
+	{
+		for (let col = 0; col < 8; col++)
+		{
+			const piece = board[row][col];
+			if (!piece || piece.color !== playerColor)
+				continue;
+			const rowDiff = target.row - row;
+			const colDiff = target.col - col;
+			switch (piece.type)
+			{
+				case PieceType.PAWN:
+					const direction = playerColor === Color.WHITE ? -1 : 1;
+					if (rowDiff === direction && Math.abs(colDiff) == 1)
+						return true;
+					break;
+				case PieceType.KING:
+					if (Math.abs(rowDiff) <= 1 && Math.abs(colDiff) <= 1)
+						return true;
+					break;
+				case PieceType.QUEEN:
+					const isStraight = rowDiff === 0 || colDiff === 0;
+					const isDiag = Math.abs(rowDiff) === Math.abs(colDiff);
+					if ((isStraight || isDiag) && isPathClear(board, {row, col}, target))
+						return true;
+					break;
+				case PieceType.BISHOP:
+					if (Math.abs(rowDiff) === Math.abs(colDiff) && isPathClear(board, {row, col}, target))
+						return true;
+					break;
+				case PieceType.KNIGHT:
+					if ((Math.abs(rowDiff) === 2 && Math.abs(colDiff) === 1)
+						|| (Math.abs(rowDiff) === 1 && Math.abs(colDiff) === 2))
+						return true;
+					break;
+				case PieceType.ROOK:
+					if ((rowDiff === 0 || colDiff === 0) && isPathClear(board, {row, col}, target))
+						return true;
+					break;
+			}
+		}
+	}
+	return false;
+}
+
+/*
 	In this function, a clone of the board is created, and the king belonging to the player
 	whose turn it is is located. Then, the isSquareAttacked function is called for the king's square.
 */
@@ -162,5 +214,19 @@ function isKingInCheckAfterMove(gameState: GameState, move: MoveAction): boolean
 	if (!kingPosition)
 		return false;
 
-	// todo: isSquareAttacked
+	const enemyColor = gameState.turn === Color.WHITE ? Color.BLACK : Color.WHITE;
+	return isSquareAttacked(simulatedBoard, kingPosition, enemyColor);
+}
+
+//This function orchestrates our move validation, it is the one that will be called by the server.
+
+
+export function isValidMove(gameState: GameState, move: MoveAction): boolean {
+	if (!isMoveCoherent(gameState, move))
+		return false;
+	if (!isPseudoLegalMove(gameState, move))
+		return false;
+	if (isKingInCheckAfterMove(gameState, move))
+		return false;
+	return true;
 }
