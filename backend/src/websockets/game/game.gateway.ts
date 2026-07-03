@@ -64,11 +64,21 @@ export class GameGateway {
 
     try {
       const game = await this.gameService.createMatch(requesterId, accepterId);
-
       const roomId = `game_${game.id}`;
 
-      client.join(roomId);
-      this.server.sockets.sockets.get(requesterSocketId)?.join(roomId);
+      client.join(roomId); // first user join
+      
+      // try to get sender
+      const requesterSocket = this.server.sockets.sockets.get(requesterSocketId);
+
+      // he disconnected right before
+      if (!requesterSocket) {
+        client.leave(roomId);
+        await this.gameService.cancelMatch(game.id, [requesterId, accepterId]);
+        return client.emit('error', 'Opponent disconnected during room creation');
+      }
+
+      requesterSocket.join(roomId); // sender join
 
       const startPayload = {
         gameId: game.id,
