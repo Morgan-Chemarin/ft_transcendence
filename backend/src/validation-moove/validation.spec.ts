@@ -1,6 +1,7 @@
 import { isMoveCoherent, isPseudoLegalMove, isValidMove } from './validation';
 import { createInitialBoard, moveToUCI, gameSateToFen, } from './utils';
 import { GameState, MoveAction, Color, PieceType, Board  } from './types';
+import { evaluateGameStatus, processMove } from './game-manager';
 import { executeMove } from './execute';
 
 
@@ -628,6 +629,174 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 			expect(newState.castling.bK).toBe(false);
 		});
 	});
+	describe('Evaluation de la fin de partie (evaluateGameStatus)', () => {
+	let gameState: GameState;
+
+	beforeEach(() => {
+		gameState = {
+			board: createEmptyBoard(),
+			turn: Color.WHITE, // Par défaut, on évalue la situation pour le joueur Blanc
+			castling: { wK: false, wQ: false, bK: false, bQ: false },
+			enPassantTarget: null,
+			halfMoveClock: 0,
+			fullMoveClock: 10
+		};
+	});
+
+	it('Devrait renvoyer "valid" si la partie est en cours sans danger', () => {
+		// Juste les deux Rois sur le plateau, loin l'un de l'autre
+		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // E1
+		gameState.board[0][4] = { type: PieceType.KING, color: Color.BLACK }; // E8
+		
+		expect(evaluateGameStatus(gameState)).toBe('valid');
+	});
+
+	it('Devrait renvoyer "check" si le Roi est attaqué MAIS peut fuir', () => {
+		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // Roi blanc en E1
+		gameState.board[0][4] = { type: PieceType.ROOK, color: Color.BLACK }; // Tour noire en E8 (qui attaque E1)
+		
+		// Le Roi blanc est attaqué par la Tour sur la colonne E, mais il peut fuir en D1 ou F1
+		expect(evaluateGameStatus(gameState)).toBe('check');
+	});
+
+	it('Devrait renvoyer "check" si le Roi est attaqué MAIS une pièce peut le défendre', () => {
+		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // Roi blanc en E1
+		gameState.board[0][4] = { type: PieceType.ROOK, color: Color.BLACK }; // Tour noire en E8
+		gameState.board[7][0] = { type: PieceType.ROOK, color: Color.WHITE }; // Tour blanche en A1
+		
+		// Le Roi blanc ne peut pas avancer (la ligne 7 est la limite), mais la Tour blanche peut venir en E1 pour bloquer l'échec !
+		expect(evaluateGameStatus(gameState)).toBe('check');
+	});
+
+	it('Devrait renvoyer "mate" (Échec et Mat - Mat du couloir)', () => {
+		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // Roi en E1
+		
+		// Les propres pions du Roi l'empêchent d'avancer
+		gameState.board[6][3] = { type: PieceType.PAWN, color: Color.WHITE }; // D2
+		gameState.board[6][4] = { type: PieceType.PAWN, color: Color.WHITE }; // E2
+		gameState.board[6][5] = { type: PieceType.PAWN, color: Color.WHITE }; // F2
+		
+		// Une Tour ennemie l'attaque sur la dernière ligne (ligne 7 de la matrice = ligne 1 de l'échiquier)
+		gameState.board[7][0] = { type: PieceType.ROOK, color: Color.BLACK }; // Tour en A1
+		
+		// Le Roi est attaqué, ne peut pas fuir, et aucune pièce ne peut s'interposer -> MAT
+		expect(evaluateGameStatus(gameState)).toBe('mate');
+	});
+
+	it('Devrait renvoyer "mate" (Échec et Mat - Baiser de la mort)', () => {
+		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // Roi blanc en E1
+		gameState.board[6][4] = { type: PieceType.QUEEN, color: Color.BLACK }; // Reine noire collée devant en E2
+		gameState.board[5][4] = { type: PieceType.KING, color: Color.BLACK }; // Roi noir en E3 qui protège sa Reine
+		
+		expect(evaluateGameStatus(gameState)).toBe('mate');
+	});
+
+	it('Devrait renvoyer "stalemate" (Match Nul / Pat)', () => {
+		// On configure une situation classique de Pat pour les Noirs (c'est au tour des Noirs de jouer)
+		gameState.turn = Color.BLACK; 
+		
+		gameState.board[0][0] = { type: PieceType.KING, color: Color.BLACK }; // Roi noir isolé dans le coin en A8
+		gameState.board[2][1] = { type: PieceType.QUEEN, color: Color.WHITE }; // Reine blanche en B6
+		gameState.board[7][7] = { type: PieceType.KING, color: Color.WHITE }; // Roi blanc loin en H1
+		
+		// La Reine blanche contrôle la colonne B, la ligne 6, et la diagonale qui coupe le Roi noir.
+		// Le Roi noir en A8 N'EST PAS attaqué sur sa case actuelle (donc pas d'échec), 
+		// mais toutes les cases libres autour de lui sont menacées par la Reine blanche.
+		// Il n'a absolument aucun mouvement légal possible -> PAT
+		expect(evaluateGameStatus(gameState)).toBe('stalemate');
+	});
+	describe('Le Chef d\'Orchestre (processMove)', () => {
+	let initialGameState: GameState;
+
+	beforeEach(() => {
+		// On part sur un plateau de départ complet pour la majorité des tests
+		initialGameState = {
+			board: createInitialBoard(),
+			turn: Color.WHITE,
+			castling: { wK: true, wQ: true, bK: true, bQ: true },
+			enPassantTarget: null,
+			halfMoveClock: 0,
+			fullMoveClock: 1
+		};
+	});
+
+	it('Devrait refuser un coup illégal et renvoyer le statut "invalid" avec le FEN inchangé', () => {
+		const initialFen = gameSateToFen(initialGameState);
+		
+		// Un pion blanc en E2 (ligne 6) essaye de reculer en E1 (ligne 7), ce qui est illégal
+		const illegalMove: MoveAction = { from: { row: 6, col: 4 }, to: { row: 7, col: 4 } };
+		
+		const response = processMove(initialGameState, illegalMove);
+		
+		expect(response.status).toBe('invalid');
+		expect(response.uci).toBe('e2e1');
+		expect(response.fen).toBe(initialFen); // Le FEN ne doit pas avoir changé
+	});
+
+	it('Devrait accepter un coup valide et renvoyer le nouveau FEN avec le statut "valid"', () => {
+		// Le pion blanc avance de E2 (ligne 6) à E4 (ligne 4)
+		const validMove: MoveAction = { from: { row: 6, col: 4 }, to: { row: 4, col: 4 } };
+		
+		const response = processMove(initialGameState, validMove);
+		
+		expect(response.status).toBe('valid');
+		expect(response.uci).toBe('e2e4');
+		// On vérifie quelques éléments clés du nouveau FEN :
+		// - C'est au tour des noirs ("b")
+		// - La cible en passant est e3 ("e3")
+		expect(response.fen).toContain(' b KQkq e3 0 1'); 
+	});
+
+	it('Devrait détecter un mouvement mettant le Roi adverse en échec ("check")', () => {
+		// On vide le plateau pour créer un scénario sur mesure
+		const customState: GameState = {
+			board: Array.from({ length: 8 }, () => new Array(8).fill(null)),
+			turn: Color.WHITE,
+			castling: { wK: false, wQ: false, bK: false, bQ: false },
+			enPassantTarget: null,
+			halfMoveClock: 0,
+			fullMoveClock: 5
+		};
+		
+		customState.board[0][4] = { type: PieceType.KING, color: Color.BLACK }; // Roi noir en E8
+		customState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // Roi blanc en E1
+		customState.board[7][0] = { type: PieceType.ROOK, color: Color.WHITE }; // Tour blanche en A1
+		
+		// La Tour blanche va de A1 (7,0) à A8 (0,0) pour faire échec au Roi noir en E8
+		const checkMove: MoveAction = { from: { row: 7, col: 0 }, to: { row: 0, col: 0 } };
+		
+		const response = processMove(customState, checkMove);
+		
+		expect(response.status).toBe('check');
+		expect(response.uci).toBe('a1a8');
+	});
+
+	it('Devrait détecter un mouvement provoquant un Échec et Mat ("mate")', () => {
+		// Scénario de mat du couloir
+		const customState: GameState = {
+			board: Array.from({ length: 8 }, () => new Array(8).fill(null)),
+			turn: Color.WHITE,
+			castling: { wK: false, wQ: false, bK: false, bQ: false },
+			enPassantTarget: null,
+			halfMoveClock: 0,
+			fullMoveClock: 10
+		};
+		
+		customState.board[0][0] = { type: PieceType.KING, color: Color.BLACK }; // Roi noir coincé en A8
+		customState.board[1][0] = { type: PieceType.PAWN, color: Color.BLACK }; // Pion noir A7
+		customState.board[1][1] = { type: PieceType.PAWN, color: Color.BLACK }; // Pion noir B7
+		customState.board[7][7] = { type: PieceType.ROOK, color: Color.WHITE }; // Tour blanche loin en H1
+		
+		// La Tour blanche traverse tout le plateau de H1 (7,7) à H8 (0,7) pour mater le Roi noir
+		const mateMove: MoveAction = { from: { row: 7, col: 7 }, to: { row: 0, col: 7 } };
+		
+		const response = processMove(customState, mateMove);
+		
+		expect(response.status).toBe('mate');
+		expect(response.uci).toBe('h1h8');
+	});
+});
+});
 });
 });
 });
