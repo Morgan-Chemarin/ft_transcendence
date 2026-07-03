@@ -18,7 +18,32 @@ interface AuthContextType {
   refreshSession: () => Promise<void>;
 }
 
+type SessionSnapshot = {
+  user: User;
+  accessToken: string;
+};
+
 const AuthContext = createContext<AuthContextType | null>(null);
+
+let bootstrapSessionPromise: Promise<SessionSnapshot> | null = null;
+
+async function loadSessionFromCookie(): Promise<SessionSnapshot> {
+  if (!bootstrapSessionPromise) {
+    bootstrapSessionPromise = (async () => {
+      const tokens = await refresh();
+      const userData = await fetchMyProfile(tokens.accessToken);
+
+      return {
+        user: userData,
+        accessToken: tokens.accessToken,
+      };
+    })().finally(() => {
+      bootstrapSessionPromise = null;
+    });
+  }
+
+  return bootstrapSessionPromise;
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -26,13 +51,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  const refreshSession = async () => {
-    const tokens = await refresh();
-    setAccessToken(tokens.accessToken);
-
-    const userData = await fetchMyProfile(tokens.accessToken);
-    setUser(userData);
+  const applySession = (session: SessionSnapshot) => {
+    setAccessToken(session.accessToken);
+    setUser(session.user);
     setAuthed(true);
+  };
+
+  const refreshSession = async () => {
+    const session = await loadSessionFromCookie();
+    applySession(session);
   };
 
   useEffect(() => {
@@ -40,16 +67,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const tokens = await refresh();
+        const session = await loadSessionFromCookie();
         if (cancelled) return;
 
-        setAccessToken(tokens.accessToken);
-
-        const userData = await fetchMyProfile(tokens.accessToken);
-        if (cancelled) return;
-
-        setUser(userData);
-        setAuthed(true);
+        applySession(session);
       } catch {
         if (!cancelled) {
           setUser(null);
