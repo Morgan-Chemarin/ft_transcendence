@@ -1,6 +1,7 @@
 import { isMoveCoherent, isPseudoLegalMove, isValidMove } from './validation';
 import { createInitialBoard, moveToUCI, gameSateToFen, } from './utils';
 import { GameState, MoveAction, Color, PieceType, Board  } from './types';
+import { executeMove } from './execute';
 
 
 describe('Validation des mouvements - Phase 1 (isMoveCoherent)', () => {
@@ -486,6 +487,148 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 			expect(gameSateToFen(state)).toBe(expectedFen);
 		});
 	});
+	describe('Moteur d\'exécution (executeMove)', () => {
+	let gameState: GameState;
+
+	beforeEach(() => {
+		gameState = {
+			board: createEmptyBoard(),
+			turn: Color.WHITE,
+			castling: { wK: true, wQ: true, bK: true, bQ: true },
+			enPassantTarget: null,
+			halfMoveClock: 0,
+			fullMoveClock: 1,
+		};
+	});
+
+	describe('Déplacement standard et Horloges', () => {
+		it('Devrait déplacer la pièce et vider la case de départ', () => {
+			gameState.board[7][1] = { type: PieceType.KNIGHT, color: Color.WHITE }; // Cavalier en B1
+			const move: MoveAction = { from: { row: 7, col: 1 }, to: { row: 5, col: 2 } }; // Va en C3
+			
+			const newState = executeMove(gameState, move);
+			
+			expect(newState.board[7][1]).toBeNull(); // Départ vide
+			expect(newState.board[5][2]).toEqual({ type: PieceType.KNIGHT, color: Color.WHITE }); // Arrivée occupée
+		});
+
+		it('Devrait changer le tour de jeu', () => {
+			gameState.board[7][1] = { type: PieceType.KNIGHT, color: Color.WHITE };
+			const move: MoveAction = { from: { row: 7, col: 1 }, to: { row: 5, col: 2 } };
+			
+			const newState = executeMove(gameState, move);
+			expect(newState.turn).toBe(Color.BLACK); // Au tour des Noirs
+		});
+
+		it('Devrait incrémenter le compteur de tours complets (fullMoveClock) uniquement après le tour des Noirs', () => {
+			gameState.board[0][1] = { type: PieceType.KNIGHT, color: Color.BLACK };
+			gameState.turn = Color.BLACK; // On simule que c'est aux Noirs de jouer
+			
+			const move: MoveAction = { from: { row: 0, col: 1 }, to: { row: 2, col: 2 } };
+			const newState = executeMove(gameState, move);
+			
+			expect(newState.turn).toBe(Color.WHITE);
+			expect(newState.fullMoveClock).toBe(2); // Le tour complet est terminé, on passe au tour 2
+		});
+
+		it('Devrait réinitialiser l\'horloge des 50 coups (halfMoveClock) si un pion bouge', () => {
+			gameState.halfMoveClock = 15; // L'horloge tournait depuis 15 coups
+			gameState.board[6][4] = { type: PieceType.PAWN, color: Color.WHITE };
+			const move: MoveAction = { from: { row: 6, col: 4 }, to: { row: 5, col: 4 } };
+			
+			const newState = executeMove(gameState, move);
+			expect(newState.halfMoveClock).toBe(0); // Remise à zéro !
+		});
+
+		it('Devrait réinitialiser l\'horloge des 50 coups en cas de capture', () => {
+			gameState.halfMoveClock = 20;
+			gameState.board[4][4] = { type: PieceType.ROOK, color: Color.WHITE };
+			gameState.board[4][5] = { type: PieceType.BISHOP, color: Color.BLACK }; // Pièce à capturer
+			const captureMove: MoveAction = { from: { row: 4, col: 4 }, to: { row: 4, col: 5 } };
+			
+			const newState = executeMove(gameState, captureMove);
+			expect(newState.halfMoveClock).toBe(0); // Remise à zéro !
+		});
+	});
+
+	describe('Règles Spéciales', () => {
+		it('Devrait ouvrir la fenêtre d\'En Passant sur un double pas de pion', () => {
+			gameState.board[6][4] = { type: PieceType.PAWN, color: Color.WHITE }; // Pion en E2
+			const doubleStep: MoveAction = { from: { row: 6, col: 4 }, to: { row: 4, col: 4 } }; // Va en E4
+			
+			const newState = executeMove(gameState, doubleStep);
+			expect(newState.enPassantTarget).toEqual({ row: 5, col: 4 }); // La case E3 est ciblable
+		});
+
+		it('Devrait supprimer le pion adverse lors d\'une Prise en Passant', () => {
+			gameState.board[3][3] = { type: PieceType.PAWN, color: Color.WHITE }; // D5
+			gameState.board[3][4] = { type: PieceType.PAWN, color: Color.BLACK }; // E5 (Cible)
+			gameState.enPassantTarget = { row: 2, col: 4 }; // E6
+			
+			const enPassantMove: MoveAction = { from: { row: 3, col: 3 }, to: { row: 2, col: 4 } };
+			const newState = executeMove(gameState, enPassantMove);
+			
+			// Le pion blanc est bien arrivé en E6
+			expect(newState.board[2][4]).toEqual({ type: PieceType.PAWN, color: Color.WHITE });
+			// Le pion noir en E5 a bien été supprimé du plateau (magie !)
+			expect(newState.board[3][4]).toBeNull(); 
+		});
+
+		it('Devrait transformer le pion lors d\'une Promotion', () => {
+			gameState.board[1][0] = { type: PieceType.PAWN, color: Color.WHITE }; // A7
+			const promoMove: MoveAction = { from: { row: 1, col: 0 }, to: { row: 0, col: 0 }, promotion: PieceType.QUEEN };
+			
+			const newState = executeMove(gameState, promoMove);
+			
+			// Le pion est devenu une Reine
+			expect(newState.board[0][0]).toEqual({ type: PieceType.QUEEN, color: Color.WHITE });
+		});
+
+		it('Devrait téléporter la Tour lors d\'un Petit Roque et révoquer les droits', () => {
+			gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // E1
+			gameState.board[7][7] = { type: PieceType.ROOK, color: Color.WHITE }; // H1
+			
+			const kingsideCastling: MoveAction = { from: { row: 7, col: 4 }, to: { row: 7, col: 6 } }; // G1
+			const newState = executeMove(gameState, kingsideCastling);
+			
+			// Le Roi est en G1
+			expect(newState.board[7][6]).toEqual({ type: PieceType.KING, color: Color.WHITE });
+			// La Tour est passée en F1
+			expect(newState.board[7][5]).toEqual({ type: PieceType.ROOK, color: Color.WHITE });
+			// L'ancienne case de la Tour est vide
+			expect(newState.board[7][7]).toBeNull();
+			// Les droits de roque blancs sont perdus
+			expect(newState.castling.wK).toBe(false);
+			expect(newState.castling.wQ).toBe(false);
+		});
+	});
+
+	describe('Perte des droits de Roque', () => {
+		it('Devrait faire perdre le droit de roquer côté Reine si la Tour A1 bouge', () => {
+			gameState.board[7][0] = { type: PieceType.ROOK, color: Color.WHITE }; // Tour A1
+			const moveRook: MoveAction = { from: { row: 7, col: 0 }, to: { row: 7, col: 1 } };
+			
+			const newState = executeMove(gameState, moveRook);
+			expect(newState.castling.wQ).toBe(false); // Perdu
+			expect(newState.castling.wK).toBe(true);  // Toujours valide
+		});
+
+		it('Devrait faire perdre le droit de roquer si la Tour adverse est capturée sur sa case de départ', () => {
+			// Les Noirs ont encore leurs droits
+			expect(gameState.castling.bK).toBe(true);
+			
+			gameState.board[7][4] = { type: PieceType.ROOK, color: Color.WHITE };
+			gameState.board[0][7] = { type: PieceType.ROOK, color: Color.BLACK }; // Tour noire H8
+			
+			// La Tour blanche traverse le plateau et mange la Tour H8
+			const captureRook: MoveAction = { from: { row: 7, col: 4 }, to: { row: 0, col: 7 } };
+			const newState = executeMove(gameState, captureRook);
+			
+			// Les Noirs ont perdu leur droit de roque côté Roi à cause de la capture
+			expect(newState.castling.bK).toBe(false);
+		});
+	});
+});
 });
 });
 });
