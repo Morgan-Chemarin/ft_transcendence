@@ -1,5 +1,5 @@
 import { isMoveCoherent, isPseudoLegalMove, isValidMove } from './validation';
-import { createInitialBoard } from './utils';
+import { createInitialBoard, moveToUCI, gameSateToFen, } from './utils';
 import { GameState, MoveAction, Color, PieceType, Board  } from './types';
 
 
@@ -439,6 +439,54 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 		});
 	});
 	});
+	describe('Traduction textuelle (UCI et FEN)', () => {
+	
+	describe('moveToUCI (Génération des coordonnées)', () => {
+		it('Devrait traduire un mouvement classique (Pion E2 vers E4)', () => {
+			const move: MoveAction = { from: { row: 6, col: 4 }, to: { row: 4, col: 4 } };
+			expect(moveToUCI(move)).toBe('e2e4');
+		});
+
+		it('Devrait traduire un mouvement de Cavalier (B1 vers C3)', () => {
+			const move: MoveAction = { from: { row: 7, col: 1 }, to: { row: 5, col: 2 } };
+			expect(moveToUCI(move)).toBe('b1c3');
+		});
+
+		it('Devrait inclure la lettre de promotion si présente (ex: a7 vers a8 en Reine)', () => {
+			const move: MoveAction = { from: { row: 1, col: 0 }, to: { row: 0, col: 0 }, promotion: PieceType.QUEEN };
+			expect(moveToUCI(move)).toBe('a7a8q');
+		});
+	});
+
+	describe('gameStateToFen (Génération de l\'état du plateau)', () => {
+		it('Devrait générer la chaîne FEN parfaite pour le plateau de départ', () => {
+			const initialState: GameState = {
+				board: createInitialBoard(),
+				turn: Color.WHITE,
+				castling: { wK: true, wQ: true, bK: true, bQ: true },
+				enPassantTarget: null,
+				halfMoveClock: 0,
+				fullMoveClock: 1
+			};
+			const expectedFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+			expect(gameSateToFen(initialState)).toBe(expectedFen);
+		});
+
+		it('Devrait gérer correctement un plateau sans droits de roque et avec une cible En Passant', () => {
+			const state: GameState = {
+				board: createInitialBoard(),
+				turn: Color.BLACK,
+				castling: { wK: false, wQ: false, bK: false, bQ: false },
+				enPassantTarget: { row: 5, col: 4 }, // Case E3
+				halfMoveClock: 3,
+				fullMoveClock: 15
+			};
+			// On s'attend à "b" pour le tour des noirs, "-" pour les roques, "e3" pour l'en passant
+			const expectedFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b - e3 3 15';
+			expect(gameSateToFen(state)).toBe(expectedFen);
+		});
+	});
+});
 });
 });
 });
