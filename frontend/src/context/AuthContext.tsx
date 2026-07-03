@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { fetchMyProfile } from "../api/auth";
+import { fetchMyProfile, refresh } from "../api/auth";
 
 export interface User {
   id: number;
@@ -12,8 +12,10 @@ interface AuthContextType {
   user: User | null;
   authed: boolean;
   loading: boolean;
-  login: (userData: User) => void;
+  accessToken: string | null;
+  login: (userData: User, token?: string) => void;
   logout: () => void;
+  refreshSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -22,77 +24,94 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authed, setAuthed] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchMyProfile()
-      .then((userData) => {
-        setUser(userData);
-        setAuthed(true);
-      })
-      .catch(() => {
-        setUser(null);
-        setAuthed(false);
-      })
-      .finally(() => setLoading(false));
-    // fetch /auth/refresh  
-    (async () => {
-      try {
-        const refreshRes = await fetch('/auth/refresh', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-        });
+  const refreshSession = async () => {
+    const tokens = await refresh();
+    setAccessToken(tokens.accessToken);
 
-        let accessToken: string | null = null;
-        if (refreshRes.ok) {
-          const json = await refreshRes.json();
-          accessToken = json.accessToken;
-        }
-
-        if (accessToken) {
-          const meRes = await fetch('/auth/me', {
-            method: 'GET',
-            headers: { Authorization: `Bearer ${accessToken}` },
-          });
-          if (meRes.ok) {
-            const json = await meRes.json();
-            setUser(json.user ?? json);
-            setAuthed(true);
-            return;
-          }
-        }
-
-        const userData = await fetchMyProfile();
-        setUser(userData);
-        setAuthed(true);
-      } catch {
-        setUser(null);
-        setAuthed(false);
-      } finally {
-        setLoading(false);
-      }
-    })();
-   }, []);
-
-  const login = (userData: User) => {
+    const userData = await fetchMyProfile(tokens.accessToken);
     setUser(userData);
     setAuthed(true);
   };
 
-  const logout = () => {
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const tokens = await refresh();
+        if (cancelled) return;
+
+        setAccessToken(tokens.accessToken);
+
+        const userData = await fetchMyProfile(tokens.accessToken);
+        if (cancelled) return;
+
+        setUser(userData);
+        setAuthed(true);
+      } catch {
+        if (!cancelled) {
+          setUser(null);
+          setAuthed(false);
+          setAccessToken(null);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const login = (userData: User, token?: string) => {
+    setUser(userData);
+    setAuthed(true);
+
+    if (token) {
+      setAccessToken(token);
+    }
+  };
+
+  const logout = async () => {
+    try {
+      if (accessToken) {
+        await fetch("/auth/logout", {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Authorization: "Bearer " + accessToken,
+          },
+        });
+      }
+    } catch {
+      // nettoyer le cache local
+    }
+
     setUser(null);
     setAuthed(false);
-    // /auth/logout ?
+    setAccessToken(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, authed, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        authed,
+        loading,
+        accessToken,
+        login,
+        logout,
+        refreshSession,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
 }
 
-// hook pour utiliser le context facilement
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) throw new Error("useAuth doit être utilisé dans un AuthProvider");

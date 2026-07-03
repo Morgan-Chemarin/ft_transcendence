@@ -7,14 +7,22 @@ import { useAuth } from "../context/AuthContext";
 // plus an edit form (GDPR Art. 16, rectification).
 // Source: GET /users/me/gdpr (the same JSON feeds the download / portability).
 export function ProfilePage(): JSX.Element {
-  const { user, login: setAuthUser } = useAuth();
+  const { user, login: setAuthUser, accessToken } = useAuth();
   const [data, setData] = useState<MyData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    getMyData()
+
+    if (!accessToken) {
+      setError("Not authenticated");
+      setLoading(false);
+      return;
+    }
+  
+    setLoading(true);
+    getMyData(accessToken)
       .then((d) => {
         if (!cancelled) setData(d);
       })
@@ -27,14 +35,19 @@ export function ProfilePage(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [accessToken]);
 
   const handleSaved = (updated: ProfileFields) => {
     setData((prev) =>
       prev ? { ...prev, user: { ...prev.user, ...updated } } : prev,
     );
+
     if (user) {
-      setAuthUser({ ...user, username: updated.username, email: updated.email ?? user.email });
+      setAuthUser({
+        ...user,
+        username: updated.username,
+        email: updated.email ?? user.email,
+      });
     }
   };
 
@@ -56,6 +69,7 @@ export function ProfilePage(): JSX.Element {
             <EditProfile
               current={{ username: data.user.username, email: data.user.email }}
               onSaved={handleSaved}
+              accessToken={accessToken}
             />
           </>
         )}
@@ -113,9 +127,11 @@ function DataView({ data }: { data: MyData }): JSX.Element {
 function EditProfile({
   current,
   onSaved,
+  accessToken,
 }: {
   current: { username: string; email: string | null };
   onSaved: (p: ProfileFields) => void;
+  accessToken: string | null;
 }): JSX.Element {
   const [username, setUsername] = useState(current.username);
   const [email, setEmail] = useState(current.email ?? "");
@@ -128,6 +144,11 @@ function EditProfile({
     setError(null);
     setSaved(false);
 
+    if (!accessToken) {
+      setError("Not authenticated");
+      return;
+    }
+
     // Send only the fields that actually changed.
     const input: UpdateProfileInput = {};
     if (username !== current.username) input.username = username;
@@ -136,7 +157,7 @@ function EditProfile({
 
     setSaving(true);
     try {
-      const updated = await updateProfile(input);
+      const updated = await updateProfile(input, accessToken);
       onSaved(updated);
       setSaved(true);
     } catch (err) {

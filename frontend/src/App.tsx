@@ -35,7 +35,15 @@ export function App(): JSX.Element {
       <div className="flex-1 overflow-auto p-4">
         <Routes>
           <Route path="/" element={authed ? <Navigate to="/game" /> : <Navigate to="/login" />}></Route>
-          <Route path="/login" element={<LoginPage onLoggedIn={(u) => { setAuthUser(u); navigate("/game"); }} onGoToRegister={() => navigate("/register")} onPlayAsGuest={() => navigate("/game")} onGoToForgotPassword={() => navigate("/forgot")} />} />
+          <Route 
+            path="/login" 
+            element={<LoginPage 
+              onLoggedIn={(u, token) => { setAuthUser(u, token); navigate("/game"); }} 
+              onGoToRegister={() => navigate("/register")} 
+              onPlayAsGuest={() => navigate("/game")} 
+              onGoToForgotPassword={() => navigate("/forgot")} 
+            />} 
+          />
           <Route path="/register" element={<RegisterPage onRegistered={() => navigate("/login")} onGoToLogin={() => navigate("/login")} />} />
           <Route path="/game" element={authed ? <GamePage onBack={() => navigate("/profile")} /> : <Navigate to="/login" />} />
           <Route path="/profile" element={authed ? <ProfilePage /> : <Navigate to="/login" />} />

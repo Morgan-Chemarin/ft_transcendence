@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { login } from "../api/auth";
-import type { User } from "../context/AuthContext"
+import type { User } from "../context/AuthContext";
 
 interface LoginPageProps {
-  onLoggedIn: (userData: User) => void;
+  onLoggedIn: (userData: User, token: string) => void;
   onGoToRegister: () => void;
   onPlayAsGuest: () => void;
   onGoToForgotPassword: () => void;
@@ -26,7 +26,7 @@ export function LoginPage({
     setLoading(true);
     try {
       const data = await login(email, password);
-      onLoggedIn({ id: data.id, username: data.username, email });
+      onLoggedIn({ id: data.id, username: data.username, email }, data.accessToken);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Echec de la connexion");
     } finally {
