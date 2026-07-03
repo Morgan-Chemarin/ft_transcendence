@@ -188,7 +188,7 @@ export function isPseudoLegalMove(gameState: GameState, move: MoveAction): boole
 	can attack the target square (our King's square).
 */
 
-function isSquareAttacked(board: Board, target: Position, playerColor: Color): boolean {
+export function isSquareAttacked(board: Board, target: Position, playerColor: Color): boolean {
 	for (let row = 0; row < 8; row++)
 	{
 		for (let col = 0; col < 8; col++)

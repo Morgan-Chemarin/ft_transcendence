@@ -1,6 +1,12 @@
 import { GameState, MoveAction, PieceType, Color } from './types';
 import { cloneBoard } from './utils';
 
+/*
+	It applies a legally certified move to an immutable copy of the board, handling both standard
+	movement and complex mechanics (castling, promotion, en passant). It also updates game metadata,
+	such as official clocks and castling rights.
+*/
+
 export function executeMove(gameState: GameState, move: MoveAction): GameState {
 	const newBoard = cloneBoard(gameState.board);
 	const piece = newBoard[move.from.row][move.from.col]!;
