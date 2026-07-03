@@ -37,16 +37,30 @@ generator client {
 
 // FK = Foreign Key -> match an existing primary key of another table
 
+enum Status   {
+  ONLINE
+  OFFLINE
+}
+
+enum Activity { // because we need to know status + activity
+  AVAILABLE
+  // IDLE
+  IN_QUEUE
+  IN_GAME
+}
+
 model User {
-  id           Int      @id @default(autoincrement())
-  username     String   @unique
-  email        String?  @unique // nullable : we do not delete our user, we anonymize it if requested : so email field must be nullable
-  passwordHash String?
-  emailVerified Boolean @default(false)
-  anonymized   Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
-  createdAt    DateTime @default(now())
-  avatarUrl    String   @default("default_avatar.png")
-  status       String   @default("offline")            // online, offline, in_game
+  id            Int      @id @default(autoincrement())
+  username      String   @unique
+  email         String?  @unique // nullable : we do not delete our user, we anonymize it if requested : so email field must be nullable
+  passwordHash  String?
+  emailVerified Boolean  @default(false)
+  anonymized    Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
+  createdAt     DateTime @default(now())
+  avatarUrl     String   @default("default_avatar.png")
+  status        Status   @default(OFFLINE) // ONLINE, OFFLINE
+
+  activity      Activity @default(AVAILABLE) // AVAILABLE, IN_QUEUE, IN_GAME
 
   // gdprConsentAt    DateTime? // DateTime? → timestamp nullable (null = utilisateur pas encore passé par la Privacy Policy)
   // gdprConsentAt is optional for RGPD module
@@ -65,7 +79,7 @@ model User {
   // eloHistory    EloHistory[]
   // achievements  UserAchievement[]
 
-  refreshTokens RefreshToken[]
+  refreshTokens      RefreshToken[]
   verificationTokens VerificationToken[]
 
   friendsSent     Friendship[] @relation("Requester")
@@ -89,8 +103,8 @@ model RefreshToken {
   //   sans ça, la suppression d'un User échouerait (violation de contrainte de clé étrangère)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  createdAt  DateTime @default(now())
-  expiresAt  DateTime
+  createdAt DateTime @default(now())
+  expiresAt DateTime
   // // accelerates user-based search/deletion
   // @@index([userId])
 }
