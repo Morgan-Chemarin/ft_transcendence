@@ -1,15 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { getMyData, updateProfile } from "../api/gdpr";
 import type { MyData, ProfileFields, UpdateProfileInput } from "../api/gdpr";
+import { useAuth } from "../context/AuthContext";
 
 // Profile page — Privacy section: human-readable view of personal data (GDPR, right of access)
 // plus an edit form (GDPR Art. 16, rectification).
 // Source: GET /users/me/gdpr (the same JSON feeds the download / portability).
-export function ProfilePage({
-  onRenamed,
-}: {
-  onRenamed: (username: string) => void;
-}): JSX.Element {
+export function ProfilePage(): JSX.Element {
+  const { user, login: setAuthUser } = useAuth();
   const [data, setData] = useState<MyData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,14 +29,13 @@ export function ProfilePage({
     };
   }, []);
 
-  // Merge the PATCH response back into the loaded data, and keep the rest of the
-  // app (NavBar) in sync via localStorage + onRenamed.
   const handleSaved = (updated: ProfileFields) => {
     setData((prev) =>
       prev ? { ...prev, user: { ...prev.user, ...updated } } : prev,
     );
-    localStorage.setItem("username", updated.username);
-    onRenamed(updated.username);
+    if (user) {
+      setAuthUser({ ...user, username: updated.username, email: updated.email ?? user.email });
+    }
   };
 
   return (

@@ -80,3 +80,19 @@ export async function resetPassword(token: string, newPassword: string): Promise
     throw new Error(data.message || "Erreur");
   }
 }
+
+// Recuperer le profil du joueur connecte pour en faire un context
+export async function fetchMyProfile() {
+  const res = await fetch("/users/me", {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include", 
+  });
+
+  if (!res.ok) {
+    throw new Error("Impossible de récupérer le profil");
+  }
+  return res.json();
+}
