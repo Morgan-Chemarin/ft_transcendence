@@ -1,4 +1,4 @@
-import { Board, Color, PieceType, Piece } from "./types";
+import { Board, Color, PieceType, Piece, MoveAction } from "./types";
 
 
 export function createInitialBoard(): Board {
@@ -39,4 +39,22 @@ export function createInitialBoard(): Board {
 
 export function cloneBoard(board: Board): Board{
 	return board.map(row => row.map(piece => piece ? { ...piece } : null));
+}
+
+/*
+	This function aims to translate moveAction into UCI,
+	the UCI format uses letters (a–h) for columns and numbers (1–8) for rows.
+*/
+
+export function moveToUCI(move: MoveAction): string {
+	const letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+	
+	const fromCol = letters[move.from.col];
+	const toCol = letters[move.to.col];
+	const fromRow = String(8 - move.from.row);
+	const toRow = String(8 - move.to.row);
+	
+	const promotion = move.promotion ? move.promotion : '';
+
+	return `${fromCol}${fromRow}${toCol}${toRow}${promotion}`;
 }

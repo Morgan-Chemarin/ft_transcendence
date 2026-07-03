@@ -1,4 +1,4 @@
-import { Game } from '@prisma/client';
+
 import { Board, GameState, MoveAction, PieceType, Position, Color } from './types';
 import { cloneBoard } from './utils';
 
