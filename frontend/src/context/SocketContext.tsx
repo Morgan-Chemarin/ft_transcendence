@@ -9,31 +9,32 @@ interface SocketContextType {
 const SocketContext = createContext<SocketContextType | null>(null);
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
-  const { authed } = useAuth();
+  const { authed, accessToken } = useAuth();
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    if (authed) {
-      const token = localStorage.getItem("accessToken");
-      if (!token) return;
-
-      socketRef.current = io("http://localhost:3000", {
-        auth: { token },
-      });
-
-      socketRef.current.on("connect", () => console.log("✅ WebSocket connecté !"));
-      socketRef.current.on("disconnect", () => console.log("🔴 WebSocket déconnecté"));
-    } else {
+    if (!authed || !accessToken) {
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
       }
+      return;
     }
 
+    socketRef.current = io("http://localhost:3000", {
+      auth: { token: accessToken }
+    });
+
+    socketRef.current.on("connect", () => console.log("WebSocket connecté"));
+    socketRef.current.on("disconnect", () => console.log("WebSocket déconnecté"));
+
     return () => {
-      if (socketRef.current) socketRef.current.disconnect();
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
     };
-  }, [authed]);
+  }, [authed, accessToken]);
 
   return (
     <SocketContext.Provider value={{ socket: socketRef.current }}>
