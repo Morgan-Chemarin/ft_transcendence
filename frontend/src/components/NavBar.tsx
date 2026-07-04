@@ -7,60 +7,116 @@ interface NavBarProps {
 }
 
 export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProps) => {
-  const [isOpen, setIsOpen] = useState(false); // Pour le menu mobile
+  const [isOpen, setIsOpen] = useState(false);
 
+  const navLinkStyle = ({ isActive }: { isActive: boolean }) =>
+    `px-10 py-4 rounded-xl border-2 text-xl font-semibold tracking-wide transition-all duration-200 ${
+      isActive
+        ? "border-primary-foreground bg-primary-foreground text-primary"
+        : "border-primary-foreground bg-[#171628] text-primary-foreground hover:bg-primary-foreground hover:text-primary"
+    }`;
+
+  
   return (
-    <nav className="bg-slate-800 border-b border-slate-700 px-4 py-3">
-      <div className="flex items-center justify-between max-w-7xl mx-auto">
-        
-        {/* LOGO */}
-        <Link to="/" className="text-xl font-bold tracking-wider" onClick={() => setIsOpen(false)}>
-          TRANSCENDENCE
-        </Link>
+    <nav className="bg-primary text-primary-foreground border-b border-slate-900 px-4 sm:px-6 lg:px-10 py-8 shadow-md relative z-50">
+      <div className="grid grid-cols-3 items-center w-full mx-auto">
 
-        {/* BOUTON BURGER (Visible UNIQUEMENT sur mobile/tablette) */}
-        <div className="md:hidden">
-          <button onClick={() => setIsOpen(!isOpen)} className="text-gray-300 hover:text-white focus:outline-none">
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              {isOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              )}
-            </svg>
-          </button>
+        {/* gauche */}
+        <div className="flex items-center gap-6">
+          <div className="md:hidden">
+            <button
+              onClick={() => setIsOpen(!isOpen)}
+              className="p-3 text-gray-400 hover:text-white focus:outline-none"
+            >
+              <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                {isOpen ? (
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                ) : (
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
+                )}
+              </svg>
+            </button>
+          </div>
+
+          <Link to="/" className="flex items-center gap-5 group" onClick={() => setIsOpen(false)}>
+            <div className="w-16 h-16 bg-primary-foreground rounded-xl shadow-[0_0_14px_rgba(124,58,237,0.55)]"></div>
+            <div className="flex flex-col leading-none">
+              <span className="text-white font-bold tracking-wider text-4xl">BLINDSPOT</span>
+              <span className="text-primary-foreground font-semibold tracking-[0.35em] text-m mt-1">
+                BEYOND THE BOARD
+              </span>
+            </div>
+          </Link>
         </div>
 
-        {/* MENU ORDINATEUR (Caché sur mobile `hidden`, affiché en flex dès l'écran `md:flex`) */}
-        <div className="hidden md:flex items-center space-x-6">
-          <NavLink to="/game" className={({ isActive }) => isActive ? "text-blue-500 font-semibold" : "text-gray-300"}>Jouer</NavLink>
-          <NavLink to="/bot-training" className={({ isActive }) => isActive ? "text-blue-500 font-semibold" : "text-gray-300"}>Entraînement Bot</NavLink>
-          
-          {username ? (
-            <div className="flex items-center space-x-4">
-              <NavLink to="/profile" className="text-sm bg-slate-700 px-3 py-1 rounded-full">👤 {username}</NavLink>
-              <button onClick={onLogout} className="bg-red-600 hover:bg-red-500 px-3 py-1 rounded transition">Déconnexion</button>
-            </div>
-          ) : (
-            <NavLink to="/login" className="bg-blue-600 hover:bg-blue-500 px-4 py-1 rounded transition text-white">Connexion</NavLink>
-          )}
+        {/* centre */}
+        <div className="hidden md:flex items-center justify-center gap-6">
+          <NavLink to="/" className={navLinkStyle}>Home</NavLink>
+          <NavLink to="/game" className={navLinkStyle}>Play</NavLink>
+          <NavLink to="/leaderboard" className={navLinkStyle}>Classement</NavLink>
+        </div>
 
+        {/* droite */}
+        <div className="hidden md:flex items-center justify-end gap-8">
+          <div className="flex items-center gap-5">
+            <Link to="/profile" className="flex items-center gap-4 group">
+              <div className="w-12 h-12 rounded-full bg-[#1e1b4b] border-2 border-[#4f46e5] flex items-center justify-center text-[#a78bfa] text-base font-bold group-hover:bg-[#4f46e5] group-hover:text-white transition">
+                42
+              </div>
+              <span className="text-gray-300 group-hover:text-white text-lg font-medium transition">
+                {username}
+              </span>
+            </Link>
 
+            <button
+              onClick={onLogout}
+              className="text-base text-gray-400 hover:text-red-400 transition px-5 py-3 rounded-lg border border-slate-800"
+            >
+              Déconnexion
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* MENU MOBILE DEROULANT (S'affiche uniquement si isOpen est vrai ET sur petit écran) */}
+      {/* navbar mobile*/}
       {isOpen && (
-        <div className="md:hidden mt-3 space-y-2 pb-2 border-t border-slate-700 pt-2 flex flex-col">
-          <NavLink to="/game" onClick={() => setIsOpen(false)} className="text-left py-2 text-gray-300 hover:text-white">Jouer</NavLink>
-          <NavLink to="/bot-training" onClick={() => setIsOpen(false)} className="text-left py-2 text-gray-300 hover:text-white">Entraînement Bot</NavLink>
+        <div className="md:hidden mt-8 space-y-4 pb-4 border-t border-slate-900 pt-5 flex flex-col items-stretch">
+          <NavLink to="/" onClick={() => setIsOpen(false)} className="text-center py-4 text-lg text-gray-400 hover:text-white border border-slate-800 rounded-xl">
+            Home
+          </NavLink>
+          <NavLink to="/game" onClick={() => setIsOpen(false)} className="text-center py-4 text-lg text-gray-400 hover:text-white border border-slate-800 rounded-xl">
+            Play
+          </NavLink>
+          <NavLink to="/leaderboard" onClick={() => setIsOpen(false)} className="text-center py-4 text-lg text-gray-400 hover:text-white border border-slate-800 rounded-xl">
+            Classement
+          </NavLink>
+
           {username ? (
-            <>
-              <NavLink to="/profile" onClick={() => setIsOpen(false)} className="text-left py-2 text-blue-400">Mon Profil ({username})</NavLink>
-              <button onClick={() => { onLogout(); setIsOpen(false); }} className="w-full text-center bg-red-600 py-2 rounded mt-2">Déconnexion</button>
-            </>
+            <div className="pt-4 flex flex-col items-center border-t border-slate-900 mt-3 space-y-4">
+              <Link to="/profile" onClick={() => setIsOpen(false)} className="flex items-center gap-3 py-3">
+                <div className="w-10 h-10 rounded-full bg-[#1e1b4b] border border-[#4f46e5] flex items-center justify-center text-[#a78bfa] text-sm font-bold">
+                  42
+                </div>
+                <span className="text-white text-lg">{username}</span>
+              </Link>
+              <button
+                onClick={() => {
+                  onLogout();
+                  setIsOpen(false);
+                }}
+                className="w-full text-center bg-red-950/40 text-red-400 border border-red-900 py-3 rounded-xl text-base"
+              >
+                Déconnexion
+              </button>
+            </div>
           ) : (
-            <NavLink to="/login" onClick={() => setIsOpen(false)} className="w-full text-center bg-blue-600 py-2 rounded mt-2">Connexion</NavLink>
+            <NavLink
+              to="/login"
+              onClick={() => setIsOpen(false)}
+              className="w-full text-center bg-[#4f46e5] py-3 rounded-xl text-base font-medium text-white mt-2"
+            >
+              Connexion
+            </NavLink>
           )}
         </div>
       )}
