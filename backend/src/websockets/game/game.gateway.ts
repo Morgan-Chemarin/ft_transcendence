@@ -74,7 +74,7 @@ export class GameGateway {
       // he disconnected right before
       if (!requesterSocket) {
         client.leave(roomId);
-        await this.gameService.cancelMatch(game.id, requesterId, accepterId);
+        await this.gameService.cancelMatch(game.id);
         return client.emit('error', 'Opponent disconnected during room creation');
       }
 
