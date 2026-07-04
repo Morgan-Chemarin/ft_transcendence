@@ -37,6 +37,22 @@ export class UsersService {
     return user;
   }
 
+  async getUserByUsername(username: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { username },
+      select: {
+        id: true,
+        username: true,
+        avatarUrl: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+
+    if (!user) throw new NotFoundException(`User not found`);
+    return user;
+  }
+
   async updateProfile(userId: number, dto: UpdateUserDto) {
     try {
       return await this.prisma.user.update({
@@ -105,11 +121,7 @@ export class UsersService {
 
       // delete old avatar if not default one
       if (oldAvatar && oldAvatar !== 'default_avatar.png') {
-        const oldAvatarPath = path.join(
-          process.cwd(),
-          'uploads',
-          oldAvatar,
-        );
+        const oldAvatarPath = path.join(process.cwd(), 'uploads', oldAvatar);
   
         try {
           await unlink(oldAvatarPath);
