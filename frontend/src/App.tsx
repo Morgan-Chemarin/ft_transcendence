@@ -139,7 +139,7 @@ export function App(): JSX.Element {
         }
       />
 
-      {/* enlever layout */}
+      {/* enlever */}
       <Route
         path="/dashboard"
         element={
