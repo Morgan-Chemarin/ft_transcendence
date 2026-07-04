@@ -20,8 +20,35 @@ down:
 # usage: after changing code / a Dockerfile, reload without starting from scratch
 re: down up
 
-# stop the prod stack AND remove volumes (db data lost)
-# usage: start over with a fresh db, without touching already built images
+# using make dev gives Vite hotreload and wasm prebuilt
+dev:
+	docker compose -f docker-compose.dev.yml up --build -d
+	$(MAKE) migrate
+
+dev-down:
+	docker compose -f docker-compose.dev.yml down
+
+# this do not erase db or wasm
+dev-re:
+	docker compose -f docker-compose.dev.yml up --build -d
+	$(MAKE) migrate
+
+# total clean : containers, volumes (db and wasm)
+dev-fclean:
+	docker compose -f docker-compose.dev.yml down -v
+	docker compose -f docker-compose.dev.yml up --build -d
+	$(MAKE) migrate
+
+status:
+	docker compose ps
+	docker compose ps -a
+
+logs:
+	docker compose logs -f
+
+build:
+	docker compose build --no-cache
+
 clean:
 	$(COMPOSE) down -v --remove-orphans
 
@@ -113,5 +140,6 @@ db-shell:
 db-reset:
 	$(COMPOSE_DEV) exec backend npx prisma migrate reset --force
 
-.PHONY: migrate migrate-dev db-shell db-reset check-db all up down re clean fclean status logs build \
-        dev dev-down dev-re dev-clean dev-fclean dev-status dev-logs dev-build shell-%
+.PHONY: migrate migrate-dev db-shell db-reset check-db all up down re dev dev-down dev-re \\
+		dev-fclean status logs build clean fclean shell-% dev-clean dev-status dev-logs dev-build
+       

@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
   Get,
   HttpCode,
+  BadRequestException,
 } from '@nestjs/common';
 import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
@@ -127,7 +128,11 @@ export class AuthController {
 
     const refreshToken = req.cookies?.refreshToken;
 
-    await this.authService.logoutDevice(req.user.id, refreshToken || '');
+    if (!refreshToken) {
+      throw new BadRequestException('Missing refresh token');
+    }
+
+    await this.authService.logoutDevice(req.user.id, refreshToken);
 
     res.clearCookie('refreshToken');
     return { message: `See you soon, ${req.user.username}!` };

@@ -15,7 +15,8 @@ export class MailService {
     const verificationUrl = `${this.configService.get('FRONTEND_URL')}/verify-email?token=${token}`;
     const recipient = this.configService.get('TEST_EMAIL');
 
-    console.log('Destinataire :', to);
+    console.log('Destinataire :', to); // TODO: del debug
+    console.log(token) // TODO: del debug
 
     try {
       const result = await this.resend.emails.send({
@@ -39,7 +40,8 @@ export class MailService {
     const resetUrl = `${this.configService.get('FRONTEND_URL')}/reset-password?token=${token}`;
     const recipient = this.configService.get('TEST_EMAIL');
 
-    console.log('Destinataire :', to);
+    console.log('Destinataire :', to); // TODO: del debug
+    console.log('/reset-password?token=' , token) // TODO: del debug
 
     try {
       const result = await this.resend.emails.send({

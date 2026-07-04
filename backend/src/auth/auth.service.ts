@@ -172,10 +172,7 @@ export class AuthService {
         },
       });
 
-      await this.mailService.sendPasswordResetEmail(
-        user.email,
-        resetToken,
-      );
+      await this.mailService.sendPasswordResetEmail(user.email, resetToken);
     }
 
     return {
@@ -200,17 +197,17 @@ export class AuthService {
         break;
       }
     }
-  
+
     if (!tokenRecord) {
       throw new BadRequestException('Invalid or expired reset token.');
     }
-  
+
     if (tokenRecord.user.anonymized) {
       throw new ForbiddenException('This account has been deleted.');
     }
-  
+
     const hashedPassword = await bcrypt.hash(newPassword, 12);
-  
+
     try {
       await this.prisma.$transaction([
         this.prisma.user.update({
@@ -224,12 +221,11 @@ export class AuthService {
           where: { userId: tokenRecord.userId },
         }),
       ]);
-  
     } catch (error) {
       console.error('TRANSACTION ERROR:', error);
       throw error;
     }
-  
+
     return {
       message: 'Password has been successfully reset. Please log in.',
     };
@@ -279,6 +275,15 @@ export class AuthService {
       /* ROTATION: Delete it because a refresh token can only be used ONCE. */
       await this.prisma.refreshToken.delete({
         where: { id: matchedTokenId },
+      });
+
+      // Delete every expired tokens in db
+      await this.prisma.refreshToken.deleteMany({
+        where: {
+          expiresAt: {
+            lt: new Date(),
+          },
+        },
       });
 
       const tokens = await this.generateTokens(user.id, user.email || '');
@@ -341,11 +346,18 @@ export class AuthService {
     /* hashed token before saving to the DB. */
     const hashedToken = await bcrypt.hash(token, 12);
 
+    const duration = this.configService.getOrThrow<number>(
+      'JWT_REFRESH_EXPIRATION_WITHOUT_UNIT',
+    );
+
     /* Create new entry in RefreshToken table */
     await this.prisma.refreshToken.create({
       data: {
         tokenHash: hashedToken,
         userId: userId,
+        expiresAt: new Date(
+                Date.now() + duration * 24 * 60 * 60 * 1000,
+            ),
       },
     });
   }
