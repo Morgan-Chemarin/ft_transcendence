@@ -11,10 +11,6 @@ import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
 
-// Placeholder router: view switch via useState (no dependency, no real URL).
-// Migrate to react-router if this front becomes the real base.
-type View = "login" | "register" | "game" | "verify-email" | "forgot" | "reset" | "profile" | "bot-training";
-
 export function App(): JSX.Element {
   const { authed, user, loading, logout, login: setAuthUser } = useAuth();
   const navigate = useNavigate();
