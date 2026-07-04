@@ -6,7 +6,7 @@ interface NavBarProps {
   onLogout: () => void;
 }
 
-export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }) => {
+export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProps) => {
   const [isOpen, setIsOpen] = useState(false); // Pour le menu mobile
 
   return (

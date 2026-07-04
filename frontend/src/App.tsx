@@ -22,9 +22,7 @@ export function App(): JSX.Element {
   return (
     <div className="flex h-screen flex-col bg-slate-900 text-white">
       <NavBar
-        current=""
         username={user?.username ?? null}
-        onNavigate={(v) => navigate(v)}
         onLogout={() => { logout(); navigate("/login"); }}
       />
       
