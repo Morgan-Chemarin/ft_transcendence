@@ -51,7 +51,7 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
 
         {/* centre */}
         <div className="hidden md:flex items-center justify-center gap-6">
-          <NavLink to="/" className={navLinkStyle}>Home</NavLink>
+          <NavLink to="/dashboard" className={navLinkStyle}>Home</NavLink>
           <NavLink to="/game" className={navLinkStyle}>Play</NavLink>
           <NavLink to="/leaderboard" className={navLinkStyle}>Classement</NavLink>
         </div>
