@@ -43,38 +43,20 @@ export class GameService {
     });
   }
 
-  async cancelMatch(
-    gameId: number,
-    disconnectingUserId: number,
-    otherUserId: number,
-  ) {
-    await this.prisma.$transaction(async (tx) => {
-      // 'Many' like deleteMany, updateMany... allows us to use '.count'
-      // try to delete ONLY IF game is ongoing
-      const deleted = await tx.game.deleteMany({
-        where: {
-          id: gameId,
-          result: 'ongoing',
-        },
-      });
-
-      // if count === 0: case where other user updated db faster.
-      if (deleted.count === 0) {
-        // Nothing happens, other user did it first, everything already handled.
-        return;
-      }
-
-      // Update status (the first user)
-      await tx.user.update({
-        where: { id: disconnectingUserId },
-        data: { status: 'OFFLINE', activity: 'AVAILABLE' },
-      });
-
-      await tx.user.update({
-        where: { id: otherUserId },
-        data: { status: 'ONLINE', activity: 'AVAILABLE' },
-      });
+  async cancelMatch(gameId: number) {
+    // try to delete ONLY IF game is ongoing
+    // Usage of 'Many' allows us to to this
+    const deleted = await this.prisma.game.deleteMany({
+      where: { id: gameId, result: 'ongoing' },
     });
+
+    // Case where other user updated db faster
+    if (deleted.count === 0) {
+      // Everything already handled, no need to modify db
+      return false;
+    }
+    // Need to modify db
+    return true;
   }
 
   async handlePlayerDisconnection(userId: number) {
@@ -90,34 +72,14 @@ export class GameService {
     const winnerId = game.whiteId === userId ? game.blackId : game.whiteId;
     const resultString = game.whiteId === userId ? 'black_win' : 'white_win';
 
+    // 'Many' like updateMany, deleteMany... allows us to use '.count'
     const updateResult = await this.prisma.game.updateMany({
-      where: {
-        id: game.id,
-        result: 'ongoing',
-      },
+      where: { id: game.id, result: 'ongoing' },
       data: { result: resultString },
     });
 
-    if (updateResult.count === 0) {
-      return null;
-    }
+    if (updateResult.count === 0) return null; // Race condition lost
 
-    // Disconnected user
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { status: 'OFFLINE', activity: 'AVAILABLE' },
-    });
-
-    // Winner
-    await this.prisma.user.update({
-      where: { id: winnerId },
-      data: { status: 'ONLINE', activity: 'AVAILABLE' },
-    });
-
-    return {
-      gameId: game.id,
-      winnerId: winnerId,
-      loserId: userId,
-    };
+    return { gameId: game.id, winnerId, loserId: userId };
   }
 }

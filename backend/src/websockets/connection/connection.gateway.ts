@@ -44,14 +44,13 @@ export class ConnectionGateway
         secret: this.configService.get('JWT_SECRET'),
       });
 
+      client.data.userId = payload.sub; // Store ID in socket's memory to knows who disconnected
+      this.presenceService.addUser(payload.sub, client.id); // Add user to the map (userID - WebSocket ID)
+
       await this.prisma.user.update({
         where: { id: payload.sub },
         data: { status: 'ONLINE' },
       });
-
-      client.data.userId = payload.sub; // Store ID in socket's memory to knows who disconnected
-      this.presenceService.addUser(payload.sub, client.id); // Add user to the map (userID - WebSocket ID)
-
       console.log(`[WS] User ${payload.sub} is online`);
     } catch (error) {
       return client.disconnect();
@@ -61,39 +60,36 @@ export class ConnectionGateway
   // when a client close tab, lost connection or manually disconnect
   async handleDisconnect(client: Socket) {
     const userId = client.data.userId;
+    if (!userId) return;
 
-    if (userId) {
-      this.presenceService.removeUser(userId); // remove from map
+    this.presenceService.removeUser(userId); // remove from map
 
-      const user = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { activity: true },
-      });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { activity: true },
+    });
 
-      if (user?.activity === 'IN_GAME') {
-        const res = await this.gameService.handlePlayerDisconnection(userId);
+    if (user?.activity === 'IN_GAME') {
+      const res = await this.gameService.handlePlayerDisconnection(userId);
 
-        if (res) {
-          const roomId = `game_${res.gameId}`;
+      if (res) {
+        const roomId = `game_${res.gameId}`;
 
-          this.server.to(roomId).emit('game_over', {
-            reason: 'opponent_disconnected',
-            winnerId: res.winnerId,
-            loserId: res.loserId,
-          });
+        this.server.to(roomId).emit('game_over', {
+          reason: 'opponent_disconnected',
+          winnerId: res.winnerId,
+          loserId: res.loserId,
+        });
 
-          this.server.in(roomId).socketsLeave(roomId);
-          console.log(
-            `[WS] User ${userId} disconnected during game ${res.gameId}. ${res.winnerId} wins.`,
-          );
+        this.server.in(roomId).socketsLeave(roomId);
+        console.log(`[WS] User ${userId} disconnected during game. Winner: ${res.winnerId}`);
 
-          return;
-        }
+        return;
       }
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { status: 'OFFLINE', activity: 'AVAILABLE' },
-      });
     }
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { status: 'OFFLINE', activity: 'AVAILABLE' },
+    });
   }
 }
