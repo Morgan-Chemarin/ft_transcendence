@@ -16,7 +16,7 @@ export class MailService {
     const recipient = this.configService.get('TEST_EMAIL');
 
     console.log('Destinataire :', to); // TODO: del debug
-    console.log('token: /verify-email?token=' , token) // TODO: del debug
+    console.log(token) // TODO: del debug
 
     try {
       const result = await this.resend.emails.send({
