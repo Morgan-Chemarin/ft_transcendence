@@ -14,7 +14,7 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
       <div className="flex items-center justify-between max-w-7xl mx-auto">
         
         {/* LOGO */}
-        <Link to="/game" className="text-xl font-bold tracking-wider" onClick={() => setIsOpen(false)}>
+        <Link to="/" className="text-xl font-bold tracking-wider" onClick={() => setIsOpen(false)}>
           TRANSCENDENCE
         </Link>
 
