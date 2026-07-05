@@ -7,9 +7,12 @@ import {
   UnauthorizedException,
   Get,
   HttpCode,
+  UseGuards,
 } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
 import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
+import type { GoogleProfile } from './google.strategy';
 import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { ConfigService } from '@nestjs/config';
@@ -110,6 +113,33 @@ export class AuthController {
     });
 
     return { accessToken: tokens.accessToken };
+  }
+
+  @Public()
+  @Get('google')
+  @UseGuards(AuthGuard('google'))
+  googleAuth() {}
+
+  @Public()
+  @Get('google/callback')
+  @UseGuards(AuthGuard('google'))
+  async googleCallback(@Req() req: Request, @Res() res: Response) {
+    const googleUser = req.user as unknown as GoogleProfile;
+    const user = await this.authService.validateGoogleUser(googleUser);
+    const tokens = await this.authService.issueSession(user.id, user.email || '');
+
+    const duration = this.configService.get(
+      'JWT_REFRESH_EXPIRATION_WITHOUT_UNIT',
+    );
+    res.cookie('refreshToken', tokens.refreshToken, {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: (duration as number) * 24 * 60 * 60 * 1000,
+    });
+
+    const rawUrl = this.configService.get<string>('FRONTEND_URL') || 'localhost:5173';
+    const frontendUrl = rawUrl.startsWith('http') ? rawUrl : `http://${rawUrl}`;
+    res.redirect(`${frontendUrl}/?oauth=success`);
   }
 
   @Get('me')

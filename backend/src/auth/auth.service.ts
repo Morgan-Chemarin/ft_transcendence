@@ -313,6 +313,38 @@ export class AuthService {
     });
   }
 
+  async validateGoogleUser(googleUser: {
+    googleId: string;
+    email: string;
+    name: string;
+  }) {
+    const byGoogleId = await this.prisma.user.findUnique({
+      where: { googleId: googleUser.googleId },
+    });
+    if (byGoogleId) {
+      if (byGoogleId.anonymized) {
+        throw new ForbiddenException('This account has been deleted.');
+      }
+      return byGoogleId;
+    }
+
+    const username = googleUser.email.split('@')[0];
+    return this.prisma.user.create({
+      data: {
+        googleId: googleUser.googleId,
+        email: googleUser.email,
+        username,
+        emailVerified: true,
+      },
+    });
+  }
+
+  async issueSession(userId: number, email: string) {
+    const tokens = await this.generateTokens(userId, email);
+    await this.saveRefreshToken(userId, tokens.refreshToken);
+    return tokens;
+  }
+
   // -- GENERATE TOKENS --
   /* 'private' - This method can only be called from within this class.
   It's an internal helper, not part of the public API. */
