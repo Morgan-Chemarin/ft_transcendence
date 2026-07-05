@@ -39,7 +39,6 @@ export class UsersService {
       },
     });
     if (!user) {
-      this.logger.warn(`[${getRequestId()}] User id=${userId} not found`);
       throw new NotFoundException(`User ${userId} not found`);
     }
     return user;
@@ -57,7 +56,6 @@ export class UsersService {
     });
 
     if (!user) {
-      this.logger.warn(`[${getRequestId()}] User ${username} not found`);
       throw new NotFoundException(`User ${username} not found`);
     }
     return user;
@@ -103,15 +101,8 @@ export class UsersService {
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'
       ) {
-        this.logger.warn(
-          `[${getRequestId()}] Conflict update userId=${userId}`,
-        );
         throw new ConflictException('Username or email already in use');
       }
-      this.logger.error(
-        `[${getRequestId()}] Update profile failed userId=${userId}`,
-        e instanceof Error ? e.stack : String(e),
-      );
       throw e;
     }
   }
@@ -125,16 +116,12 @@ export class UsersService {
     // Generates unique name to avoid conflict
     const fileExtension = file.originalname.split('.').pop();
     if (!fileExtension) {
-      this.logger.warn(
-        `[${getRequestId()}] Invalid extension userId=${userId}`,
-      );
       throw new BadRequestException('Invalid file extension');
     }
 
     // Do not accept other MIME type
     const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowedMimes.includes(file.mimetype)) {
-      this.logger.warn(`[${getRequestId()}] Invalid mime userId=${userId}`);
       throw new BadRequestException(
         'Invalid file type. Only images are allowed.',
       );
@@ -209,9 +196,6 @@ export class UsersService {
     );
 
     if (userId === dto.receiverId) {
-      this.logger.warn(
-        `[${getRequestId()}] Self friend request userId=${userId}`,
-      );
       throw new BadRequestException('Cannot add yourself');
     }
 
@@ -220,9 +204,6 @@ export class UsersService {
     });
 
     if (!targetUser) {
-      this.logger.warn(
-        `[${getRequestId()}] Target not found id=${dto.receiverId}`,
-      );
       throw new NotFoundException('Target user not found');
     }
 
@@ -240,16 +221,10 @@ export class UsersService {
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'
       ) {
-        this.logger.warn(
-          `[${getRequestId()}] Duplicate friend request userId=${userId}`,
-        );
         throw new BadRequestException(
           'Friend request already sent or you are already friends.',
         );
       }
-      this.logger.error(
-        `[${getRequestId()}] Friend request error userId=${userId}`,
-      );
       throw e;
     }
   }
@@ -268,9 +243,6 @@ export class UsersService {
     });
 
     if (!friendship) {
-      this.logger.warn(
-        `[${getRequestId()}] No pending request userId=${userId} requesterId=${requesterId}`,
-      );
       throw new NotFoundException(
         'No pending friend request found from this user',
       );
@@ -296,9 +268,6 @@ export class UsersService {
     });
 
     if (!friendship) {
-      this.logger.warn(
-        `[${getRequestId()}] No pending request to reject userId=${userId} requesterId=${requesterId}`,
-      );
       throw new NotFoundException(
         'No pending friend request found from this user',
       );
@@ -329,9 +298,6 @@ export class UsersService {
     });
 
     if (!friendship) {
-      this.logger.warn(
-        `[${getRequestId()}] Remove failed no relation userId=${userId} friendId=${friendId}`,
-      );
       throw new NotFoundException('No relationship found with this user');
     }
 
