@@ -42,6 +42,7 @@ model User {
   username     String   @unique
   email        String?  @unique // nullable : we do not delete our user, we anonymize it if requested : so email field must be nullable
   passwordHash String?
+  googleId     String?  @unique
   emailVerified Boolean @default(false)
   anonymized   Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
   createdAt    DateTime @default(now())
