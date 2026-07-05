@@ -10,6 +10,7 @@ import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
 import { useRef } from "react";                 // TEST WS
 import { io, Socket } from "socket.io-client";  // TEST WS
+import { completeOAuthLogin } from "./api/auth";
 
 // Placeholder router: view switch via useState (no dependency, no real URL).
 // Migrate to react-router if this front becomes the real base.
@@ -73,6 +74,23 @@ export function App(): JSX.Element {
   }, [authed]);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("oauth") !== "success") {
+      return;
+    }
+    completeOAuthLogin().then((result) => {
+      if (result) {
+        setUsername(result.username);
+        setAuthed(true);
+        setView("game");
+      }
+      window.history.replaceState({}, "", "/");
+    });
+  }, []);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("oauth") === "success") {
+      return;
+    }
     fetch("/auth/me", {
       credentials: "include",
     })
