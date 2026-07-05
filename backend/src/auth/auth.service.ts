@@ -328,6 +328,21 @@ export class AuthService {
       return byGoogleId;
     }
 
+    if (googleUser.email) {
+      const byEmail = await this.prisma.user.findUnique({
+        where: { email: googleUser.email },
+      });
+      if (byEmail) {
+        if (byEmail.anonymized) {
+          throw new ForbiddenException('This account has been deleted.');
+        }
+        return this.prisma.user.update({
+          where: { id: byEmail.id },
+          data: { googleId: googleUser.googleId, emailVerified: true },
+        });
+      }
+    }
+
     const username = googleUser.email.split('@')[0];
     return this.prisma.user.create({
       data: {
