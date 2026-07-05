@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,15 +12,18 @@ import path from 'path';
 import { createWriteStream } from 'fs';
 import { unlink } from 'fs/promises';
 import { AddFriendDto } from './dto/add-friend.dto';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name); // Allow to use this.logger.log !
+
   constructor(private prisma: PrismaService) {}
 
   // =========================================================================
   // PROFILE
   // =========================================================================
-  async getProfile(userId: number) {
+  async getMyProfile(userId: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       // select alllows to select the returned fields
@@ -37,7 +41,7 @@ export class UsersService {
     return user;
   }
 
-  async getUserByUsername(username: string) {
+  async getUserByName(username: string) {
     const user = await this.prisma.user.findUnique({
       where: { username },
       select: {
@@ -45,12 +49,29 @@ export class UsersService {
         username: true,
         avatarUrl: true,
         status: true,
-        createdAt: true,
       },
     });
 
     if (!user) throw new NotFoundException(`User not found`);
     return user;
+  }
+
+  async getUsersByNames(username: string) {
+    return await this.prisma.user.findMany({
+      where: {
+        username: {
+          contains: username,
+          mode: 'insensitive',
+        },
+      },
+      select: {
+        id: true,
+        username: true,
+        avatarUrl: true,
+        status: true,
+      },
+      take: 10,
+    });
   }
 
   async updateProfile(userId: number, dto: UpdateUserDto) {
@@ -82,24 +103,30 @@ export class UsersService {
     }
   }
 
-
   // =========================================================================
   // AVATAR
   // =========================================================================
   async uploadAvatar(userId: number, file: Express.Multer.File) {
     // Generates unique name to avoid conflict
     const fileExtension = file.originalname.split('.').pop();
-
     if (!fileExtension) throw new BadRequestException('Invalid file extension');
 
-    const fileName = `avatar_${userId}_${Date.now()}.${fileExtension}`;
+    // Do not accept other MIME type
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedMimes.includes(file.mimetype)) {
+      throw new BadRequestException(
+        'Invalid file type. Only images are allowed.',
+      );
+    }
+
+    const fileName = `avatar_${userId}_${randomUUID()}.${fileExtension}`;
     const filePath = path.join(process.cwd(), 'uploads', fileName);
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { avatarUrl: true },
     });
-  
+
     const oldAvatar = user?.avatarUrl;
 
     try {
@@ -111,7 +138,7 @@ export class UsersService {
         writeStream.on('finish', resolve);
         writeStream.on('error', reject);
       });
-  
+
       // Update URL in database
       const updatedUser = await this.prisma.user.update({
         where: { id: userId },
@@ -122,19 +149,23 @@ export class UsersService {
       // delete old avatar if not default one
       if (oldAvatar && oldAvatar !== 'default_avatar.png') {
         const oldAvatarPath = path.join(process.cwd(), 'uploads', oldAvatar);
-  
-        try {
-          await unlink(oldAvatarPath);
-        } catch (err) {
-          console.error('Failed to delete old avatar:', err);
-        }
+
+        unlink(oldAvatarPath).catch((err) =>
+          this.logger.warn(`Failed to delete old avatar: ${err.message}`),
+        );
       }
-  
+
       return updatedUser;
     } catch (error) {
       // Delete created file
-      const fs = require('fs');
-      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      try {
+        await unlink(filePath);
+      } catch (unlinkErr) {
+        this.logger.error(
+          'Failed to cleanup uploaded file after error',
+          unlinkErr,
+        );
+      }
       throw error;
     }
   }
@@ -155,28 +186,26 @@ export class UsersService {
       throw new NotFoundException('Target user not found');
     }
 
-    const existing = await this.prisma.friendship.findFirst({
-      where: {
-        OR: [
-          { requesterId: userId, receiverId: dto.receiverId },
-          { requesterId: dto.receiverId, receiverId: userId },
-        ],
-      },
-    });
-
-    if (existing) {
-      throw new BadRequestException(
-        'Friend request already sent or you are already friends.',
-      );
+    try {
+      return await this.prisma.friendship.create({
+        data: {
+          requesterId: userId,
+          receiverId: dto.receiverId,
+          status: 'pending',
+        },
+      });
+    } catch (e) {
+      //P2002 is for Violation of a @unique constraint
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new BadRequestException(
+          'Friend request already sent or you are already friends.',
+        );
+      }
+      throw e;
     }
-
-    return this.prisma.friendship.create({
-      data: {
-        requesterId: userId,
-        receiverId: dto.receiverId,
-        status: 'pending',
-      },
-    });
   }
 
   async acceptFriendRequest(userId: number, requesterId: number) {
@@ -189,7 +218,9 @@ export class UsersService {
     });
 
     if (!friendship) {
-      throw new NotFoundException('No pending friend request found from this user');
+      throw new NotFoundException(
+        'No pending friend request found from this user',
+      );
     }
 
     return this.prisma.friendship.update({
@@ -208,7 +239,9 @@ export class UsersService {
     });
 
     if (!friendship) {
-      throw new NotFoundException('No pending friend request found from this user');
+      throw new NotFoundException(
+        'No pending friend request found from this user',
+      );
     }
 
     await this.prisma.friendship.delete({
@@ -222,7 +255,6 @@ export class UsersService {
     // Looking for both relations
     const friendship = await this.prisma.friendship.findFirst({
       where: {
-        status: 'accepted',
         OR: [
           { requesterId: userId, receiverId: friendId },
           { requesterId: friendId, receiverId: userId },
@@ -231,28 +263,35 @@ export class UsersService {
     });
 
     if (!friendship) {
-      throw new NotFoundException('You are not friends with this user');
+      throw new NotFoundException('No relationship found with this user');
     }
 
     await this.prisma.friendship.delete({
       where: { id: friendship.id },
     });
 
-    return { message: 'Friend removed successfully' };
+    let message;
+
+    if (friendship.status === 'accepted') {
+      return message = 'Friend removed successfully';
+    } else {
+      return message = 'Friend request cancelled successfully';
+    }
   }
 
   async getFriendsList(userId: number) {
     const friendships = await this.prisma.friendship.findMany({
       where: {
         status: 'accepted',
-        OR: [
-          { requesterId: userId },
-          { receiverId: userId },
-        ],
+        OR: [{ requesterId: userId }, { receiverId: userId }],
       },
       include: {
-        requester: { select: { id: true, username: true, avatarUrl: true, status: true } },
-        receiver: { select: { id: true, username: true, avatarUrl: true, status: true } },
+        requester: {
+          select: { id: true, username: true, avatarUrl: true, status: true },
+        },
+        receiver: {
+          select: { id: true, username: true, avatarUrl: true, status: true },
+        },
       },
     });
 
@@ -270,7 +309,9 @@ export class UsersService {
       },
       select: {
         id: true,
-        requester: { select: { id: true, username: true, avatarUrl: true, status: true } },
+        requester: {
+          select: { id: true, username: true, avatarUrl: true, status: true },
+        },
       },
     });
   }
