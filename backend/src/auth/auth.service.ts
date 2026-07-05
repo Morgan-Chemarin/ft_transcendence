@@ -343,7 +343,10 @@ export class AuthService {
       }
     }
 
-    const username = googleUser.email.split('@')[0];
+    const username = await this.generateUniqueUsername(
+      googleUser.email,
+      googleUser.name,
+    );
     return this.prisma.user.create({
       data: {
         googleId: googleUser.googleId,
@@ -358,6 +361,24 @@ export class AuthService {
     const tokens = await this.generateTokens(userId, email);
     await this.saveRefreshToken(userId, tokens.refreshToken);
     return tokens;
+  }
+
+  private async generateUniqueUsername(
+    email: string,
+    name?: string,
+  ): Promise<string> {
+    const raw = (name?.replace(/\s+/g, '') || email.split('@')[0] || 'player')
+      .replace(/[^a-zA-Z0-9_]/g, '')
+      .slice(0, 20);
+    const base = raw.length >= 3 ? raw : `${raw}player`.slice(0, 20);
+
+    let candidate = base;
+    let suffix = 0;
+    while (await this.prisma.user.findUnique({ where: { username: candidate } })) {
+      suffix += 1;
+      candidate = `${base}_${suffix}`;
+    }
+    return candidate;
   }
 
   // -- GENERATE TOKENS --
