@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getMyData, updateProfile } from "../api/gdpr";
 import type { MyData, ProfileFields, UpdateProfileInput } from "../api/gdpr";
+// import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 
 // Profile page — Privacy section: human-readable view of personal data (GDPR, right of access)
@@ -9,6 +10,7 @@ import { useAuth } from "../context/AuthContext";
 export function ProfilePage(): JSX.Element {
   const { user, login: setAuthUser, accessToken } = useAuth();
   const [data, setData] = useState<MyData | null>(null);
+  // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -36,6 +38,30 @@ export function ProfilePage(): JSX.Element {
       cancelled = true;
     };
   }, [accessToken]);
+
+  // useEffect(() => {
+  //   let cancelled = false;
+
+  //   if (!data?.user?.id) {
+  //     setAvatarUrl(null);
+  //     return;
+  //   }
+
+  //   fetchAvatar(data.user.id)
+  //     .then((res) => {
+  //       if (cancelled) return;
+  //       setAvatarUrl(
+  //         res.avatarUrl ? `/uploads/avatars/${res.avatarUrl}` : null,
+  //       );
+  //     })
+  //     .catch(() => {
+  //       if (!cancelled) setAvatarUrl(null);
+  //     });
+
+  //   return () => {
+  //     cancelled = true;
+  //   };
+  // }, [data?.user?.id]);
 
   const handleSaved = (updated: ProfileFields) => {
     setData((prev) =>
@@ -65,7 +91,10 @@ export function ProfilePage(): JSX.Element {
         {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
         {data && (
           <>
-            <DataView data={data} />
+            <DataView
+              data={data}
+              avatarUrl={`/users/${data.user.id}/avatar`}
+            />
             <EditProfile
               current={{ username: data.user.username, email: data.user.email }}
               onSaved={handleSaved}
@@ -78,7 +107,13 @@ export function ProfilePage(): JSX.Element {
   );
 }
 
-function DataView({ data }: { data: MyData }): JSX.Element {
+function DataView({
+  data,
+  avatarUrl,
+}: {
+  data: MyData;
+  avatarUrl: string | null;
+}): JSX.Element {
   const { user } = data;
 
   // Unified view of games: merge both relations (white/black) into one list,
@@ -90,6 +125,25 @@ function DataView({ data }: { data: MyData }): JSX.Element {
 
   return (
     <>
+      <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 12 }}>
+        <img
+          src={avatarUrl}
+          alt="Profile avatar"
+          style={{
+            width: 72,
+            height: 72,
+            borderRadius: "50%",
+            objectFit: "cover",
+            border: "1px solid #444",
+            background: "#111",
+          }}
+        />
+        <div>
+          <div style={{ fontWeight: 700 }}>{user.username}</div>
+          <div style={{ color: "#aaa", fontSize: 13 }}>{user.email ?? "—"}</div>
+        </div>
+      </div>
+
       <button onClick={() => downloadJson(data)} style={downloadBtnStyle}>
         Download (JSON)
       </button>
