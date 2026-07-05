@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "../lib/cn";
+import cn from "../lib/cn";
 
 // on specifie les caracteristiques voulu pour notre bouton et on le genere dyna;iquement
 export type ButtonVariant = "primary" | "ghost";
