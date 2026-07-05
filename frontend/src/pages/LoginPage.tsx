@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { FcGoogle } from "react-icons/fc";
 import { login } from "../api/auth";
 
 interface LoginPageProps {
@@ -59,6 +60,17 @@ export function LoginPage({
 
         <button type="submit" disabled={loading} style={primaryBtnStyle}>
           {loading ? "..." : "Se connecter"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            window.location.href = "/auth/google";
+          }}
+          style={googleBtnStyle}
+        >
+          <FcGoogle size={18} />
+          Se connecter avec Google
         </button>
 
         <button
@@ -124,6 +136,20 @@ const linkBtnStyle: React.CSSProperties = {
   color: "#9aa0ff",
   cursor: "pointer",
   fontSize: 14,
+};
+
+const googleBtnStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 8,
+  padding: "10px 12px",
+  borderRadius: 6,
+  border: "1px solid #555",
+  background: "#fff",
+  color: "#1a1a1a",
+  cursor: "pointer",
+  fontWeight: 600,
 };
 
 const errorStyle: React.CSSProperties = {
