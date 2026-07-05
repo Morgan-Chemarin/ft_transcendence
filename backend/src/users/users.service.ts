@@ -37,7 +37,10 @@ export class UsersService {
         createdAt: true,
       },
     });
-    if (!user) throw new NotFoundException(`User ${userId} not found`);
+    if (!user) {
+      this.logger.warn(`User id=${userId} not found`);
+      throw new NotFoundException(`User ${userId} not found`);
+    }
     return user;
   }
 
@@ -52,7 +55,10 @@ export class UsersService {
       },
     });
 
-    if (!user) throw new NotFoundException(`User not found`);
+    if (!user) {
+      this.logger.warn(`User ${username} not found`);
+      throw new NotFoundException(`User ${username} not found`);
+    }
     return user;
   }
 
@@ -75,6 +81,8 @@ export class UsersService {
   }
 
   async updateProfile(userId: number, dto: UpdateUserDto) {
+    this.logger.log(`Update profile userId=${userId}`);
+
     try {
       return await this.prisma.user.update({
         where: { id: userId },
@@ -94,11 +102,13 @@ export class UsersService {
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'
       ) {
-        const fields = Array.isArray(e.meta?.target)
-          ? (e.meta.target as string[]).join(', ')
-          : 'username or email';
-        throw new ConflictException(`Already in use: ${fields}`);
+        this.logger.warn(`Conflict update userId=${userId}`);
+        throw new ConflictException('Username or email already in use');
       }
+      this.logger.error(
+        `Update profile failed userId=${userId}`,
+        e instanceof Error ? e.stack : String(e),
+      );
       throw e;
     }
   }
@@ -107,13 +117,19 @@ export class UsersService {
   // AVATAR
   // =========================================================================
   async uploadAvatar(userId: number, file: Express.Multer.File) {
+    this.logger.log(`Avatar upload userId=${userId}`);
+
     // Generates unique name to avoid conflict
     const fileExtension = file.originalname.split('.').pop();
-    if (!fileExtension) throw new BadRequestException('Invalid file extension');
+    if (!fileExtension) {
+      this.logger.warn(`Invalid extension userId=${userId}`);
+      throw new BadRequestException('Invalid file extension');
+    }
 
     // Do not accept other MIME type
     const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowedMimes.includes(file.mimetype)) {
+      this.logger.warn(`Invalid mime userId=${userId}`);
       throw new BadRequestException(
         'Invalid file type. Only images are allowed.',
       );
@@ -146,17 +162,26 @@ export class UsersService {
         select: { id: true, username: true, avatarUrl: true },
       });
 
+      this.logger.log(`Avatar updated userId=${userId}`);
+
       // delete old avatar if not default one
       if (oldAvatar && oldAvatar !== 'default_avatar.png') {
         const oldAvatarPath = path.join(process.cwd(), 'uploads', oldAvatar);
 
         unlink(oldAvatarPath).catch((err) =>
-          this.logger.warn(`Failed to delete old avatar: ${err.message}`),
+          this.logger.warn(
+            `Failed to delete old avatar on userId=${userId}: ${err.message}`,
+          ),
         );
       }
 
       return updatedUser;
     } catch (error) {
+      this.logger.error(
+        `Avatar upload failed userId=${userId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
       // Delete created file
       try {
         await unlink(filePath);
@@ -174,8 +199,11 @@ export class UsersService {
   // FRIENDS
   // =========================================================================
   async sendFriendRequest(userId: number, dto: AddFriendDto) {
+    this.logger.log(`Friend request userId=${userId} -> ${dto.receiverId}`);
+
     if (userId === dto.receiverId) {
-      throw new BadRequestException('Cannot add yourself as a friend');
+      this.logger.warn(`Self friend request userId=${userId}`);
+      throw new BadRequestException('Cannot add yourself');
     }
 
     const targetUser = await this.prisma.user.findUnique({
@@ -183,6 +211,7 @@ export class UsersService {
     });
 
     if (!targetUser) {
+      this.logger.warn(`Target not found id=${dto.receiverId}`);
       throw new NotFoundException('Target user not found');
     }
 
@@ -200,15 +229,21 @@ export class UsersService {
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'
       ) {
+        this.logger.warn(`Duplicate friend request userId=${userId}`);
         throw new BadRequestException(
           'Friend request already sent or you are already friends.',
         );
       }
+      this.logger.error(`Friend request error userId=${userId}`);
       throw e;
     }
   }
 
   async acceptFriendRequest(userId: number, requesterId: number) {
+    this.logger.log(
+      `Accept friend request userId=${userId} requesterId=${requesterId}`,
+    );
+
     const friendship = await this.prisma.friendship.findFirst({
       where: {
         requesterId: requesterId,
@@ -218,6 +253,9 @@ export class UsersService {
     });
 
     if (!friendship) {
+      this.logger.warn(
+        `No pending request userId=${userId} requesterId=${requesterId}`,
+      );
       throw new NotFoundException(
         'No pending friend request found from this user',
       );
@@ -230,6 +268,10 @@ export class UsersService {
   }
 
   async rejectFriendRequest(userId: number, requesterId: number) {
+    this.logger.log(
+      `Reject friend request userId=${userId} requesterId=${requesterId}`,
+    );
+
     const friendship = await this.prisma.friendship.findFirst({
       where: {
         requesterId: requesterId,
@@ -239,6 +281,9 @@ export class UsersService {
     });
 
     if (!friendship) {
+      this.logger.warn(
+        `No pending request to reject userId=${userId} requesterId=${requesterId}`,
+      );
       throw new NotFoundException(
         'No pending friend request found from this user',
       );
@@ -248,10 +293,14 @@ export class UsersService {
       where: { id: friendship.id },
     });
 
+    this.logger.log(
+      `Friend request rejected userId=${userId} requesterId=${requesterId}`,
+    );
     return { message: 'Friend request rejected' };
   }
 
   async removeFriend(userId: number, friendId: number) {
+    this.logger.log(`Remove friend userId=${userId} friendId=${friendId}`);
     // Looking for both relations
     const friendship = await this.prisma.friendship.findFirst({
       where: {
@@ -263,6 +312,9 @@ export class UsersService {
     });
 
     if (!friendship) {
+      this.logger.warn(
+        `Remove failed no relation userId=${userId} friendId=${friendId}`,
+      );
       throw new NotFoundException('No relationship found with this user');
     }
 
@@ -270,16 +322,21 @@ export class UsersService {
       where: { id: friendship.id },
     });
 
-    let message;
+    const message =
+      friendship.status === 'accepted'
+        ? 'Friend removed successfully'
+        : 'Friend request cancelled successfully';
 
-    if (friendship.status === 'accepted') {
-      return message = 'Friend removed successfully';
-    } else {
-      return message = 'Friend request cancelled successfully';
-    }
+    this.logger.log(
+      `Friendship removed userId=${userId} friendId=${friendId} status=${friendship.status}`,
+    );
+
+    return message;
   }
 
   async getFriendsList(userId: number) {
+    this.logger.log(`Get friends list userId=${userId}`);
+
     const friendships = await this.prisma.friendship.findMany({
       where: {
         status: 'accepted',
@@ -302,6 +359,8 @@ export class UsersService {
   }
 
   async getPendingRequests(userId: number) {
+    this.logger.log(`Get pending requests userId=${userId}`);
+    
     return this.prisma.friendship.findMany({
       where: {
         receiverId: userId,
