@@ -81,7 +81,6 @@ export function App(): JSX.Element {
     
       <Routes>
 
-{/* [PARSE_ERROR] Unterminated string */}
         <Route
           path="/"
           element={ authed ? <Navigate to="/dashboard" replace /> : <HomePage/>}
