@@ -1,47 +1,29 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
-
 export function DashboardPage(): JSX.Element {
-  const { user } = useAuth();
-  const navigate = useNavigate();
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      <section className="rounded-2xl bg-slate-800 p-8 shadow-lg">
-        <h1 className="text-3xl font-bold text-white">
-          Dashboard
-        </h1>
-        <p className="mt-2 text-slate-300">
-          Bienvenue {user?.username ? `, ${user.username}` : ""}.
-        </p>
-      </section>
+    <div className="min-h-screen flex flex-col  items-center px-4 sm:px-6">
+      <h1 className="pt-6 md:pt-12 text-3xl md:text-5xl font-bold text-center">Transcendence</h1>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <p className="mt-3 text-lg text-gray-400 text-center">
+        <span className="text-white font-semibold">Play beyond the </span>
+        <span className="text-indigo-400 font-semibold">Blindsport</span>
+      </p>
+
+      <div className="flex items-center gap-4 mt-6">
         <button
-          type="button"
-          onClick={() => navigate("/game")}
-          className="rounded-xl bg-cyan-600 px-4 py-3 font-semibold text-white transition hover:bg-cyan-500"
+          className="w-full max-w-md p-6 bg-white/5 hover:bg-white/10 rounded-lg shadow-md cursor-pointer text-left"
         >
-          Jouer
+          <div className="text-xl font-semibold">Mode Solo</div>
+          <div className="text-sm text-gray-400 mt-1">Entraînez-vous contre l'IA ou le chrono</div>
         </button>
 
         <button
-          type="button"
-          onClick={() => navigate("/profile")}
-          className="rounded-xl bg-slate-700 px-4 py-3 font-semibold text-white transition hover:bg-slate-600"
+          className="w-full max-w-md p-6 bg-white/5 hover:bg-white/10 rounded-lg shadow-md cursor-pointer text-left"
         >
-          Profil
+          <div className="text-xl font-semibold">Multijoueur</div>
+          <div className="text-sm text-gray-400 mt-1">Jouez avec vos amis en ligne</div>
         </button>
-
-        <button
-          type="button"
-          onClick={() => navigate("/bot-training")}
-          className="rounded-xl bg-slate-700 px-4 py-3 font-semibold text-white transition hover:bg-slate-600"
-        >
-          Bot training
-        </button>
-      </section>
+      </div>
     </div>
   );
 }
