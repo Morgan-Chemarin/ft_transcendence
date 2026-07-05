@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConnectionGateway } from './connection/connection.gateway';
 import { PrismaModule } from '../prisma/prisma.module';
-import { PresenceService } from './presence/presence.service';
+import { PresenceService } from './connection/presence.service';
 import { GameGateway } from './game/game.gateway';
 import { GameService } from './game/game.service';
 

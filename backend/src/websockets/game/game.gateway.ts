@@ -6,7 +6,7 @@ import {
   MessageBody,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { PresenceService } from '../presence/presence.service';
+import { PresenceService } from '../connection/presence.service';
 import { GameService } from '../game/game.service';
 
 @WebSocketGateway({
@@ -67,15 +67,19 @@ export class GameGateway {
       const roomId = `game_${game.id}`;
 
       client.join(roomId); // first user join
-      
+
       // try to get sender
-      const requesterSocket = this.server.sockets.sockets.get(requesterSocketId);
+      const requesterSocket =
+        this.server.sockets.sockets.get(requesterSocketId);
 
       // he disconnected right before
       if (!requesterSocket) {
         client.leave(roomId);
         await this.gameService.cancelMatch(game.id);
-        return client.emit('error', 'Opponent disconnected during room creation');
+        return client.emit(
+          'error',
+          'Opponent disconnected during room creation',
+        );
       }
 
       requesterSocket.join(roomId); // sender join
