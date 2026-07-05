@@ -7,7 +7,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service';
-import { PresenceService } from '../presence/presence.service';
+import { PresenceService } from './presence.service';
 import { ConfigService } from '@nestjs/config';
 import { GameService } from '../game/game.service';
 
@@ -82,7 +82,9 @@ export class ConnectionGateway
         });
 
         this.server.in(roomId).socketsLeave(roomId);
-        console.log(`[WS] User ${userId} disconnected during game. Winner: ${res.winnerId}`);
+        console.log(
+          `[WS] User ${userId} disconnected during game. Winner: ${res.winnerId}`,
+        );
 
         return;
       }
