@@ -12,11 +12,16 @@ import {
   Param,
   Delete,
   Query,
+  NotFoundException,
+  Res,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AddFriendDto } from './dto/add-friend.dto';
+import { join } from 'path';
+import type { Response } from 'express';
+import { createReadStream, existsSync } from 'fs';
 
 @Controller('users')
 export class UsersController {
@@ -40,6 +45,19 @@ export class UsersController {
       return [];
     }
     return this.usersService.getUsersByNames(username);
+  }
+
+@Get(':id/avatar')
+  async getAvatar(@Param('id') id: string, @Res() res: Response) {
+    const user = await this.usersService.getAvatar(Number(id));
+
+    const filePath = join(process.cwd(), 'uploads', user.avatarUrl);
+
+    if (!existsSync(filePath)) {
+      throw new NotFoundException('Avatar file not found on disk');
+    }
+
+    res.sendFile(filePath);
   }
 
   @Post('avatar')

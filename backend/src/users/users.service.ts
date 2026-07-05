@@ -110,6 +110,19 @@ export class UsersService {
   // =========================================================================
   // AVATAR
   // =========================================================================
+  async getAvatar(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatarUrl: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User ${userId} not found`);
+    }
+
+    return user; // { avatarUrl: "avatar_5_abc.png" }
+  }
+
   async uploadAvatar(userId: number, file: Express.Multer.File) {
     this.logger.log(`[${getRequestId()}] Avatar upload userId=${userId}`);
 
