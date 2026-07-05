@@ -1,22 +1,26 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import { ConfigService } from '@nestjs/config';
+import { UsersService } from 'src/users/users.service';
+import { getRequestId } from 'src/common/context/request.context';
 
 @Injectable()
 export class MailService {
+  private readonly logger = new Logger(UsersService.name);
+
   private resend: Resend;
 
   constructor(private configService: ConfigService) {
     this.resend = new Resend(this.configService.get('RESEND_API_KEY'));
   }
 
-  // TODO: Fix this (no more console.log)
   async sendVerificationEmail(to: string, token: string) {
     const verificationUrl = `${this.configService.get('FRONTEND_URL')}/verify-email?token=${token}`;
     const recipient = this.configService.get('TEST_EMAIL');
 
-    console.log('Destinataire :', to); // TODO: del debug
-    console.log(token) // TODO: del debug
+    this.logger.log(`[${getRequestId()}] Sending verification email to=${to}`);
+    this.logger.debug('Destinataire :', to); // TODO: del debug
+    this.logger.debug(token); // TODO: del debug
 
     try {
       const result = await this.resend.emails.send({
@@ -31,8 +35,22 @@ export class MailService {
 		  <p>This link will expire in 24 hours.</p>
 		  <p>If you did not create an account, please ignore this email.</p>`,
       });
+
+      if (result.error) {
+        this.logger.error(
+          `[${getRequestId()}] Resend API error for to=${to}: ${result.error.message}`,
+        );
+        return;
+      }
+
+      this.logger.log(
+        `[${getRequestId()}] Verification email sent (Resend ID: ${result.data?.id})`,
+      );
     } catch (error) {
-      console.error('Erreur Resend :', error);
+      this.logger.error(
+        `[${getRequestId()}] Network/Critical error sending email to=${to}`,
+        error instanceof Error ? error.stack : String(error),
+      );
     }
   }
 
@@ -40,8 +58,11 @@ export class MailService {
     const resetUrl = `${this.configService.get('FRONTEND_URL')}/reset-password?token=${token}`;
     const recipient = this.configService.get('TEST_EMAIL');
 
-    console.log('Destinataire :', to); // TODO: del debug
-    console.log('/reset-password?token=' , token) // TODO: del debug
+    this.logger.log(
+      `[${getRequestId()}] Sending password reset email to=${to}`,
+    );
+    this.logger.debug('Destinataire :', to); // TODO: del debug
+    this.logger.debug('/reset-password?token=', token); // TODO: del debug
 
     try {
       const result = await this.resend.emails.send({
@@ -57,8 +78,21 @@ export class MailService {
 		  <p>If you did not request a password reset, please ignore this email.</p>`,
       });
 
+      if (result.error) {
+        this.logger.error(
+          `[${getRequestId()}] Resend API error for to=${to}: ${result.error.message}`,
+        );
+        return;
+      }
+
+      this.logger.log(
+        `[${getRequestId()}] Password reset sent (Resend ID: ${result.data?.id})`,
+      );
     } catch (error) {
-      console.error('Erreur Resend :', error);
+      this.logger.error(
+        `[${getRequestId()}] Network/Critical error sending email to=${to}`,
+        error instanceof Error ? error.stack : String(error),
+      );
     }
   }
 }

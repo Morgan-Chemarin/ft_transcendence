@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
   NotFoundException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
@@ -14,9 +15,12 @@ import { LoginResponseDTO } from './dto/login-res.dto';
 import * as bcrypt from 'bcryptjs';
 import { MailService } from '../mail/mail.service';
 import * as crypto from 'crypto';
+import { getRequestId } from 'src/common/context/request.context';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
@@ -65,6 +69,8 @@ export class AuthService {
 
     const { passwordHash, ...safeUser } = user;
 
+    this.logger.log(`[${getRequestId()}] User registered successfully userId=${user.id}`);
+    
     return {
       message: `Welcome, ${user.username}! Please check your email to verify your account.`,
       user: safeUser,
@@ -104,6 +110,8 @@ export class AuthService {
       where: { id: tokenRecord.id },
     });
 
+    this.logger.log(`[${getRequestId()}] Email verified successfully userId=${tokenRecord.userId}`);
+
     return { message: 'Email successfully verified! You can now log in.' };
   }
 
@@ -140,6 +148,8 @@ export class AuthService {
     /* Save the hashed refresh token. This allows us to revoke individual sessions. */
     await this.saveRefreshToken(user.id, tokens.refreshToken);
 
+    this.logger.log(`[${getRequestId()}] Login successful userId=${user.id}`);
+
     return {
       id: user.id,
       username: user.username,
@@ -173,6 +183,8 @@ export class AuthService {
       });
 
       await this.mailService.sendPasswordResetEmail(user.email, resetToken);
+
+      this.logger.log(`[${getRequestId()}] Password reset requested for userId=${user.id}`);
     }
 
     return {
@@ -222,9 +234,13 @@ export class AuthService {
         }),
       ]);
     } catch (error) {
-      console.error('TRANSACTION ERROR:', error);
-      throw error;
+      this.logger.error(
+        `[${getRequestId()}] Transaction failed during password reset userId=${tokenRecord.userId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
     }
+
+    this.logger.log(`[${getRequestId()}] Password reset successful userId=${tokenRecord.userId}`);
 
     return {
       message: 'Password has been successfully reset. Please log in.',
@@ -289,6 +305,8 @@ export class AuthService {
       const tokens = await this.generateTokens(user.id, user.email || '');
       await this.saveRefreshToken(user.id, tokens.refreshToken);
 
+      this.logger.log(`[${getRequestId()}] Token refreshed successfully userId=${user.id}`);
+
       return tokens;
     } catch {
       throw new UnauthorizedException('Expired or invalid refresh token');
@@ -305,6 +323,8 @@ export class AuthService {
       const isMatch = await bcrypt.compare(refreshToken, t.tokenHash);
       if (isMatch) {
         await this.prisma.refreshToken.delete({ where: { id: t.id } });
+
+        this.logger.log(`[${getRequestId()}] Device logged out userId=${userId}`);
         return;
       }
     }
@@ -315,6 +335,8 @@ export class AuthService {
     await this.prisma.refreshToken.deleteMany({
       where: { userId },
     });
+
+    this.logger.log(`[${getRequestId()}] All devices logged out userId=${userId}`);
   }
 
   // -- GENERATE TOKENS --

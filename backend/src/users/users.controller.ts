@@ -21,7 +21,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { AddFriendDto } from './dto/add-friend.dto';
 import { join } from 'path';
 import type { Response } from 'express';
-import { createReadStream, existsSync } from 'fs';
+import { existsSync } from 'fs';
 
 @Controller('users')
 export class UsersController {
