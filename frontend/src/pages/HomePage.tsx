@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { Button } from "../components/Button"
 
 export function HomePage(): JSX.Element {
   const navigate = useNavigate();
@@ -14,21 +15,8 @@ export function HomePage(): JSX.Element {
         </p>
 
         <div className="mt-8 flex flex-col flex-wrap justify-center gap-4 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => navigate("/login")}
-            className="rounded-xl border-2 border-primary-foreground bg-secondary px-6 py-3 font-semibold text-white transition hover:bg-primary-foreground hover:text-primary"
-          >
-            Se connecter
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate("/register")}
-            className="rounded-xl border-2 border-primary-foreground bg-secondary px-6 py-3 font-semibold text-white transition hover:bg-primary-foreground hover:text-primary"
-          >
-            S’inscrire
-          </button>
+          <Button onClick={() => navigate("/login")}>Se connecter</Button>
+          <Button onClick={() => navigate("/register")}>S'inscrire</Button>
         </div>
     </div>
   );
