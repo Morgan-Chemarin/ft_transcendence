@@ -6,7 +6,7 @@ export function HomePage(): JSX.Element {
 
   return (
     <div className="flex flex-col h-screen items-center justify-center px-4">
-        <h1 className="font-bold text-primary-foreground ">
+        <h1 className="font-bold text-2xl text-primary-foreground ">
           TRANSCENDENCE
         </h1>
 
