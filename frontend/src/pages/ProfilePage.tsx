@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { getMyData, updateProfile } from "../api/gdpr";
 import type { MyData, ProfileFields, UpdateProfileInput } from "../api/gdpr";
 import { useAuth } from "../context/AuthContext";
+import { getFriends, type Friend } from "../api/friends";
 
 // Profile page — Privacy section: human-readable view of personal data (GDPR, right of access)
 // plus an edit form (GDPR Art. 16, rectification).
@@ -11,6 +12,7 @@ export function ProfilePage(): JSX.Element {
   const [data, setData] = useState<MyData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [friends, setFriends] = useState<Friend[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -20,21 +22,31 @@ export function ProfilePage(): JSX.Element {
       setLoading(false);
       return;
     }
-  
+
     setLoading(true);
-    getMyData(accessToken)
-      .then((d) => {
-        if (!cancelled) setData(d);
+    setError(null);
+
+    // On lance les deux requêtes
+    const p1 = getMyData(accessToken)
+      .then((d) => { if (!cancelled) setData(d); })
+      .catch((e) => { if (!cancelled) setError("Err MyData: " + e.message); });
+
+    const p2 = getFriends(accessToken)
+      .then((f) => {
+        console.log("✅ MISE A JOUR DU STATE FRIENDS AVEC :", f);
+        if (!cancelled) setFriends(f);
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Error");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        console.error("❌ ERREUR GETFRIENDS :", e);
+        if (!cancelled) setError("Err Friends: " + e.message);
       });
-    return () => {
-      cancelled = true;
-    };
+
+    // On attend que les deux soient finies (bien ou mal)
+    Promise.allSettled([p1, p2]).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+
+    return () => { cancelled = true; };
   }, [accessToken]);
 
   const handleSaved = (updated: ProfileFields) => {
@@ -65,7 +77,7 @@ export function ProfilePage(): JSX.Element {
         {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
         {data && (
           <>
-            <DataView data={data} />
+            <DataView data={data} friends={friends} />
             <EditProfile
               current={{ username: data.user.username, email: data.user.email }}
               onSaved={handleSaved}
@@ -78,7 +90,13 @@ export function ProfilePage(): JSX.Element {
   );
 }
 
-function DataView({ data }: { data: MyData }): JSX.Element {
+function DataView({
+  data,
+  friends,
+}: {
+  data: MyData;
+  friends: Friend[];
+}): JSX.Element {
   const { user } = data;
 
   // Unified view of games: merge both relations (white/black) into one list,
@@ -101,6 +119,25 @@ function DataView({ data }: { data: MyData }): JSX.Element {
         <Row label="Member since" value={fmtDate(user.createdAt)} />
         {user.anonymized && <Row label="Status" value="Anonymized account" />}
       </dl>
+
+      <h3 style={subTitleStyle}>Friends</h3>
+
+      <h3 style={subTitleStyle}>Friends</h3>
+
+      {!friends ? (
+        <p>Loading friends...</p>
+      ) : friends.length === 0 ? (
+        <p>No friends.</p>
+      ) : (
+        <ul style={listStyle}>
+          {friends.map((friend) => (
+            <li key={friend.id}>
+              <span>{friend.username}</span>
+              <span>{friend.status}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <h3 style={subTitleStyle}>Games ({games.length})</h3>
       {games.length === 0 ? (

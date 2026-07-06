@@ -12,29 +12,29 @@ import {
 import { FriendshipsService } from './friendships.service';
 import { AddFriendDto } from './dto/add-friend.dto';
 
-@Controller('users')
+@Controller('friends')
 export class FriendshipsController {
   constructor(private friendshipsService: FriendshipsService) {}
-
-  @Get('friends')
+  
+  @Get('list')
   async getFriends(@Req() req: any) {
     if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.friendshipsService.getFriendsList(req.user.id);
   }
 
-  @Get('friends/pending')
+  @Get('/pending')
   async getPending(@Req() req: any) {
     if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.friendshipsService.getPendingRequests(req.user.id);
   }
 
-  @Post('friends/request')
+  @Post('/request')
   async requestFriend(@Req() req: any, @Body() dto: AddFriendDto) {
     if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.friendshipsService.sendFriendRequest(req.user.id, dto);
   }
 
-  @Patch('friends/accept/:requesterId')
+  @Patch('/accept/:requesterId')
   async acceptFriend(
     @Req() req: any,
     @Param('requesterId') requesterId: string,
@@ -46,7 +46,7 @@ export class FriendshipsController {
     );
   }
 
-  @Delete('friends/reject/:requesterId')
+  @Delete('/reject/:requesterId')
   async rejectFriend(
     @Req() req: any,
     @Param('requesterId') requesterId: string,
@@ -58,7 +58,7 @@ export class FriendshipsController {
     );
   }
 
-  @Delete('friends/:friendId')
+  @Delete('/:friendId')
   async removeFriend(@Req() req: any, @Param('friendId') friendId: string) {
     if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.friendshipsService.removeFriend(req.user.id, Number(friendId));
