@@ -2,12 +2,12 @@ import { Routes, Route, Navigate, useNavigate, useSearchParams } from "react-rou
 import { useAuth } from "./context/AuthContext";
 import { HomePage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { LoginPage } from "./pages/LoginPage";
-import { RegisterPage } from "./pages/RegisterPage";
+import { LoginPage } from "./pages/auth/LoginPage";
+import { RegisterPage } from "./pages/auth/RegisterPage";
 import { GamePage } from "./pages/GamePage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
-import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";

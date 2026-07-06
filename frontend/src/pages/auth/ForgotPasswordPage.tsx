@@ -1,9 +1,9 @@
 import React, { useState } from "react";
-import { requestPasswordReset } from "../api/auth";
+import { requestPasswordReset } from "../../api/auth";
 
-import { AuthLayout } from "../components/layout/AuthLayout";
-import { AuthButton } from "../components/auth/AuthButton";
-import { AuthInput } from "../components/auth/AuthInput";
+import { AuthLayout } from "../../components/layout/AuthLayout";
+import { AuthButton } from "../../components/auth/AuthButton";
+import { AuthInput } from "../../components/auth/AuthInput";
 
 interface ForgotPasswordPageProps {
   onBackToLogin: () => void;

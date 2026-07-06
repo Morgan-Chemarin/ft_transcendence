@@ -1,20 +1,22 @@
 import React, { useState } from "react";
-import { register } from "../api/auth";
+import { login } from "../../api/auth";
+import type { User } from "../../context/AuthContext";
 
-import { AuthLayout } from "../components/layout/AuthLayout";
-import { AuthButton } from "../components/auth/AuthButton";
-import { AuthInput } from "../components/auth/AuthInput";
+import { AuthLayout } from "../../components/layout/AuthLayout";
+import { AuthButton } from "../../components/auth/AuthButton";
+import { AuthInput } from "../../components/auth/AuthInput";
 
-interface RegisterPageProps {
-  onRegistered: () => void;
-  onGoToLogin: () => void;
+interface LoginPageProps {
+  onLoggedIn: (userData: User, token: string) => void;
+  onGoToRegister: () => void;
+  onGoToForgotPassword: () => void;
 }
 
-export function RegisterPage({
-  onRegistered,
-  onGoToLogin,
-}: RegisterPageProps): JSX.Element {
-  const [username, setUsername] = useState("");
+export function LoginPage({
+  onLoggedIn,
+  onGoToRegister,
+  onGoToForgotPassword,
+}: LoginPageProps): JSX.Element {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -25,10 +27,10 @@ export function RegisterPage({
     setError(null);
     setLoading(true);
     try {
-      await register(username, email, password);
-      onRegistered();
+      const data = await login(email, password);
+      onLoggedIn({ id: data.id, username: data.username, email }, data.accessToken);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Echec de l'inscription");
+      setError(err instanceof Error ? err.message : "Echec de la connexion");
     } finally {
       setLoading(false);
     }
@@ -36,21 +38,11 @@ export function RegisterPage({
 
   return (
     <AuthLayout
-      title="Inscription"
-      subtitle="inscrit-toi pour pouvoir jouer."
+      title="Connexion"
+      subtitle="Connecte-toi pour accéder au dashboard."
     >
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <AuthInput
-          label="Username"
-          name="username"
-          type="username"
-          autoComplete="username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          required
-        />
-
         <AuthInput
           label="Email"
           name="email"
@@ -62,16 +54,16 @@ export function RegisterPage({
         />
 
         <AuthInput
-          label="Password"
+          label="Mot de passe"
           name="password"
           type="password"
-          autoComplete="password"
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
 
-        {error ? (
+         {error ? (
           <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
             {error}
           </p>
@@ -82,12 +74,14 @@ export function RegisterPage({
         </AuthButton>
 
         <div className="flex flex-wrap justify-center items-center justify-between text-sm">
-          <button type="button" onClick={onGoToLogin} className="text-secondary-foreground hover:text-white p-4">
-            Deja un compte ? Se connecter
+          <button type="button" onClick={onGoToForgotPassword} className="text-secondary-foreground hover:text-white p-4">
+            Mot de passe oublié ?
+          </button>
+          <button type="button" onClick={onGoToRegister} className="text-primary-foreground hover:opacity-90 p-4">
+            Créer un compte
           </button>
         </div>
       </form>
-    
     </AuthLayout>
   );
 }
