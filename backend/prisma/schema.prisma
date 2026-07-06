@@ -126,6 +126,14 @@ model VerificationToken {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+// enum GameResult {
+//   ONGOING
+//   WHITE_WIN
+//   BLACK_WIN
+//   DRAW
+//   CANCELED
+// }
+
 model Game {
   id Int @id @default(autoincrement())
 
@@ -141,6 +149,8 @@ model Game {
   // i deliberately didnt put any "?" here so we must set this field to :
   // "ongoing" | "white_win" | "black_win" | "draw" | "canceled"
   result String
+  // result GameResult @default(ONGOING)
+  
   //we could use prisma enum as for the validation token earlier
 
   // each fen represent a board (pieces, castles, enpassant, ply, turns etc ...) so we can have a full game history collectionning the fen

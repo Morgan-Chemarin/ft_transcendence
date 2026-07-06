@@ -361,7 +361,7 @@ export class AuthService {
     const hashedToken = this.hashToken(token);
 
     const duration = this.configService.getOrThrow<number>(
-      'JWT_REFRESH_EXPIRATION_WITHOUT_UNIT',
+      'JWT_REFRESH_EXPIRATION_IN_DAYS',
     );
 
     await this.prisma.refreshToken.create({

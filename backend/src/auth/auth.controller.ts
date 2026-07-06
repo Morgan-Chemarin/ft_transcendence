@@ -7,14 +7,13 @@ import {
   UnauthorizedException,
   Get,
   HttpCode,
-  BadRequestException,
 } from '@nestjs/common';
 import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { ConfigService } from '@nestjs/config';
-import { Public } from './public.decorator';
+import { Public } from '../common/decorators/public-decorator';
 // Importing the interface forces TS to load the declaration merging
 import './interfaces/auth-request.interface';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -104,9 +103,7 @@ export class AuthController {
     /* The service verifies the token, rotates it for security, abd returns new tokens */
     try {
       const tokens = await this.authService.refreshToken(refreshToken);
-      const duration = this.configService.get(
-        'JWT_REFRESH_EXPIRATION_IN_DAYS',
-      );
+      const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
 
       /* Update cookie with the new refresh token */
       res.cookie('refreshToken', tokens.refreshToken, {
