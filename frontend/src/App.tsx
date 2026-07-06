@@ -96,7 +96,6 @@ export function App(): JSX.Element {
                   navigate("/dashboard");
                 }}
                 onGoToRegister={() => navigate("/register")}
-                onPlayAsGuest={() => navigate("/dashboard")}
                 onGoToForgotPassword={() => navigate("/forgot")}
               />
             </PublicRoute>
