@@ -1,6 +1,10 @@
 import React, { useState } from "react";
 import { register } from "../api/auth";
 
+import { AuthLayout } from "../components/layout/AuthLayout";
+import { AuthButton } from "../components/auth/AuthButton";
+import { AuthInput } from "../components/auth/AuthInput";
+
 interface RegisterPageProps {
   onRegistered: () => void;
   onGoToLogin: () => void;
@@ -31,98 +35,59 @@ export function RegisterPage({
   };
 
   return (
-    <div style={pageStyle}>
-      <form onSubmit={handleSubmit} style={cardStyle}>
-        <h1 style={{ margin: 0 }}>Inscription</h1>
+    <AuthLayout
+      title="Inscription"
+      subtitle="inscrit-toi pour pouvoir jouer."
+    >
 
-        <input
-          type="text"
-          placeholder="Nom d'utilisateur"
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <AuthInput
+          label="Username"
+          name="username"
+          type="username"
+          autoComplete="username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           required
-          style={inputStyle}
         />
-        <input
+
+        <AuthInput
+          label="Email"
+          name="email"
           type="email"
-          placeholder="Email"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          style={inputStyle}
         />
-        <input
+
+        <AuthInput
+          label="Password"
+          name="password"
           type="password"
-          placeholder="Mot de passe (8 caracteres min.)"
+          autoComplete="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          minLength={8}
           required
-          style={inputStyle}
         />
 
-        {error && <p style={errorStyle}>{error}</p>}
+        {error ? (
+          <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+            {error}
+          </p>
+        ) : null}
 
-        <button type="submit" disabled={loading} style={primaryBtnStyle}>
-          {loading ? "..." : "Creer le compte"}
-        </button>
+        <AuthButton type="submit" disabled={loading}>
+          {loading ? "Connexion..." : "Se connecter"}
+        </AuthButton>
 
-        <button type="button" onClick={onGoToLogin} style={linkBtnStyle}>
-          Deja un compte ? Se connecter
-        </button>
+        <div className="flex flex-wrap justify-center items-center justify-between text-sm">
+          <button type="button" onClick={onGoToLogin} className="text-secondary-foreground hover:text-white p-4">
+            Deja un compte ? Se connecter
+          </button>
+        </div>
       </form>
-    </div>
+    
+    </AuthLayout>
   );
 }
-
-const pageStyle: React.CSSProperties = {
-  height: "100vh",
-  background: "#1a1a1a",
-  color: "#fff",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-};
-
-const cardStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 12,
-  width: 280,
-  padding: 32,
-  background: "#242424",
-  borderRadius: 12,
-  boxShadow: "0 8px 32px rgba(0,0,0,0.6)",
-};
-
-const inputStyle: React.CSSProperties = {
-  padding: "10px 12px",
-  borderRadius: 6,
-  border: "1px solid #555",
-  background: "#1a1a1a",
-  color: "#fff",
-};
-
-const primaryBtnStyle: React.CSSProperties = {
-  padding: "10px 12px",
-  borderRadius: 6,
-  border: "none",
-  background: "#646cff",
-  color: "#fff",
-  cursor: "pointer",
-  fontWeight: 600,
-};
-
-const linkBtnStyle: React.CSSProperties = {
-  background: "transparent",
-  border: "none",
-  color: "#9aa0ff",
-  cursor: "pointer",
-  fontSize: 14,
-};
-
-const errorStyle: React.CSSProperties = {
-  color: "#ff6b6b",
-  margin: 0,
-  fontSize: 14,
-};
