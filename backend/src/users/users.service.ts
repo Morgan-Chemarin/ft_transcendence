@@ -221,8 +221,13 @@ export class UsersService {
     }
 
     try {
+      const friend1Id = Math.min(userId, dto.receiverId);
+      const friend2Id = Math.max(userId, dto.receiverId);
+
       return await this.prisma.friendship.create({
         data: {
+          friend1Id,
+          friend2Id,
           requesterId: userId,
           receiverId: dto.receiverId,
           status: 'pending',

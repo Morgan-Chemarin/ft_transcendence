@@ -37,12 +37,12 @@ generator client {
 
 // FK = Foreign Key -> match an existing primary key of another table
 
-enum Status   {
+enum Status {
   ONLINE
   OFFLINE
 }
 
-enum Activity { // because we need to know status + activity
+enum Activity {
   AVAILABLE
   // IDLE
   IN_QUEUE
@@ -60,7 +60,7 @@ model User {
   avatarUrl     String   @default("default_avatar.png")
   status        Status   @default(OFFLINE) // ONLINE, OFFLINE
 
-  activity      Activity @default(AVAILABLE) // AVAILABLE, IN_QUEUE, IN_GAME
+  activity Activity @default(AVAILABLE) // AVAILABLE, IN_QUEUE, IN_GAME
 
   // gdprConsentAt    DateTime? // DateTime? → timestamp nullable (null = utilisateur pas encore passé par la Privacy Policy)
   // gdprConsentAt is optional for RGPD module
@@ -82,7 +82,9 @@ model User {
   refreshTokens      RefreshToken[]
   verificationTokens VerificationToken[]
 
-  friendsSent     Friendship[] @relation("Requester")
+  friend1     Friendship[] @relation("Friend1")
+  friend2     Friendship[] @relation("Friend2")
+  friendsSent Friendship[] @relation("Requester")
   friendsReceived Friendship[] @relation("Receiver")
 }
 
@@ -151,10 +153,23 @@ model Game {
 
 // to preshot the friend feature in user management
 model Friendship {
-  id          Int    @id @default(autoincrement())
+  id Int @id @default(autoincrement())
+
+  friend1Id Int
+  friend1   User @relation("Friend1", fields: [friend1Id], references: [id], onDelete: Cascade)
+
+  friend2Id Int
+  friend2   User @relation("Friend2", fields: [friend2Id], references: [id], onDelete: Cascade)
+
   requesterId Int
-  requester   User   @relation("Requester", fields: [requesterId], references: [id], onDelete: Cascade)
+  requester   User @relation("Requester", fields: [requesterId], references: [id], onDelete: Cascade)
+
   receiverId  Int
   receiver    User   @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
-  status      String // "pending" | "accepted"
+
+  status String // "pending" | "accepted"
+
+  // @@unique Makes possible to catch e.code === 'P2002'
+  // using friend1 and friend2 for (min, max) -> handle UNIQUE
+  @@unique([friend1Id, friend2Id]) 
 }
