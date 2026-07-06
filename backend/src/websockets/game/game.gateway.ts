@@ -8,6 +8,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { PresenceService } from '../connection/presence.service';
 import { GameService } from '../game/game.service';
+import { Logger } from '@nestjs/common';
 
 @WebSocketGateway({
   cors: {
@@ -18,6 +19,7 @@ import { GameService } from '../game/game.service';
 export class GameGateway {
   @WebSocketServer()
   server: Server;
+  private readonly logger = new Logger(GameGateway.name);
 
   constructor(
     private presenceService: PresenceService,
@@ -36,6 +38,9 @@ export class GameGateway {
     );
 
     if (!opponentSocketId) {
+      this.logger.warn(
+        `[WS] Invite failed: User ${payload.opponentId} is offline (requested by ${requesterId})`,
+      );
       return client.emit('error', 'This user is offline');
     }
 
@@ -56,6 +61,9 @@ export class GameGateway {
     const requesterSocketId = this.presenceService.getSocketId(requesterId);
 
     if (!requesterSocketId) {
+      this.logger.warn(
+        `[WS] Accept failed: User ${requesterId} is offline (tried by ${accepterId})`,
+      );
       return client.emit(
         'error',
         'Player who sent you invitation is now offline',
@@ -76,6 +84,9 @@ export class GameGateway {
       if (!requesterSocket) {
         client.leave(roomId);
         await this.gameService.cancelMatch(game.id);
+        this.logger.warn(
+          `[WS] Accept failed: User ${requesterId} crashed right before joining room`,
+        );
         return client.emit(
           'error',
           'Opponent disconnected during room creation',
@@ -93,6 +104,10 @@ export class GameGateway {
       client.emit('game_start', startPayload);
       this.server.to(requesterSocketId).emit('game_start', startPayload);
     } catch (error) {
+      this.logger.error(
+        `[WS] Error accepting game between ${requesterId} and ${accepterId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
       client.emit('error', error.message);
     }
   }

@@ -10,6 +10,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { PresenceService } from './presence.service';
 import { ConfigService } from '@nestjs/config';
 import { GameService } from '../game/game.service';
+import { Logger } from '@nestjs/common';
 
 // @WebSocketGateway() is like a @Controller.
 // We can give options, like CORS, because port 5173 != port 3000
@@ -23,6 +24,7 @@ export class ConnectionGateway
   implements OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer() server: Server;
+  private readonly logger = new Logger(ConnectionGateway.name);
 
   constructor(
     private prisma: PrismaService,
@@ -38,7 +40,12 @@ export class ConnectionGateway
       // Client send a token (handshake)
       const token = client.handshake.auth?.token;
 
-      if (!token) return client.disconnect();
+      if (!token) {
+        this.logger.warn(
+          `[WS] Connection rejected: No token provided (socketId=${client.id})`,
+        );
+        return client.disconnect();
+      }
 
       const payload = this.jwtService.verify(token, {
         secret: this.configService.get('JWT_SECRET'),
@@ -51,8 +58,14 @@ export class ConnectionGateway
         where: { id: payload.sub },
         data: { status: 'ONLINE' },
       });
-      console.log(`[WS] User ${payload.sub} is online`);
+
+      this.logger.log(
+        `[WS] Connected userId=${payload.sub} socketId=${client.id}`,
+      );
     } catch (error) {
+      this.logger.warn(
+        `[WS] Connection rejected: Invalid token (socketId=${client.id})`,
+      );
       return client.disconnect();
     }
   }
@@ -64,34 +77,41 @@ export class ConnectionGateway
 
     this.presenceService.removeUser(userId); // remove from map
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { activity: true },
-    });
+    this.logger.log(`[WS] Disconnected userId=${userId} socketId=${client.id}`);
 
-    if (user?.activity === 'IN_GAME') {
-      const res = await this.gameService.handlePlayerDisconnection(userId);
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { activity: true },
+      });
 
-      if (res) {
-        const roomId = `game_${res.gameId}`;
+      if (user?.activity === 'IN_GAME') {
+        const res = await this.gameService.handlePlayerDisconnection(userId);
 
-        this.server.to(roomId).emit('game_over', {
-          reason: 'opponent_disconnected',
-          winnerId: res.winnerId,
-          loserId: res.loserId,
-        });
+        if (res) {
+          const roomId = `game_${res.gameId}`;
 
-        this.server.in(roomId).socketsLeave(roomId);
-        console.log(
-          `[WS] User ${userId} disconnected during game. Winner: ${res.winnerId}`,
-        );
+          this.server.to(roomId).emit('game_over', {
+            reason: 'opponent_disconnected',
+            winnerId: res.winnerId,
+            loserId: res.loserId,
+          });
 
-        return;
+          this.server.in(roomId).socketsLeave(roomId);
+          
+          return;
+        }
       }
+      
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { status: 'OFFLINE', activity: 'AVAILABLE' },
+      });
+    } catch (error) {
+      this.logger.error(
+        `[WS] Failed to update status on disconnect for userId=${userId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
     }
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { status: 'OFFLINE', activity: 'AVAILABLE' },
-    });
   }
 }

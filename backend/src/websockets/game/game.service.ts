@@ -1,8 +1,10 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class GameService {
+  private readonly logger = new Logger(GameService.name);
+
   constructor(private prisma: PrismaService) {}
 
   async createMatch(requesterId: number, receiverId: number) {
@@ -39,6 +41,10 @@ export class GameService {
         data: { activity: 'IN_GAME' },
       });
 
+      this.logger.log(
+        `Match created gameId=${game.id} white=${requesterId} black=${receiverId}`,
+      );
+
       return game;
     });
   }
@@ -55,6 +61,9 @@ export class GameService {
       // Everything already handled, no need to modify db
       return false;
     }
+
+    this.logger.log(`Match cancelled gameId=${gameId}`);
+
     // Need to modify db
     return true;
   }
@@ -79,6 +88,10 @@ export class GameService {
     });
 
     if (updateResult.count === 0) return null; // Race condition lost
+
+    this.logger.log(
+      `Forfeit win in gameId=${game.id} winnerId=${winnerId} loserId=${userId}`,
+    );
 
     return { gameId: game.id, winnerId, loserId: userId };
   }
