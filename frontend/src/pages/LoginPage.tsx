@@ -2,17 +2,19 @@ import React, { useState } from "react";
 import { login } from "../api/auth";
 import type { User } from "../context/AuthContext";
 
+import { AuthLayout } from "../components/layout/AuthLayout";
+import { AuthButton } from "../components/auth/AuthButton";
+import { AuthInput } from "../components/auth/AuthInput";
+
 interface LoginPageProps {
   onLoggedIn: (userData: User, token: string) => void;
   onGoToRegister: () => void;
-  onPlayAsGuest: () => void;
   onGoToForgotPassword: () => void;
 }
 
 export function LoginPage({
   onLoggedIn,
   onGoToRegister,
-  onPlayAsGuest,
   onGoToForgotPassword,
 }: LoginPageProps): JSX.Element {
   const [email, setEmail] = useState("");
@@ -35,100 +37,51 @@ export function LoginPage({
   };
 
   return (
-    <div style={pageStyle}>
-      <form onSubmit={handleSubmit} style={cardStyle}>
-        <h1 style={{ margin: 0 }}>Connexion</h1>
+    <AuthLayout
+      title="Connexion"
+      subtitle="Connecte-toi pour accéder au dashboard."
+    >
 
-        <input
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <AuthInput
+          label="Email"
+          name="email"
           type="email"
-          placeholder="Email"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          style={inputStyle}
         />
-        <input
+
+        <AuthInput
+          label="Mot de passe"
+          name="password"
           type="password"
-          placeholder="Mot de passe"
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
-          style={inputStyle}
         />
 
-        {error && <p style={errorStyle}>{error}</p>}
+         {error ? (
+          <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+            {error}
+          </p>
+        ) : null}
 
-        <button type="submit" disabled={loading} style={primaryBtnStyle}>
-          {loading ? "..." : "Se connecter"}
-        </button>
+        <AuthButton type="submit" disabled={loading}>
+          {loading ? "Connexion..." : "Se connecter"}
+        </AuthButton>
 
-        <button
-          type="button"
-          onClick={onGoToForgotPassword}
-          style={linkBtnStyle}
-        >
-          Mot de passe oublié ?
-        </button>
-
-        <button type="button" onClick={onGoToRegister} style={linkBtnStyle}>
-          Pas de compte ? S'inscrire
-        </button>
-        <button type="button" onClick={onPlayAsGuest} style={linkBtnStyle}>
-          Jouer sans compte
-        </button>
+        <div className="flex flex-wrap justify-center items-center justify-between text-sm">
+          <button type="button" onClick={onGoToForgotPassword} className="text-secondary-foreground hover:text-white p-4">
+            Mot de passe oublié ?
+          </button>
+          <button type="button" onClick={onGoToRegister} className="text-primary-foreground hover:opacity-90 p-4">
+            Créer un compte
+          </button>
+        </div>
       </form>
-    </div>
+    </AuthLayout>
   );
 }
-
-const pageStyle: React.CSSProperties = {
-  height: "100vh",
-  background: "#1a1a1a",
-  color: "#fff",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-};
-
-const cardStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 12,
-  width: 280,
-  padding: 32,
-  background: "#242424",
-  borderRadius: 12,
-  boxShadow: "0 8px 32px rgba(0,0,0,0.6)",
-};
-
-const inputStyle: React.CSSProperties = {
-  padding: "10px 12px",
-  borderRadius: 6,
-  border: "1px solid #555",
-  background: "#1a1a1a",
-  color: "#fff",
-};
-
-const primaryBtnStyle: React.CSSProperties = {
-  padding: "10px 12px",
-  borderRadius: 6,
-  border: "none",
-  background: "#646cff",
-  color: "#fff",
-  cursor: "pointer",
-  fontWeight: 600,
-};
-
-const linkBtnStyle: React.CSSProperties = {
-  background: "transparent",
-  border: "none",
-  color: "#9aa0ff",
-  cursor: "pointer",
-  fontSize: 14,
-};
-
-const errorStyle: React.CSSProperties = {
-  color: "#ff6b6b",
-  margin: 0,
-  fontSize: 14,
-};
