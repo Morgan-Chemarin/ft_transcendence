@@ -107,8 +107,9 @@ model RefreshToken {
 
   createdAt DateTime @default(now())
   expiresAt DateTime
-  // // accelerates user-based search/deletion
-  // @@index([userId])
+
+  // accelerates user-based search/deletion
+  @@index([userId])
 }
 
 enum TokenType {
