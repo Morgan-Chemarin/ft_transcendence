@@ -1,5 +1,7 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
+import { processMove } from '../../validation-moove/game-manager';
 
 @Injectable()
 export class GameService {
@@ -94,5 +96,47 @@ export class GameService {
     );
 
     return { gameId: game.id, winnerId, loserId: userId };
+  }
+
+/*
+  It acts as the ultimate arbiter by linking your chess engine to Prisma,
+  it validates the legality of the move, determines whether the game has ended (checkmate/stalemate),
+  and archives the complete history (FEN and UCI) in the database.
+*/
+
+  async playMove(gameId: number, uciMove: string) {
+    const game = await this.prisma.game.findUnique({
+      where: { id: gameId },
+    });
+
+    if (!game) throw new BadRequestException('Game not found');
+    if (game.result !== 'ongoing') throw new BadRequestException('Game is over.');
+
+    const currentFEN = game.fen[game.fen.length - 1];
+    const gameState = FENToGameState(currentFEN);
+    const moveAction = UCIToMove(uciMove);
+    const response = processMove(gameState, moveAction);
+
+    if (response.status === 'invalid') {
+      throw new BadRequestException('ilegal move');
+    }
+
+    let newResult = 'ongoing';
+    if (response.status === 'mate') {
+      newResult = gameState.turn === 'w' ? 'white_win' : 'black_win';
+    } else if (response.status === 'stalemate') {
+      newResult = 'draw';
+    }
+
+    await this.prisma.game.update({
+      where: { id: gameId },
+      data: {
+        fen: { push: response.fen },
+        moves: { push: response.uci },
+        result: newResult,
+      },
+    });
+    this.logger.log(`Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`);
+    return response;
   }
 }
