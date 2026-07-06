@@ -24,17 +24,17 @@ export interface MyData {
   };
 }
 
-export async function getMyData(): Promise<MyData> {
-  const token = localStorage.getItem("accessToken");
-  if (!token) throw new Error("Not authenticated");
-
+export async function getMyData(token: string): Promise<MyData> {
   const res = await fetch("/users/me/gdpr", {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: "Bearer " + token },
   });
+
   if (!res.ok) {
-    if (res.status === 401) throw new Error("Session expired, please log in again");
-    throw new Error(`Error ${res.status}`);
+    if (res.status === 401)
+      throw new Error("Session expired, please log in again");
+    throw new Error("Error " + res.status);
   }
+
   return (await res.json()) as MyData;
 }
 
@@ -49,18 +49,17 @@ export type ProfileFields = Omit<MyData["user"], "gamesAsWhite" | "gamesAsBlack"
 
 export async function updateProfile(
   input: UpdateProfileInput,
+  token: string,
 ): Promise<ProfileFields> {
-  const token = localStorage.getItem("accessToken");
-  if (!token) throw new Error("Not authenticated");
-
   const res = await fetch("/users/me", {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      Authorization: "Bearer " + token,
     },
     body: JSON.stringify(input),
   });
+
   if (!res.ok) {
     if (res.status === 401) throw new Error("Session expired, please log in again");
     if (res.status === 409) throw new Error("Username or email already in use");

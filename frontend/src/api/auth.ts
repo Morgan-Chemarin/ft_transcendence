@@ -13,6 +13,23 @@ async function extractError(res: Response): Promise<string> {
   return `Erreur ${res.status}`;
 }
 
+export interface LoginResponse {
+  id: number;
+  username: string;
+  accessToken: string;
+}
+
+export interface RefreshResponse {
+  accessToken: string;
+}
+
+export interface ProfileResponse {
+  id: number;
+  username: string;
+  email: string;
+  avatarUrl?: string;
+}
+
 export async function register(
   username: string,
   email: string,
@@ -27,12 +44,7 @@ export async function register(
   if (!res.ok) throw new Error(await extractError(res));
 }
 
-interface LoginResponse {
-  id: number;
-  username: string;
-  accessToken: string;
-}
-
+// 
 export async function login(
   email: string,
   password: string,
@@ -48,9 +60,19 @@ export async function login(
   const data = (await res.json()) as LoginResponse;
   // Stockage placeholder : sert juste a afficher l'etat connecte.
   // (pas de refresh auto ni de logout cable pour l'instant)
-  localStorage.setItem("accessToken", data.accessToken);
-  localStorage.setItem("username", data.username);
   return data;
+}
+
+// 
+export async function refresh(): Promise<RefreshResponse> {
+  const res = await fetch("/auth/refresh", {
+    method: "POST",
+    credentials: "include",
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+
+  return (await res.json()) as RefreshResponse;
 }
 
 // Demander un reset (envoie l'email)
@@ -79,4 +101,24 @@ export async function resetPassword(token: string, newPassword: string): Promise
     const data = await res.json();
     throw new Error(data.message || "Erreur");
   }
+}
+
+// Recuperer le profil du joueur connecte pour en faire un context
+export async function fetchMyProfile(
+  accessToken: string,
+): Promise<ProfileResponse> {
+  const res = await fetch("/users/me", {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + accessToken,
+    },
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    throw new Error("Impossible de récupérer le profil");
+  }
+
+  return (await res.json()) as ProfileResponse;
 }

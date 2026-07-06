@@ -12,7 +12,7 @@ use crate::engine::evaluator::{
 };
 use crate::engine::move_ordering::move_order_score;
 use crate::engine::search_context::{SearchContext, SearchParams, TT_SIZE};
-use crate::engine::ttentry::{TtEntry, TtFlag};
+use crate::engine::ttentry::{CompactMove, TtEntry, TtFlag, encode_move};
 use crate::engine::zobrist::zobrist;
 
 #[cfg(target_arch = "wasm32")]
@@ -80,7 +80,7 @@ pub fn minimax(
     let orig_alpha = alpha;
     let orig_beta = beta;
 
-    let mut tt_move: Option<Move> = None;
+    let mut tt_move: Option<CompactMove> = None;
     {
         let idx = (board.hash as usize) & (TT_SIZE - 1);
         let entry = params.ctx.tt[idx];
@@ -309,7 +309,7 @@ pub fn minimax(
                     depth,
                     generation: params.ctx.tt_generation,
                     flag,
-                    best_move: best_move_found,
+                    best_move: best_move_found.map(|m| encode_move(&m)),
                 };
                 params.ctx.stats.tt_stores += 1;
             }
@@ -418,7 +418,7 @@ pub fn minimax(
                     depth,
                     generation: params.ctx.tt_generation,
                     flag,
-                    best_move: best_move_found,
+                    best_move: best_move_found.map(|m| encode_move(&m)),
                 };
                 params.ctx.stats.tt_stores += 1;
             }
@@ -480,14 +480,10 @@ pub fn find_best_move(
         Color::Black => Color::White,
     };
 
-    let tt_move = {
+    let tt_move: Option<CompactMove> = {
         let idx = (board.hash as usize) & (TT_SIZE - 1);
         let e = params.ctx.tt[idx];
-        if e.key == board.hash {
-            e.best_move
-        } else {
-            None
-        }
+        if e.key == board.hash { e.best_move } else { None }
     };
     let mut best_move = None;
     let mut best_score;
@@ -873,7 +869,7 @@ pub fn quiescence_minimax(
                             depth: 0,
                             generation: ctx.tt_generation,
                             flag: TtFlag::LowerBound,
-                            best_move: best_move_found,
+                            best_move: best_move_found.map(|m| encode_move(&m)),
                         };
                     }
                 }
@@ -898,7 +894,7 @@ pub fn quiescence_minimax(
                             depth: 0,
                             generation: ctx.tt_generation,
                             flag: TtFlag::UpperBound,
-                            best_move: best_move_found,
+                            best_move: best_move_found.map(|m| encode_move(&m)),
                         };
                     }
                 }
@@ -929,7 +925,7 @@ pub fn quiescence_minimax(
                 depth: 0,
                 generation: ctx.tt_generation,
                 flag,
-                best_move: best_move_found,
+                best_move: best_move_found.map(|m| encode_move(&m)),
             };
         }
     }
