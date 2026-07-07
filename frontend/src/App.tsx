@@ -8,7 +8,7 @@ import { GamePage } from "./pages/GamePage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
-import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
 
