@@ -12,7 +12,7 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
-import type { GoogleProfile } from './google.strategy';
+import type { GoogleProfile } from './strategy/google.strategy';
 import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { ConfigService } from '@nestjs/config';

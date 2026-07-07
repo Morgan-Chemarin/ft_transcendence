@@ -58,7 +58,7 @@ model User {
   emailVerified Boolean @default(false)
   anonymized   Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
   createdAt    DateTime @default(now())
-  avatarUrl    String?  @default("default_avatar.png")
+  avatarUrl    String   @default("default_avatar.png")
   status       String   @default("offline")            // ONLINE, OFFLINE
 
   activity Activity @default(AVAILABLE) // AVAILABLE, IN_QUEUE, IN_GAME
