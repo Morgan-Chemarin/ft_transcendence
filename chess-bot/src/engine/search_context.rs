@@ -28,8 +28,9 @@ impl<'a> SearchParams<'a> {
     }
 }
 
-//  should fix this size following the timing ?
-pub const TT_SIZE: usize = 1 << 20;
+// 384 MB allocated at startup. (16 millions entries in TT)
+// We should limit it on mobile and increase it on desktop to improve perfs
+pub const TT_SIZE: usize = 1 << 24;
 
 #[derive(Clone)]
 pub struct SearchContext {

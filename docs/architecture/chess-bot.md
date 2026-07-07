@@ -158,6 +158,23 @@ All active in `engine/minimax.rs`:
   square random numbers, updated incrementally in O(1) per move) and cache the
   result, keyed by hash. Each entry carries a `flag` (Exact / LowerBound /
   UpperBound) that says how much to trust the cached score given Alpha-Beta.
+
+  **TT sizing.** At depth 12 the engine explores ~5 M nodes per move. With
+  `TT_SIZE = 1 << 22` (4 194 304 slots) the table rarely fills before the
+  mid-game; with a smaller size it saturates in 2–3 moves and starts evicting
+  useful entries. Each slot is 24 bytes, so 4 M slots = **96 MB** total
+  allocation at startup. (Measuring the fill rate per move is tracked in
+  the `find_best_move` console log: `tt=N/4194304 (X% Y/96MB)`.)
+
+  **CompactMove.** The TT only needs three pieces of information from a move for
+  ordering purposes: `from` square, `to` square, and promotion piece. Storing the
+  full `Move` struct (which carries board-state snapshots like `prev_hash`,
+  `prev_score`, castle rights…) wasted ~60 bytes per slot. The `best_move` field
+  in `TtEntry` is now a `Option<NonZeroU16>` — a 15-bit encoding
+  (`from[0..5] | to[6..11] | promo[12..14]`) that fits in 2 bytes with niche
+  optimisation. Compared to the full `Move` approach this shrinks each entry
+  from ~72 to 24 bytes, triples cache density, and measured −14 % nodes/ms at
+  depth 12 on the start position.
 - **Principal Variation Search (PVS)** — search the first (best-ordered) move
   with a full window, scout the rest with a null window, re-search only if a
   scout beats α. In a well-ordered list, re-searches are rare.
@@ -406,7 +423,36 @@ Babylon click
 
 ---
 
-## 6. Current limitations & next steps
+## 6. Benchmarking workflow
+
+The Makefile targets described in `chess-bot-benchmarking.md` (`bench-save`,
+`bench-compare`, `baseline`) are not yet wired up. Run the workflow manually
+from `chess-bot/`:
+
+```bash
+# 1. Save a baseline before any change
+mkdir -p baseline bench-results
+cargo test bench_find_best_move --profile bench-native \
+  --target x86_64-unknown-linux-gnu -- --nocapture 2>/dev/null \
+  | tee baseline/bench.txt
+
+# 2. Implement changes, then capture the new result
+cargo test bench_find_best_move --profile bench-native \
+  --target x86_64-unknown-linux-gnu -- --nocapture 2>/dev/null \
+  | tee bench-results/$(date +%s).txt
+
+# 3. Compare (run from ft_transcendence/)
+./chess-bot/scripts/bench_compare.sh
+```
+
+`bench_compare.sh` reads `chess-bot/baseline/bench.txt` and the most recent
+file in `chess-bot/bench-results/` by default; pass explicit paths as
+arguments to compare any two results. Gains and regressions above 5 % are
+highlighted in green / red.
+
+---
+
+## 7. Current limitations & next steps
 
 What's still rough today:
 

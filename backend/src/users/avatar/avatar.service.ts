@@ -1,0 +1,75 @@
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import path from 'path';
+import { createWriteStream } from 'fs';
+import { unlink } from 'fs/promises';
+import { randomUUID } from 'crypto';
+import { getRequestId } from 'src/common/context/request.context';
+
+@Injectable()
+export class AvatarService {
+  private readonly logger = new Logger(AvatarService.name);
+
+  constructor(private prisma: PrismaService) {}
+
+  async getAvatar(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatarUrl: true },
+    });
+    if (!user) throw new NotFoundException(`User ${userId} not found`);
+    return user;
+  }
+
+  async uploadAvatar(userId: number, file: Express.Multer.File) {
+    this.logger.log(`[${getRequestId()}] Avatar upload userId=${userId}`);
+
+    const fileExtension = file.originalname.split('.').pop();
+    if (!fileExtension) throw new BadRequestException('Invalid file extension');
+
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedMimes.includes(file.mimetype)) {
+      throw new BadRequestException('Invalid file type. Only images are allowed.');
+    }
+
+    const fileName = `avatar_${userId}_${randomUUID()}.${fileExtension}`;
+    const filePath = path.join(process.cwd(), 'uploads', fileName);
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatarUrl: true },
+    });
+    const oldAvatar = user?.avatarUrl;
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const writeStream = createWriteStream(filePath);
+        writeStream.write(file.buffer);
+        writeStream.end();
+        writeStream.on('finish', resolve);
+        writeStream.on('error', reject);
+      });
+
+      const updatedUser = await this.prisma.user.update({
+        where: { id: userId },
+        data: { avatarUrl: fileName },
+        select: { id: true, username: true, avatarUrl: true },
+      });
+
+      this.logger.log(`[${getRequestId()}] Avatar updated userId=${userId}`);
+
+      if (oldAvatar && oldAvatar !== 'default_avatar.png') {
+        const oldAvatarPath = path.join(process.cwd(), 'uploads', oldAvatar);
+        unlink(oldAvatarPath).catch((err) =>
+          this.logger.warn(`[${getRequestId()}] Failed to delete old avatar: ${err.message}`),
+        );
+      }
+
+      return updatedUser;
+    } catch (error) {
+      this.logger.error(`[${getRequestId()}] Avatar upload failed`, error?.stack || error);
+      try { await unlink(filePath); } catch {}
+      throw error;
+    }
+  }
+}

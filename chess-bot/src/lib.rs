@@ -16,7 +16,7 @@ use board::fen::FenInfo;
 #[cfg(target_arch = "wasm32")]
 use engine::minimax::iterative_deepening;
 #[cfg(target_arch = "wasm32")]
-use engine::search_context::{SearchContext, SearchParams};
+use engine::search_context::{SearchContext, SearchParams, TT_SIZE};
 #[cfg(target_arch = "wasm32")]
 use std::collections::HashMap;
 #[cfg(target_arch = "wasm32")]
@@ -65,18 +65,29 @@ impl ChessEngine {
         let uci = best.map(|m| m.to_uci()).unwrap_or_default();
         let mut log =
             format!("[ChessEngine] move={uci}  depth={reached_depth}  time={elapsed:.0}ms\n");
-        let results = &params.ctx.stats.depth_results;
-        for i in 0..results.len() {
-            let (d, score, _, nodes) = results[i];
-            let delta = if i == 0 {
-                nodes
-            } else {
-                nodes.saturating_sub(results[i - 1].3)
-            };
-            log.push_str(&format!(
-                "  d{d:02}  score={score:+6}  nodes={nodes:>10}  Δ{delta}\n"
-            ));
-        }
+        {
+            let results = &params.ctx.stats.depth_results;
+            for i in 0..results.len() {
+                let (d, score, _, nodes) = results[i];
+                let delta = if i == 0 {
+                    nodes
+                } else {
+                    nodes.saturating_sub(results[i - 1].3)
+                };
+                log.push_str(&format!(
+                    "  d{d:02}  score={score:+6}  nodes={nodes:>10}  Δ{delta}\n"
+                ));
+            }
+        } // results extracted — borrow of params ends here
+        drop(params); // releases the &mut self.ctx so we can read self.ctx.tt below
+        let tt_used = self.ctx.tt.iter().filter(|e| e.key != 0).count();
+        let tt_pct = tt_used as f64 / TT_SIZE as f64 * 100.0;
+        let entry_bytes = std::mem::size_of::<engine::ttentry::TtEntry>();
+        let tt_total_mb = TT_SIZE as f64 * entry_bytes as f64 / (1024.0 * 1024.0);
+        let tt_used_mb = tt_used as f64 * entry_bytes as f64 / (1024.0 * 1024.0);
+        log.push_str(&format!(
+            "\n  tt={tt_used}/{TT_SIZE} ({tt_pct:.1}%  {tt_used_mb:.1}/{tt_total_mb:.1}MB)\n"
+        ));
         web_sys::console::log_1(&log.into());
         uci
     }
