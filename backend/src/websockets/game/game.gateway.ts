@@ -111,4 +111,26 @@ export class GameGateway {
       client.emit('error', error.message);
     }
   }
+  @SubscribeMessage('move.play')
+  async handleMove(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number; uci: string }) 
+  {
+    try
+    {
+      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+
+      const response = await this.gameService.playMove(gameIdNum, data.uci);
+
+      const roomId = `game_${gameIdNum}`;
+
+      this.server.to(roomId).emit('board_update', response);
+
+    }
+    catch (error)
+    {
+      this.logger.warn(`[WS] Invalid move attempt by userId=${client.data?.userId} in gameId=${data.gameId}: ${error.message}`);
+      client.emit('move_rejected', { reason: error.message });
+    }
+  }
 }
