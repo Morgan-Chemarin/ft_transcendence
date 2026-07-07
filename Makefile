@@ -1,6 +1,10 @@
 
 TERM = terminator
 
+# ============================================================
+#  PROD stack  (docker-compose.yml)
+# ============================================================
+
 all: up
 
 up:
@@ -9,33 +13,68 @@ up:
 down:
 	docker compose down
 
+# quick restart — keeps volumes (DB) and images
 re: down up
 
-# using make dev gives Vite hotreload and wasm prebuilt
+# remove containers + networks + orphans. Volumes and images are KEPT.
+clean:
+	docker compose down --remove-orphans
+
+# clean + delete DB + delete project-built images for a fresh start.
+fclean:
+	docker compose down -v --rmi local --remove-orphans
+
+# full rebuild from scratch.
+fclean-re: fclean
+	$(MAKE) up
+
+# rebuild every image, no cache.
+build:
+	docker compose build --no-cache
+
+# ============================================================
+#  DEV stack  (docker-compose.dev.yml) — Vite hot-reload, wasm prebuilt
+# ============================================================
+
+# usable right away with a pre-verified test user (test@test.com / Test1234!),
+# without the register + email-verification flow.
 dev:
 	docker compose -f docker-compose.dev.yml up --build -d
-	$(MAKE) migrate
-	# Load a pre-verified test user (test@test.com / Test1234!) so the app is
-	# usable right away, without the register + email-verification flow.
-	$(MAKE) seed
 
 dev-down:
 	docker compose -f docker-compose.dev.yml down
 
-# this do not erase db or wasm
-dev-re:
-	docker compose -f docker-compose.dev.yml up --build -d
-	$(MAKE) migrate
-	# Same pre-verified test user as `dev` (see the seed target below).
-	$(MAKE) seed
+# quick restart — keeps DB and wasm volumes.
+dev-re: dev-down
+	$(MAKE) dev
 
-# total clean : containers, volumes (db and wasm)
+# remove containers + networks + orphans. Volumes (DB/wasm) and images are KEPT.
+dev-clean:
+	docker compose -f docker-compose.dev.yml down --remove-orphans
+
+# clean + volumes (DB/wasm) + project-built images. Destroys ONLY — does not re-up.
 dev-fclean:
-	docker compose -f docker-compose.dev.yml down -v
-	docker compose -f docker-compose.dev.yml up --build -d
-	$(MAKE) migrate
-	# DB volume was wiped above, so re-seed the test user (see the seed target below).
-	$(MAKE) seed
+	docker compose -f docker-compose.dev.yml down -v --rmi local --remove-orphans
+
+# hard reset dev: destroy everything (volumes included), then rebuild, migrate, seed.
+dev-fclean-re: dev-fclean
+	$(MAKE) dev
+
+# rebuild + restart ONE dev service without touching volumes (DB safe).
+# ex: make dev-build-backend / make dev-build-frontend
+dev-build-%:
+	docker compose -f docker-compose.dev.yml up -d --build $*
+
+# ============================================================
+#  Cross-stack / misc
+# ============================================================
+
+# destroy BOTH stacks (dev + prod): containers, volumes, orphans. Images are KEPT
+# so the next `make` rebuilds from cache. Re-ups nothing.
+# Use before switching stacks, e.g. `make nuke && make`.
+nuke:
+	docker compose -f docker-compose.dev.yml down -v --remove-orphans
+	docker compose down -v --remove-orphans
 
 status:
 	docker compose ps
@@ -43,15 +82,6 @@ status:
 
 logs:
 	docker compose logs -f
-
-build:
-	docker compose build --no-cache
-
-clean:
-	docker compose down -v --remove-orphans
-
-fclean: down
-	docker image prune -a
 
 shell-%:
 	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
@@ -91,4 +121,7 @@ db-shell:
 db-reset:
 	docker compose -f docker-compose.dev.yml exec backend npx prisma migrate reset --force
 
-.PHONY: prisma-generate seed migrate migrate-dev db-shell db-reset check-db all up down re dev dev-down dev-re dev-fclean status logs build clean fclean shell-%
+.PHONY: all up down re clean fclean fclean-re build build-% \
+	dev dev-down dev-re dev-clean dev-fclean dev-fclean-re dev-build-% \
+	nuke status logs shell-% \
+	prisma-generate seed migrate migrate-dev db-shell db-reset check-db
