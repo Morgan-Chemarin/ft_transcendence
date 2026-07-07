@@ -6,7 +6,7 @@ import { LoginPage } from "./pages/auth/LoginPage";
 import { RegisterPage } from "./pages/auth/RegisterPage";
 import { GamePage } from "./pages/GamePage";
 import { ProfilePage } from "./pages/ProfilePage";
-import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
@@ -127,12 +127,10 @@ export function App(): JSX.Element {
         <Route
           path="/reset-password"
           element={
-            <PublicRoute authed={authed}>
               <ResetPasswordPage
                 token={searchParams.get("token") ?? ""}
                 onPasswordChanged={() => navigate("/login")}
               />
-            </PublicRoute>
           }
         />
 
