@@ -16,6 +16,7 @@ export default defineConfig({
     proxy: {
       "/auth": { target: "http://backend:3000", changeOrigin: true },
       "/users": { target: "http://backend:3000", changeOrigin: true },
+      "/friends": { target: "http://backend:3000", changeOrigin: true },
     },
   },
   preview: {

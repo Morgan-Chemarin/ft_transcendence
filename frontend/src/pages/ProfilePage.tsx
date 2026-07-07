@@ -1,44 +1,92 @@
 import React, { useEffect, useState } from "react";
 import { getMyData, updateProfile } from "../api/gdpr";
 import type { MyData, ProfileFields, UpdateProfileInput } from "../api/gdpr";
+// import { fetchAvatar } from "../api/auth";
+import { useAuth } from "../context/AuthContext";
+import { getFriends, type Friend } from "../api/friends";
 
 // Profile page — Privacy section: human-readable view of personal data (GDPR, right of access)
 // plus an edit form (GDPR Art. 16, rectification).
 // Source: GET /users/me/gdpr (the same JSON feeds the download / portability).
-export function ProfilePage({
-  onRenamed,
-}: {
-  onRenamed: (username: string) => void;
-}): JSX.Element {
+export function ProfilePage(): JSX.Element {
+  const { user, login: setAuthUser, accessToken } = useAuth();
   const [data, setData] = useState<MyData | null>(null);
+  // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [friends, setFriends] = useState<Friend[]>([]);
 
   useEffect(() => {
     let cancelled = false;
-    getMyData()
-      .then((d) => {
-        if (!cancelled) setData(d);
+
+    if (!accessToken) {
+      setError("Not authenticated");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    // On lance les deux requêtes
+    const p1 = getMyData(accessToken)
+      .then((d) => { if (!cancelled) setData(d); })
+      .catch((e) => { if (!cancelled) setError("Err MyData: " + e.message); });
+
+    const p2 = getFriends(accessToken)
+      .then((f) => {
+        console.log("✅ MISE A JOUR DU STATE FRIENDS AVEC :", f);
+        if (!cancelled) setFriends(f);
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Error");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        console.error("❌ ERREUR GETFRIENDS :", e);
+        if (!cancelled) setError("Err Friends: " + e.message);
       });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
-  // Merge the PATCH response back into the loaded data, and keep the rest of the
-  // app (NavBar) in sync via localStorage + onRenamed.
+    // On attend que les deux soient finies (bien ou mal)
+    Promise.allSettled([p1, p2]).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [accessToken]);
+
+  // useEffect(() => {
+  //   let cancelled = false;
+
+  //   if (!data?.user?.id) {
+  //     setAvatarUrl(null);
+  //     return;
+  //   }
+
+  //   fetchAvatar(data.user.id)
+  //     .then((res) => {
+  //       if (cancelled) return;
+  //       setAvatarUrl(
+  //         res.avatarUrl ? `/uploads/avatars/${res.avatarUrl}` : null,
+  //       );
+  //     })
+  //     .catch(() => {
+  //       if (!cancelled) setAvatarUrl(null);
+  //     });
+
+  //   return () => {
+  //     cancelled = true;
+  //   };
+  // }, [data?.user?.id]);
+
   const handleSaved = (updated: ProfileFields) => {
     setData((prev) =>
       prev ? { ...prev, user: { ...prev.user, ...updated } } : prev,
     );
-    localStorage.setItem("username", updated.username);
-    onRenamed(updated.username);
+
+    if (user) {
+      setAuthUser({
+        ...user,
+        username: updated.username,
+        email: updated.email ?? user.email,
+      });
+    }
   };
 
   return (
@@ -55,10 +103,15 @@ export function ProfilePage({
         {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
         {data && (
           <>
-            <DataView data={data} />
+            <DataView
+              data={data}
+              avatarUrl={`/users/${data.user.id}/avatar`}
+              friends={friends}
+            />
             <EditProfile
               current={{ username: data.user.username, email: data.user.email }}
               onSaved={handleSaved}
+              accessToken={accessToken}
             />
           </>
         )}
@@ -67,7 +120,15 @@ export function ProfilePage({
   );
 }
 
-function DataView({ data }: { data: MyData }): JSX.Element {
+function DataView({
+  data,
+  avatarUrl,
+  friends,
+}: {
+  data: MyData;
+  avatarUrl: string | null;
+  friends: Friend[],
+}): JSX.Element {
   const { user } = data;
 
   // Unified view of games: merge both relations (white/black) into one list,
@@ -79,6 +140,25 @@ function DataView({ data }: { data: MyData }): JSX.Element {
 
   return (
     <>
+      <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 12 }}>
+        <img
+          src={avatarUrl}
+          alt="Profile avatar"
+          style={{
+            width: 72,
+            height: 72,
+            borderRadius: "50%",
+            objectFit: "cover",
+            border: "1px solid #444",
+            background: "#111",
+          }}
+        />
+        <div>
+          <div style={{ fontWeight: 700 }}>{user.username}</div>
+          <div style={{ color: "#aaa", fontSize: 13 }}>{user.email ?? "—"}</div>
+        </div>
+      </div>
+
       <button onClick={() => downloadJson(data)} style={downloadBtnStyle}>
         Download (JSON)
       </button>
@@ -90,6 +170,25 @@ function DataView({ data }: { data: MyData }): JSX.Element {
         <Row label="Member since" value={fmtDate(user.createdAt)} />
         {user.anonymized && <Row label="Status" value="Anonymized account" />}
       </dl>
+
+      <h3 style={subTitleStyle}>Friends</h3>
+
+      <h3 style={subTitleStyle}>Friends</h3>
+
+      {!friends ? (
+        <p>Loading friends...</p>
+      ) : friends.length === 0 ? (
+        <p>No friends.</p>
+      ) : (
+        <ul style={listStyle}>
+          {friends.map((friend) => (
+            <li key={friend.id}>
+              <span>{friend.username}</span>
+              <span>{friend.status}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <h3 style={subTitleStyle}>Games ({games.length})</h3>
       {games.length === 0 ? (
@@ -116,9 +215,11 @@ function DataView({ data }: { data: MyData }): JSX.Element {
 function EditProfile({
   current,
   onSaved,
+  accessToken,
 }: {
   current: { username: string; email: string | null };
   onSaved: (p: ProfileFields) => void;
+  accessToken: string | null;
 }): JSX.Element {
   const [username, setUsername] = useState(current.username);
   const [email, setEmail] = useState(current.email ?? "");
@@ -131,6 +232,11 @@ function EditProfile({
     setError(null);
     setSaved(false);
 
+    if (!accessToken) {
+      setError("Not authenticated");
+      return;
+    }
+
     // Send only the fields that actually changed.
     const input: UpdateProfileInput = {};
     if (username !== current.username) input.username = username;
@@ -139,7 +245,7 @@ function EditProfile({
 
     setSaving(true);
     try {
-      const updated = await updateProfile(input);
+      const updated = await updateProfile(input, accessToken);
       onSaved(updated);
       setSaved(true);
     } catch (err) {
