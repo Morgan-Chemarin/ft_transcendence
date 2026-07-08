@@ -20,6 +20,65 @@ function TavernButton({ children, className, style, ...rest }: React.ButtonHTMLA
   );
 }
 
+function ParchmentPanel({ children, dark = false, outerClassName = "", innerClassName = "" }: {
+  children: React.ReactNode;
+  dark?: boolean;
+  outerClassName?: string;
+  innerClassName?: string;
+}): JSX.Element {
+  return (
+    <div
+      className={`absolute inset-0 flex items-center justify-center ${outerClassName}`}
+      style={{ background: "radial-gradient(ellipse at center, rgba(10,6,2,0.82) 0%, rgba(0,0,0,0.93) 100%)" }}
+    >
+      <div
+        className={`flex flex-col items-center rounded-xl border-4 border-[#3d2b18] ${innerClassName}`}
+        style={{
+          fontFamily: "'Grenze Gotisch', serif",
+          background: dark
+            ? "radial-gradient(120% 120% at 50% 0%, #2e2016 0%, #1a1208 100%)"
+            : "radial-gradient(120% 120% at 50% 0%, #efe3c4 0%, #e2d0a4 55%, #c9b27c 100%)",
+          boxShadow: dark
+            ? "inset 0 0 30px rgba(0,0,0,0.5), 0 0 80px rgba(100,70,20,0.2), 0 20px 60px rgba(0,0,0,0.8)"
+            : "inset 0 0 30px rgba(90,60,20,0.4), 0 0 80px rgba(180,120,40,0.25), 0 20px 60px rgba(0,0,0,0.7)",
+          animation: "cm-rise 0.5s cubic-bezier(0.22,1,0.36,1) both",
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ChooseSideBanner({ onChoose }: { onChoose: (isWhite: boolean) => void }): JSX.Element {
+  return (
+    <ParchmentPanel outerClassName="z-20" innerClassName="gap-10 px-24 py-16">
+      <div className="flex items-center gap-4">
+        <span className="text-[30px] text-[#6b4a25]">⚜</span>
+        <span className="text-[56px] leading-none text-[#3a2412]" style={{ fontWeight: 700, letterSpacing: "0.04em", textShadow: "0 1px 0 rgba(255,248,225,0.55)" }}>
+          Choose Your Side
+        </span>
+        <span className="text-[30px] text-[#6b4a25]">⚜</span>
+      </div>
+      <div className="h-px w-72 bg-[#6b4e2a]/50" />
+      <div className="flex gap-8">
+        <button onClick={() => onChoose(false)}
+          className="group flex flex-col items-center gap-4 px-16 py-9 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
+          style={{ fontFamily: "'Grenze Gotisch', serif", background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)", boxShadow: "0 4px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,220,150,0.08)" }}>
+          <span className="text-[96px] leading-none transition-transform duration-200 group-hover:scale-110 text-[#d4b483]">♚</span>
+          <span className="text-[32px] text-[#e2d0a4]" style={{ fontWeight: 700 }}>Blacks</span>
+        </button>
+        <button onClick={() => onChoose(true)}
+          className="group flex flex-col items-center gap-4 px-16 py-9 rounded-lg border-2 border-[#c9b27c] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#6b4a25]"
+          style={{ fontFamily: "'Grenze Gotisch', serif", background: "linear-gradient(160deg, #f7f0e0 0%, #e8d9b4 100%)", boxShadow: "0 4px 16px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.6)" }}>
+          <span className="text-[96px] leading-none transition-transform duration-200 group-hover:scale-110 text-[#1a1208]">♔</span>
+          <span className="text-[32px] text-[#3a2412]" style={{ fontWeight: 700 }}>Whites</span>
+        </button>
+      </div>
+    </ParchmentPanel>
+  );
+}
+
 function CheckmateBanner({ onContinue }: { onContinue: () => void }): JSX.Element {
   return (
     <div className="absolute inset-0 flex items-end justify-center pb-12 z-10 pointer-events-none">
@@ -102,29 +161,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           }
         `}</style>
 
-        {playerIsWhite === null && (
-          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-6 z-20">
-            <span className="text-[28px] font-semibold tracking-wide" style={{ fontFamily: "'Exo 2', sans-serif" }}>
-              Choose your pieces
-            </span>
-            <div className="flex gap-4">
-              <button
-                onClick={() => setPlayerIsWhite(false)}
-                className="bg-white/10 text-white border border-white/35 rounded-full px-7 py-2.5 text-base tracking-wide cursor-pointer"
-                style={{ fontFamily: "'Exo 2', sans-serif" }}
-              >
-                ♔ Blacks
-              </button>
-              <button
-                onClick={() => setPlayerIsWhite(true)}
-                className="bg-white/10 text-white border border-white/35 rounded-full px-7 py-2.5 text-base tracking-wide cursor-pointer"
-                style={{ fontFamily: "'Exo 2', sans-serif" }}
-              >
-                ♚ Whites
-              </button>
-            </div>
-          </div>
-        )}
+        {playerIsWhite === null && <ChooseSideBanner onChoose={setPlayerIsWhite} />}
 
         {checkmatePending && !gameOver && <CheckmateBanner onContinue={playCheckmate} />}
 
