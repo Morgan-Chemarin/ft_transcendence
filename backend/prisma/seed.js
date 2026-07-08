@@ -16,7 +16,7 @@ const prisma = new PrismaClient({
 const TEST_USER = {
   username: 'test',
   email: 'test@test.com',
-  password: 'Test1234!',
+  password: 'Test1234!qqqqqqqqqq',
 };
 
 async function main() {
