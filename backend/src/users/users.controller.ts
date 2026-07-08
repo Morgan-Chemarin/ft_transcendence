@@ -17,7 +17,6 @@ export class UsersController {
 
   @Get('me')
   getMyProfile(@Req() req: any) {
-    if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.usersService.getMyProfile(req.user.id);
   }
 
@@ -34,7 +33,6 @@ export class UsersController {
 
   @Patch('me')
   updateMyProfile(@Req() req: any, @Body() dto: UpdateUserDto) {
-    if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.usersService.updateProfile(req.user.id, dto);
   }
 }

@@ -1,13 +1,14 @@
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-} from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { unlink } from 'fs/promises';
+import path from 'path';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { UpdateUserDto } from '../users/dto/update-user.dto.js';
 
-// service for GDPR : we want to provide GET / PATCH / DELETE
+// service for GDPR : we provide GET (export, art. 15/20) and DELETE (art. 17).
+// Rectification (art. 16 / PATCH /users/me) is served by UsersService.updateProfile.
+
+// the shared default avatar : we must never unlink this one on erasure
+const DEFAULT_AVATAR = 'default_avatar.png';
 
 @Injectable()
 export class GdprService {
@@ -48,37 +49,9 @@ export class GdprService {
     };
   }
 
-  // rectification (article 16): the user can edit his username, email, but only if not taken (@unique)
-  async updateData(id: number, dto: UpdateUserDto) {
-    await this.getUserOr404(id);
-
-    try {
-      return await this.prisma.user.update({
-        where: { id },
-        data: dto,
-        select: {
-          username: true,
-          email: true,
-          anonymized: true,
-          createdAt: true,
-        },
-      });
-    } catch (e) {
-      //in case the user try to update to an already existing username / email
-      if (
-        e instanceof Prisma.PrismaClientKnownRequestError &&
-        e.code === 'P2002'
-      ) {
-        const fields = Array.isArray(e.meta?.target)
-          ? (e.meta.target as string[]).join(', ')
-          : 'username or email';
-        throw new ConflictException(`Already in use: ${fields}`);
-      }
-      throw e;
-    }
-  }
-
-  //to satisfy article 17 / right to deletion, we anonymize the User
+  //to satisfy article 17 / right to deletion, we anonymize the User instead of deleting it
+  //we keep the row and its id as a technical FK so opponents games stay intact (see schema.prisma)
+  //keeping the games is justified by legitimate interest -> other players integrity (see docs/Back-end/gdpr.md)
   async anonymize(id: number) {
     const user = await this.getUserOr404(id);
 
@@ -87,21 +60,44 @@ export class GdprService {
       return { status: 'already_anonymized', id };
     }
 
-    // we need a transaction cause we update the User AND delete active sessions,
-    // both must succeed, or be rolled back. If we update user but crashed before wiping refresh token ..
+    //random name, not derived from the id anymore : still unique but leaks nothing about the account
+    const anonUsername = `deleted_${randomUUID()}`;
+
+    // we need a transaction cause we update the User AND wipe everything still tied to the id,
+    // both must succeed, or be rolled back. If we update user but crashed before wiping tokens ..
+    // note : these tables are onDelete: Cascade, but we DONT delete the User, so we clear them by hand
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id },
         data: {
-          username: `deleted_user_${id}`,
+          username: anonUsername,
           email: null,
           passwordHash: null,
+          avatarUrl: 'default_avatar.png',
+          status: 'OFFLINE',
           anonymized: true,
         },
       }),
       //we shutdown all active sessions -> the confirmation might be done by mail ?
       this.prisma.refreshToken.deleteMany({ where: { userId: id } }),
+      //old mail verif / password reset tokens, they carry our userId too
+      this.prisma.verificationToken.deleteMany({ where: { userId: id } }),
+      //the friend graph is personal data as well, drop every relation of this user
+      this.prisma.friendship.deleteMany({
+        where: { OR: [{ requesterId: id }, { receiverId: id }] },
+      }),
     ]);
+
+    //the avatar file lives on disk, the update above only nulled the column
+    //cant go in the transaction (fs isnt transactional), so best-effort after, and we skip the shared default
+    if (user.avatarUrl && user.avatarUrl !== DEFAULT_AVATAR) {
+      const avatarPath = path.join(process.cwd(), 'uploads', user.avatarUrl);
+      try {
+        await unlink(avatarPath);
+      } catch (err) {
+        console.error('Failed to delete avatar on anonymisation:', err);
+      }
+    }
 
     return { status: 'anonymized', id };
   }

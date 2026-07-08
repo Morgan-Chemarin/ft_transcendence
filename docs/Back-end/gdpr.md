@@ -8,15 +8,19 @@ and erase their personal data — plus a plan for going further.
 
 ## 1. What's done
 
-Three endpoints on the `User` resource, one per GDPR right. **The identity always
-comes from the JWT (`req.user.id`), never from the URL** — a user can only ever
-touch their own data.
+Three GDPR rights, exposed on the `User` resource. **The identity always comes
+from the JWT (`req.user.id`), never from the URL** — a user can only ever touch
+their own data.
 
-| Verb | Route | GDPR right | Effect |
-|---|---|---|---|
-| `GET` | `/users/me/gdpr` | Art. 15 / 20 — access + portability | Returns all personal data we hold, as JSON |
-| `PATCH` | `/users/me` | Art. 16 — rectification | Updates `username` / `email` (rejects duplicates) |
-| `DELETE` | `/users/me` | Art. 17 — right to erasure | **Anonymises** (soft delete) — never drops the row |
+| Verb | Route | GDPR right | Owned by | Effect |
+|---|---|---|---|---|
+| `GET` | `/users/me/gdpr` | Art. 15 / 20 — access + portability | **GDPR module** | Returns all personal data we hold, as JSON |
+| `PATCH` | `/users/me` | Art. 16 — rectification | **Users module** | Updates `username` / `email` (rejects duplicates) |
+| `DELETE` | `/users/me` | Art. 17 — right to erasure | **GDPR module** | **Anonymises** (soft delete) — never drops the row |
+
+The GDPR module owns only the two rights that are *specific* to it (export and
+erasure). Rectification (Art. 16) is an ordinary profile edit and is served by the
+**Users module** — see [§2 "Cohabitation with the Users module"](#patch--rectification-served-by-the-users-module) for why it moved there.
 
 All three are protected by the **global `JwtAuthGuard`** (registered as an
 `APP_GUARD` in `app.module.ts`), so an unauthenticated call gets a 401 before it
@@ -26,7 +30,10 @@ reaches the controller.
 `User` row. We anonymise instead. The reason is in `schema.prisma` — `Game.whiteId`
 and `Game.blackId` are foreign keys to `User.id`. Deleting a user would either be
 refused by Postgres or destroy the game history and stats of their **opponents**.
-So "delete" = neutralise the personal fields, keep the row.
+So "delete" = strip every re-identifying field (and every related token / friendship
+/ avatar file), keep the row and its games. The games are retained under *legitimate
+interest* — the opponents' game integrity. See the DELETE section in §2 for the full
+mechanics and the GDPR rationale.
 
 ---
 
@@ -37,11 +44,12 @@ So "delete" = neutralise the personal fields, keep the row.
 ```
 backend/src/gdpr/
 ├── gdpr.module.ts          → wires the controller + service together
-├── gdpr.controller.ts      → the 3 routes, JWT-based
-├── gdpr.service.ts         → the logic (Prisma queries)
-└── dto/
-    └── update-user.dto.ts  → validation shape for PATCH
+├── gdpr.controller.ts      → 2 routes (GET export, DELETE anonymise), JWT-based
+└── gdpr.service.ts         → the logic (Prisma queries)
 ```
+
+The PATCH-rectification DTO is **not** here: it lives with the handler that owns
+that route, in `backend/src/users/dto/update-user.dto.ts`.
 
 (If the structure of a Nest module/controller/service is new to you, read
 [`nestjs_overview.md`](./nestjs_overview.md) first — it uses *this*
@@ -57,12 +65,31 @@ we ever add personal data (messages, stats…), we extend the `select` on purpos
 The games are included so the export is genuinely complete (Art. 20 portability),
 but only with non-sensitive fields (`id`, `result`, `createdAt`, opponent id).
 
-### PATCH — rectification (`updateData`)
+### PATCH — rectification: served by the Users module
 
-`username`/`email` are `@unique` in the schema, so updating to a value already
-taken makes Prisma throw `P2002`. We catch exactly that and turn it into a clean
-**409 Conflict** (with the offending field name) instead of letting it become a
-500:
+`PATCH /users/me` is **not** in the GDPR controller. Rectification (Art. 16) is, in
+practice, an ordinary "edit my profile" operation, and the Users module already
+implements it: `UsersController.updateMyProfile` → `UsersService.updateProfile`.
+
+**Why it moved — the cohabitation problem.** The GDPR module originally declared its
+*own* `@Patch('me')` (`GdprService.updateData`). But both controllers are annotated
+`@Controller('users')`, so the two handlers mapped to the **exact same route**,
+`PATCH /users/me`. NestJS does not error on a duplicate route — it registers both and
+the **last-loaded module wins silently**. In `app.module.ts`, `GdprModule` is imported
+*after* `UsersModule`, so the GDPR handler was shadowing the real profile update. A
+latent bug: depending only on import order, one of the two `PATCH /users/me` handlers
+was dead code.
+
+**The fix (kept minimal).** The GDPR controller's `@Patch('me')` and the service's
+`updateData()` were **removed**. There is now a single handler for that route, in the
+Users module. The two methods were near-duplicates anyway — same `prisma.user.update`,
+same `P2002 → 409 Conflict` mapping — so nothing of value was lost. GDPR keeps only
+what is specific to it: export (Art. 15/20) and anonymisation (Art. 17).
+
+The rectification behaviour is unchanged, it just lives elsewhere now. `username` /
+`email` are `@unique`, so updating to a taken value makes Prisma throw `P2002`, which
+`UsersService.updateProfile` catches and turns into a clean **409 Conflict** instead of
+a 500:
 
 ```ts
 catch (e) {
@@ -73,48 +100,98 @@ catch (e) {
 }
 ```
 
-The request body is validated by `UpdateUserDto` + the global `ValidationPipe`
-(`whitelist: true` strips unknown fields, `forbidNonWhitelisted: true` 400s on
-them). Both fields are `@IsOptional`, so a PATCH can carry just one.
+The body is still validated by `UpdateUserDto` + the global `ValidationPipe`
+(`whitelist: true` strips unknown fields, `forbidNonWhitelisted: true` 400s on them);
+both fields are `@IsOptional`, so a PATCH can carry just one.
+
+**Front-end note.** The response shape changed with the move: `PATCH /users/me` now
+returns the Users payload (`id, username, email, avatarUrl, anonymized, status`)
+instead of the old GDPR one (`username, email, anonymized, createdAt`). This is
+transparent in practice — the profile page merges the response into its existing
+state (`{ ...prev.user, ...updated }`), so `createdAt` is preserved from the prior
+value and the extra fields are harmless.
 
 ### DELETE — anonymisation (`anonymize`)
 
-The whole point, and the most careful method:
+The whole point, and the most careful method. The goal is an **irreversible
+anonymisation**: keep the row and its `id` purely as a technical key, but strip
+everything that could tie that id back to a real person.
 
 ```ts
 if (user.anonymized) return { status: 'already_anonymized', id }; // idempotent
+
+const anonUsername = `deleted_${randomUUID()}`; // NOT derived from the id
 
 await this.prisma.$transaction([
   this.prisma.user.update({
     where: { id },
     data: {
-      username: `deleted_user_${id}`,  // stays unique thanks to the id
+      username: anonUsername,
       email: null,
       passwordHash: null,
+      avatarUrl: null,
+      status: 'offline',
       anonymized: true,
     },
   }),
-  this.prisma.refreshToken.deleteMany({ where: { userId: id } }), // kill sessions
+  this.prisma.refreshToken.deleteMany({ where: { userId: id } }),      // kill sessions
+  this.prisma.verificationToken.deleteMany({ where: { userId: id } }), // mail/reset tokens
+  this.prisma.friendship.deleteMany({                                  // social graph
+    where: { OR: [{ requesterId: id }, { receiverId: id }] },
+  }),
 ]);
+
+// avatar file lives on disk, not in the DB — best-effort unlink, outside the tx
+if (user.avatarUrl && user.avatarUrl !== 'default_avatar.png') {
+  await unlink(path.join(process.cwd(), 'uploads', user.avatarUrl)).catch(() => {});
+}
 ```
 
 Things to notice:
 
-- **It's a transaction.** We mutate the `User` *and* wipe their refresh tokens —
-  both must succeed or neither does. A crash between the two would leave a
-  "deleted" account with live sessions.
-- **Idempotent.** A double-click or a retry on an already-anonymised user returns
-  a status, not a 500.
-- **`deleted_user_<id>`** keeps the `@unique` username constraint satisfied
-  without a collision, because the id is unique.
+- **Random name, not `deleted_user_<id>`.** The old placeholder embedded the id in
+  the username. We now use `deleted_<uuid>`: still unique for the `@unique`
+  constraint, but it leaks nothing about the original account.
+- **We strip *all* personal fields**, not just email/password: `avatarUrl` and
+  `status` too, and the avatar file is removed from `uploads/` (the shared
+  `default_avatar.png` is skipped).
+- **We clear related records by hand.** `RefreshToken`, `VerificationToken` and
+  `Friendship` are `onDelete: Cascade`, but the cascade only fires on a real row
+  delete — since we *keep* the `User`, we delete them explicitly. The friend graph
+  is personal data too, so it goes.
+- **It's a transaction.** The `User` update and every related delete succeed or roll
+  back together. The avatar file cleanup is *outside* the tx on purpose — the
+  filesystem isn't transactional, and the DB is already the source of truth.
+- **Idempotent.** A double-click or retry on an already-anonymised user returns a
+  status, not a 500.
 - **Games survive.** `whiteId`/`blackId` are untouched, so opponents' stats stay
   correct — the anonymised player just shows under a neutral name.
 
+### Does keeping the `id` respect the GDPR?
+
+Short answer: the `id` itself isn't the issue — what matters is
+*re-identifiability* (Recital 26: "means reasonably likely to be used"). Once every
+direct identifier on the row is gone and **no retained system maps `id → identity`**
+(no stale backup/log), a bare integer is just an opaque key, i.e. anonymous data.
+
+The honest caveat: the `Game` rows stay linked to the `id` (timestamps, opponent id,
+`fen`/`moves`), which is *indirect* linkability — an opponent who knows when they
+played could tie a game back to the id. So strictly this is **strong
+pseudonymisation** for the game data, not perfect anonymity. We accept it under
+**legitimate interest**: keeping the games is necessary to preserve *other players'*
+game integrity. The stance to state plainly (e.g. at defence): "we anonymise the
+account, keep the games for the opponents' integrity, and the `id` is only a
+technical key with no mapping kept elsewhere."
+
+A stricter posture (out of scope for now) would additionally detach the games
+(`whiteId`/`blackId` nullable + `onDelete: SetNull`), or purge `fen`/`moves`, or do a
+real delete.
+
 ### Schema support (no migration needed)
 
-The schema was already built for this: `anonymized Boolean @default(false)`,
-`email String?` and `passwordHash String?` are nullable, the `Game` FKs are
-nullable, and `RefreshToken` has `onDelete: Cascade`. Nothing to migrate.
+The schema was already built for this: `anonymized Boolean @default(false)`, `email`
+`passwordHash` and `avatarUrl` are nullable, and `RefreshToken` / `VerificationToken`
+/ `Friendship` all have `onDelete: Cascade`. Nothing to migrate.
 
 ---
 
@@ -136,7 +213,9 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 curl -X DELETE -H "Authorization: Bearer $TOKEN" http://localhost:3000/users/me
 # → { "status": "anonymized", "id": <id> }
 
-# 4) re-GET → username "deleted_user_<id>", email null, anonymized true,
+# 4) re-GET → username "deleted_<uuid>" (NOT deleted_user_<id>), email null,
+#    avatarUrl null, status "offline", anonymized true; refresh + verification
+#    tokens and friendships gone; the avatar file removed from uploads/ ;
 #    and the user's games are STILL there
 
 # 5) idempotence → re-DELETE → { "status": "already_anonymized", id }
@@ -146,7 +225,8 @@ curl -X DELETE http://localhost:3000/users/me
 ```
 
 What to assert every run: the export **never** contains `passwordHash`; a bad id
-is a 404 not a 500; an invalid body is a 400; and games survive a DELETE.
+is a 404 not a 500; an invalid body is a 400; and after a DELETE the games survive
+while every personal field, related token, friendship and the avatar file are gone.
 
 ### e2e tests (planned)
 
@@ -155,12 +235,14 @@ that matter:
 
 1. `GET` returns data and never exposes `passwordHash`.
 2. `PATCH` rejects a malformed email (400) and a duplicate (409).
-3. `DELETE` sets `anonymized = true`, nulls the email, **keeps** the linked games.
+3. `DELETE` anonymises the row (random `deleted_<uuid>` name, `email` / `avatarUrl`
+   nulled, `status` offline, `anonymized = true`), wipes refresh + verification
+   tokens and friendships, removes the avatar file, and **keeps** the linked games.
 4. `DELETE` on an already-anonymised user is idempotent (no 500).
 5. `GET`/`DELETE` without a token → 401.
 
-Case 3 is the best proof to the evaluator that anonymisation preserves game
-integrity.
+Case 3 is the best proof to the evaluator that erasure is thorough *and* still
+preserves game integrity.
 
 ---
 
@@ -224,6 +306,10 @@ The "pro" posture, and the part most teams skip:
 
 ## 5. Boundaries with the rest of the project
 
+- **Users module** — owns `PATCH /users/me` (rectification, Art. 16) via
+  `UsersService.updateProfile`, plus profile read, avatar and friends. The GDPR
+  module deliberately does *not* re-implement rectification: a single handler owns
+  that route to avoid the duplicate-route shadowing described in §2.
 - **Privacy Policy / ToS pages** = a separate deliverable (front + content), not
   this module. This module makes them *enforceable*; `gdprConsentAt` is the link.
 - **Front** — a "Export my data" / "Delete my account" UI hitting these three

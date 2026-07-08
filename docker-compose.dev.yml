@@ -28,6 +28,7 @@ services:
     volumes:
       - ./backend/src:/app/src
       - ./backend/uploads:/app/uploads # Test for uploads
+      - ./backend/prisma:/app/prisma # so make migrate-dev writes new migrations back to the repo
     depends_on:
       db:
         condition: service_healthy

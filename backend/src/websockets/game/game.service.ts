@@ -1,5 +1,7 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
+import { processMove } from '../../validation-moove/game-manager';
 
 @Injectable()
 export class GameService {
@@ -9,21 +11,22 @@ export class GameService {
 
   async createMatch(requesterId: number, receiverId: number) {
     return await this.prisma.$transaction(async (tx) => {
-      const users = await tx.user.findMany({
-        where: { id: { in: [requesterId, receiverId] } },
-        select: { id: true, activity: true, username: true },
+      const updated = await tx.user.updateMany({
+        where: {
+          id: {
+            in: [requesterId, receiverId],
+          },
+          activity: {
+            not: 'IN_GAME',
+          },
+        },
+        data: {
+          activity: 'IN_GAME',
+        },
       });
 
-      if (users.length !== 2) {
-        throw new BadRequestException('User not found');
-      }
-
-      for (const user of users) {
-        if (user.activity === 'IN_GAME') {
-          throw new BadRequestException(
-            'Player ' + user.username + ' is already in a game',
-          );
-        }
+      if (updated.count !== 2) { // Race condition 2nd user rollback
+        throw new BadRequestException('One player is already in a game');
       }
 
       const game = await tx.game.create({
@@ -33,12 +36,12 @@ export class GameService {
           result: 'ongoing',
           fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'],
           moves: [],
+          initialTimeSecs: 600, // 10 minutes
+          whiteTimeMs: 600000, // 600 * 1000
+          blackTimeMs: 600000,
+          activeColor: 'WHITE',
+          turnStartedAt: new Date(),
         },
-      });
-
-      await tx.user.updateMany({
-        where: { id: { in: [requesterId, receiverId] } },
-        data: { activity: 'IN_GAME' },
       });
 
       this.logger.log(
@@ -71,28 +74,92 @@ export class GameService {
   async handlePlayerDisconnection(userId: number) {
     const game = await this.prisma.game.findFirst({
       where: {
-        OR: [{ whiteId: userId }, { blackId: userId }],
         result: 'ongoing',
+        OR: [{ whiteId: userId }, { blackId: userId }],
+      },
+      select: {
+        id: true,
+        whiteId: true,
+        blackId: true
       },
     });
 
-    if (!game) return; // Nothing happens because user isnt playing
+    if (!game) {
+      return null;
+    }
 
-    const winnerId = game.whiteId === userId ? game.blackId : game.whiteId;
-    const resultString = game.whiteId === userId ? 'black_win' : 'white_win';
+    const now = new Date();
+    const isWhite = game.whiteId === userId;
 
-    // 'Many' like updateMany, deleteMany... allows us to use '.count'
     const updateResult = await this.prisma.game.updateMany({
-      where: { id: game.id, result: 'ongoing' },
-      data: { result: resultString },
+      where: {
+        id: game.id,
+        result: 'ongoing',
+        ...(isWhite // Here we use spread operator to handle who dced in the request where
+          ? { whiteDisconnectedAt: null }
+          : { blackDisconnectedAt: null }),
+      },
+      data: {
+        ...(isWhite
+          ? { whiteDisconnectedAt: now }
+          : { blackDisconnectedAt: now }),
+      },
     });
 
-    if (updateResult.count === 0) return null; // Race condition lost
+    if (updateResult.count === 0) {
+      return null;
+    }
 
+    this.logger.log(`Player disconnected gameId=${game.id} userId=${userId}`);
+
+    return {
+      gameId: game.id,
+      disconnectedPlayerId: userId,
+    };
+  }
+
+  /*
+  It acts as the ultimate arbiter by linking your chess engine to Prisma,
+  it validates the legality of the move, determines whether the game has ended (checkmate/stalemate),
+  and archives the complete history (FEN and UCI) in the database.
+*/
+
+  async playMove(gameId: number, uciMove: string) {
+    const game = await this.prisma.game.findUnique({
+      where: { id: gameId },
+    });
+
+    if (!game) throw new BadRequestException('Game not found');
+    if (game.result !== 'ongoing')
+      throw new BadRequestException('Game is over.');
+
+    const currentFEN = game.fen[game.fen.length - 1];
+    const gameState = FENToGameState(currentFEN);
+    const moveAction = UCIToMove(uciMove);
+    const response = processMove(gameState, moveAction);
+
+    if (response.status === 'invalid') {
+      throw new BadRequestException('ilegal move');
+    }
+
+    let newResult = 'ongoing';
+    if (response.status === 'mate') {
+      newResult = gameState.turn === 'w' ? 'white_win' : 'black_win';
+    } else if (response.status === 'stalemate') {
+      newResult = 'draw';
+    }
+
+    await this.prisma.game.update({
+      where: { id: gameId },
+      data: {
+        fen: { push: response.fen },
+        moves: { push: response.uci },
+        result: newResult,
+      },
+    });
     this.logger.log(
-      `Forfeit win in gameId=${game.id} winnerId=${winnerId} loserId=${userId}`,
+      `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
-
-    return { gameId: game.id, winnerId, loserId: userId };
+    return response;
   }
 }

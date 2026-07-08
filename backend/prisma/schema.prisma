@@ -83,9 +83,9 @@ model User {
   refreshTokens      RefreshToken[]
   verificationTokens VerificationToken[]
 
-  friend1     Friendship[] @relation("Friend1")
-  friend2     Friendship[] @relation("Friend2")
-  friendsSent Friendship[] @relation("Requester")
+  friend1         Friendship[] @relation("Friend1")
+  friend2         Friendship[] @relation("Friend2")
+  friendsSent     Friendship[] @relation("Requester")
   friendsReceived Friendship[] @relation("Receiver")
 }
 
@@ -135,6 +135,19 @@ model VerificationToken {
 //   CANCELED
 // }
 
+enum Color {
+  WHITE
+  BLACK
+}
+
+enum GameStatus {
+  ACTIVE
+  WHITE_DISCONNECTED
+  BLACK_DISCONNECTED
+  ABANDONED
+  FINISHED
+}
+
 model Game {
   id Int @id @default(autoincrement())
 
@@ -151,16 +164,33 @@ model Game {
   // "ongoing" | "white_win" | "black_win" | "draw" | "canceled"
   result String
   // result GameResult @default(ONGOING)
-  
+
   //we could use prisma enum as for the validation token earlier
 
   // each fen represent a board (pieces, castles, enpassant, ply, turns etc ...) so we can have a full game history collectionning the fen
-  fen       String[]
+  fen   String[]
   // each turn we ask our back to validate a move, sent as UCI protocal "e2e4" we can store it too, but it's optional (for game analysis maybe ?)
-  moves     String[]
+  moves String[]
   // timeControl Int? -> blitz, classical ...
   // durationSecs Int?
+
+  // Timings
+  initialTimeSecs Int // Match duration
+  whiteTimeMs     Int // Time left for white
+  blackTimeMs     Int
+
+  activeColor   Color // WHITE, BLACK
+  turnStartedAt DateTime
+
+  // Disconnection
+  status              GameStatus @default(ACTIVE) // ACTIVE, WHITE_DISCONNECTED, BLACK_DISCONNECTED, ABANDONED, FINISHED
+  gracePeriodSecs     Int        @default(30) // 30s to forfeit
+  whiteDisconnectedAt DateTime?
+  blackDisconnectedAt DateTime?
+  forfeitAt           DateTime?
+
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // to preshot the friend feature in user management
@@ -176,12 +206,12 @@ model Friendship {
   requesterId Int
   requester   User @relation("Requester", fields: [requesterId], references: [id], onDelete: Cascade)
 
-  receiverId  Int
-  receiver    User   @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  receiverId Int
+  receiver   User @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
 
   status String // "pending" | "accepted"
 
   // @@unique Makes possible to catch e.code === 'P2002'
   // using friend1 and friend2 for (min, max) -> handle UNIQUE
-  @@unique([friend1Id, friend2Id]) 
+  @@unique([friend1Id, friend2Id])
 }

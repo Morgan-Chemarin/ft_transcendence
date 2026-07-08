@@ -1,12 +1,13 @@
 
 TERM = terminator
 
+# ============================================================
+#  PROD stack  (docker-compose.yml)
+# ============================================================
 COMPOSE     = docker compose -f docker-compose.yml
 COMPOSE_DEV = docker compose -f docker-compose.dev.yml
 
 all: up
-
-# --- Prod ---
 
 # start the prod stack (build + run in background)
 up:
@@ -16,39 +17,12 @@ up:
 down:
 	$(COMPOSE) down
 
+# quick restart — keeps volumes (DB) and images
 # rebuild + restart the prod stack without losing data (down then up)
 # usage: after changing code / a Dockerfile, reload without starting from scratch
 re: down up
 
-# using make dev gives Vite hotreload and wasm prebuilt
-dev:
-	docker compose -f docker-compose.dev.yml up --build -d
-	$(MAKE) migrate
-
-dev-down:
-	docker compose -f docker-compose.dev.yml down
-
-# this do not erase db or wasm
-dev-re:
-	docker compose -f docker-compose.dev.yml up --build -d
-	$(MAKE) migrate
-
-# total clean : containers, volumes (db and wasm)
-dev-fclean:
-	docker compose -f docker-compose.dev.yml down -v
-	docker compose -f docker-compose.dev.yml up --build -d
-	$(MAKE) migrate
-
-status:
-	docker compose ps
-	docker compose ps -a
-
-logs:
-	docker compose logs -f
-
-build:
-	docker compose build --no-cache
-
+# remove containers + networks + orphans. Volumes and images are KEPT.
 clean:
 	$(COMPOSE) down -v --remove-orphans
 
@@ -57,19 +31,17 @@ clean:
 fclean:
 	$(COMPOSE) down -v --rmi all --remove-orphans
 
-# show the state of the prod containers (up / exited / restarting...)
-status:
-	$(COMPOSE) ps -a
-
-# follow the logs of all prod containers live
-logs:
-	$(COMPOSE) logs -f
+# full rebuild from scratch.
+fclean-re: fclean
+	$(MAKE) up
 
 # rebuild prod images without cache (useful after a Dockerfile change or a dependency not updating)
 build:
 	$(COMPOSE) build --no-cache
 
-# --- Dev ---
+# ============================================================
+#  DEV stack  (docker-compose.dev.yml) — Vite hot-reload, wasm prebuilt
+# ============================================================
 
 # start the dev stack (Vite hot-reload + prebuilt wasm) and apply Prisma migrations
 dev:
@@ -106,13 +78,37 @@ dev-logs:
 dev-build:
 	$(COMPOSE_DEV) build --no-cache
 
+# ============================================================
+#  Cross-stack / misc
+# ============================================================
+
+# destroy BOTH stacks (dev + prod): containers, volumes, orphans. Images are KEPT
+# so the next `make` rebuilds from cache. Re-ups nothing.
+# Use before switching stacks, e.g. `make nuke && make`.
+nuke:
+	$(COMPOSE) -f docker-compose.dev.yml down -v --remove-orphans
+	$(COMPOSE) down -v --remove-orphans
+
+# show the state of the prod containers (up / exited / restarting...)
+status:
+	$(COMPOSE) ps -a
+
+# follow the logs of all prod containers live
+logs:
+	$(COMPOSE) logs -f
+
 # open an interactive shell in container <name>, e.g. make shell-backend
 shell-%:
 	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
 
 # --- Prisma ------
 
-# open Prisma Studio (db GUI) at http://localhost:5555
+# Regenerate the Prisma client ON THE HOST, for tsc / the IDE outside containers.
+# (Inside containers it is already done at build time via backend/Dockerfile, and
+#  `prisma migrate dev` re-runs it on its own — this target is host-only.)
+prisma-generate:
+	cd backend && npx prisma generate
+
 check-db:
 	xdg-open http://localhost:5555 >/dev/null 2>&1 &
 	$(COMPOSE_DEV) --profile tools up studio
@@ -120,6 +116,11 @@ check-db:
 # apply already created Prisma migrations (run after dev-fclean, db-reset, or in prod after a pull)
 migrate:
 	$(COMPOSE_DEV) exec backend npx prisma migrate deploy
+
+# Seeds a verified test user (test@test.com / Test1234!) so you can log in without
+# going through the email-verification flow. Idempotent — safe to re-run.
+seed:
+	$(COMPOSE) -f docker-compose.dev.yml exec backend node prisma/seed.js
 
 # run when prisma/schema.prisma is modified: creates a new migration.
 migrate-dev:
@@ -133,11 +134,11 @@ db-shell:
 # \dT             # -> enum type "GameStatus"
 # \q              # quit
 
-
 # full reset of the dev db (drop + remigrate via Prisma): data lost
 db-reset:
 	$(COMPOSE_DEV) exec backend npx prisma migrate reset --force
 
-.PHONY: migrate migrate-dev db-shell db-reset check-db all up down re dev dev-down dev-re \\
-		dev-fclean status logs build clean fclean shell-% dev-clean dev-status dev-logs dev-build
-       
+.PHONY: all up down re clean fclean fclean-re build build-% \
+	dev dev-down dev-re dev-clean dev-fclean dev-fclean-re dev-build-% \
+	nuke status logs shell-% \
+	prisma-generate seed migrate migrate-dev db-shell db-reset check-db

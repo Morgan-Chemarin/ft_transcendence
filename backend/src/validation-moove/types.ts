@@ -46,4 +46,10 @@ export interface GameState
 	fullMoveClock: number;
 }
 
+export interface MoveResponse {
+	fen: string;
+	uci: string;
+	status: 'valid' | 'invalid' | 'check' | 'mate' | 'stalemate';
+}
+
 export type Board = (Piece | null)[][];
