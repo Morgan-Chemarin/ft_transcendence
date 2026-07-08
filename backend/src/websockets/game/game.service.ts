@@ -35,6 +35,11 @@ export class GameService {
           result: 'ongoing',
           fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'],
           moves: [],
+          initialTimeSecs: 600, // 10 minutes
+          whiteTimeMs: 600000, // 600 * 1000
+          blackTimeMs: 600000,
+          activeColor: 'WHITE',
+          turnStartedAt: new Date(),
         },
       });
 
@@ -98,7 +103,7 @@ export class GameService {
     return { gameId: game.id, winnerId, loserId: userId };
   }
 
-/*
+  /*
   It acts as the ultimate arbiter by linking your chess engine to Prisma,
   it validates the legality of the move, determines whether the game has ended (checkmate/stalemate),
   and archives the complete history (FEN and UCI) in the database.
@@ -110,7 +115,8 @@ export class GameService {
     });
 
     if (!game) throw new BadRequestException('Game not found');
-    if (game.result !== 'ongoing') throw new BadRequestException('Game is over.');
+    if (game.result !== 'ongoing')
+      throw new BadRequestException('Game is over.');
 
     const currentFEN = game.fen[game.fen.length - 1];
     const gameState = FENToGameState(currentFEN);
@@ -136,7 +142,9 @@ export class GameService {
         result: newResult,
       },
     });
-    this.logger.log(`Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`);
+    this.logger.log(
+      `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
+    );
     return response;
   }
 }
