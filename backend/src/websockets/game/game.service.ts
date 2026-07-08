@@ -11,21 +11,22 @@ export class GameService {
 
   async createMatch(requesterId: number, receiverId: number) {
     return await this.prisma.$transaction(async (tx) => {
-      const users = await tx.user.findMany({
-        where: { id: { in: [requesterId, receiverId] } },
-        select: { id: true, activity: true, username: true },
+      const updated = await tx.user.updateMany({
+        where: {
+          id: {
+            in: [requesterId, receiverId],
+          },
+          activity: {
+            not: 'IN_GAME',
+          },
+        },
+        data: {
+          activity: 'IN_GAME',
+        },
       });
 
-      if (users.length !== 2) {
-        throw new BadRequestException('User not found');
-      }
-
-      for (const user of users) {
-        if (user.activity === 'IN_GAME') {
-          throw new BadRequestException(
-            'Player ' + user.username + ' is already in a game',
-          );
-        }
+      if (updated.count !== 2) { // Race condition 2nd user rollback
+        throw new BadRequestException('One player is already in a game');
       }
 
       const game = await tx.game.create({
@@ -36,11 +37,6 @@ export class GameService {
           fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'],
           moves: [],
         },
-      });
-
-      await tx.user.updateMany({
-        where: { id: { in: [requesterId, receiverId] } },
-        data: { activity: 'IN_GAME' },
       });
 
       this.logger.log(
@@ -98,7 +94,7 @@ export class GameService {
     return { gameId: game.id, winnerId, loserId: userId };
   }
 
-/*
+  /*
   It acts as the ultimate arbiter by linking your chess engine to Prisma,
   it validates the legality of the move, determines whether the game has ended (checkmate/stalemate),
   and archives the complete history (FEN and UCI) in the database.
@@ -110,7 +106,8 @@ export class GameService {
     });
 
     if (!game) throw new BadRequestException('Game not found');
-    if (game.result !== 'ongoing') throw new BadRequestException('Game is over.');
+    if (game.result !== 'ongoing')
+      throw new BadRequestException('Game is over.');
 
     const currentFEN = game.fen[game.fen.length - 1];
     const gameState = FENToGameState(currentFEN);
@@ -136,7 +133,9 @@ export class GameService {
         result: newResult,
       },
     });
-    this.logger.log(`Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`);
+    this.logger.log(
+      `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
+    );
     return response;
   }
 }
