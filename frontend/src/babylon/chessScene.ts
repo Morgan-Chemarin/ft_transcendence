@@ -114,6 +114,19 @@ async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
   return pieceMap;
 }
 
+export function createRing(name: string, sq: string, rgb: [number, number, number], scene: Scene, diameter = 0.75): Mesh {
+  const x = sq.charCodeAt(0) - 96;
+  const z = parseInt(sq[1]);
+  const ring = MeshBuilder.CreateTorus(name, { diameter, thickness: 0.05, tessellation: 40 }, scene);
+  ring.position = new Vector3(x, 0.12, z);
+  ring.isPickable = false;
+  const mat = new StandardMaterial(`${name}_mat`, scene);
+  mat.emissiveColor = new Color3(...rgb);
+  mat.disableLighting = true;
+  ring.material = mat;
+  return ring;
+}
+
 // Déplace une pièce visuellement et met à jour la map
 export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>, scene?: Scene): void {
   const mesh = pieceMap.get(from);
@@ -146,10 +159,14 @@ function setupClickHandler(
   onSelect: (pos: [number, number], isPiece: boolean) => void
 ): () => void {
   let downX = 0, downY = 0;
-  const onDown = (e: PointerEvent) => { downX = e.clientX; downY = e.clientY; };
+  const onDown = (e: PointerEvent) => {
+    if (e.button !== 0) { e.preventDefault(); e.stopPropagation(); return; }
+    downX = e.clientX; downY = e.clientY;
+  };
   canvas.addEventListener("pointerdown", onDown);
 
   const handler = (evt: MouseEvent) => {
+    if (evt.button !== 0) return;
     const dx = evt.clientX - downX, dy = evt.clientY - downY;
     if (dx * dx + dy * dy > 25) return; // ignore si drag > 5px
     const pick = scene.pick(evt.offsetX, evt.offsetY);
@@ -174,10 +191,13 @@ function setupClickHandler(
       onSelect([found.position.x, found.position.z], isPiece);
   };
 
+  const onContextMenu = (e: Event) => e.preventDefault();
   canvas.addEventListener("click", handler);
+  canvas.addEventListener("contextmenu", onContextMenu);
   return () => {
     canvas.removeEventListener("click", handler);
     canvas.removeEventListener("pointerdown", onDown);
+    canvas.removeEventListener("contextmenu", onContextMenu);
   };
 }
 
@@ -217,11 +237,13 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement, playerIsWhite: boo
   const startAlpha = playerIsWhite ? 3 * Math.PI / 2 : Math.PI / 2;
   const camera = new ArcRotateCamera("cam", startAlpha, 0.66, 11, new Vector3(4.5, 0, 4.5), scene);
   camera.wheelPrecision = 100;
+  camera.panningSensibility = 0;
   camera.upperBetaLimit = Math.PI / 2;
   camera.lowerRadiusLimit = 7;
   camera.upperRadiusLimit = 20;
   camera.attachControl(canvas, true);
   (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
+  if (camera.inputs.attached["keyboard"]) camera.inputs.remove(camera.inputs.attached["keyboard"]);
   return () => {
     const targetAlpha = startAlpha;
     let diff = (camera.alpha - targetAlpha) % (2 * Math.PI);
@@ -259,14 +281,7 @@ function setupClickDispatcher(
   const setHighlight = (root: Mesh, sq: string) => {
     clearHighlight();
     const diameter = root.metadata?.type === "K" ? 0.9 : 0.75;
-    const ring = MeshBuilder.CreateTorus("hl_ring", { diameter, thickness: 0.05, tessellation: 40 }, scene);
-    ring.position = new Vector3(root.position.x, 0.12, root.position.z);
-    ring.isPickable = false;
-    const ringMat = new StandardMaterial("hl_ringMat", scene);
-    ringMat.emissiveColor = Color3.White();
-    ringMat.disableLighting = true;
-    ring.material = ringMat;
-    hlRing = ring;
+    hlRing = createRing("hl_ring", sq, [1, 1, 1], scene, diameter);
     const tile = scene.getMeshByName(`tile_${sq[1]}_${sq.charCodeAt(0) - 96}`) as Mesh | null;
     if (tile && tile.material instanceof StandardMaterial) {
       hlTileOrigMat = tile.material;
@@ -348,6 +363,7 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     pieceMap.get(sq)?.dispose();
     pieceMap.delete(sq);
     const { root, yOffset } = await loadPiece(sq, pieceCode, scene);
+    if (scene.isDisposed) { root.dispose(); return; }
     root.position = new Vector3(sq.charCodeAt(0) - 96, yOffset, parseInt(sq[1]));
     pieceMap.set(sq, root);
   };

@@ -1,10 +1,14 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
-import { StatusGateway } from './status.gateway';
+import { ConnectionGateway } from './connection/connection.gateway';
 import { PrismaModule } from '../prisma/prisma.module';
+import { PresenceService } from './connection/presence.service';
+import { GameGateway } from './game/game.gateway';
+import { GameService } from './game/game.service';
 
 @Module({
-  imports: [PrismaModule, JwtModule.register({})], 
-  providers: [StatusGateway],
+  imports: [PrismaModule, JwtModule.register({})],
+  providers: [ConnectionGateway, PresenceService, GameGateway, GameService],
+  exports: [PresenceService, GameService],
 })
 export class WebsocketsModule {}

@@ -4,9 +4,9 @@
 
 @baseUrl        = http://localhost:3000
 @contentType    = Content-Type: application/json
-@testEmail      = seet@seet.com
+@testEmail      = syj@syj.com
 @testPassword   = password
-@testUsername   = Seet
+@testUsername   = syj
 
 
 ### ── 1. REGISTER ────────────────────────────────────────────
@@ -30,7 +30,7 @@ POST {{baseUrl}}/auth/verify-email
 {{contentType}}
 
 {
-  "token": "2dee03442b0408fa0057a3fc4c6fde688f47e86f66aebc24501cc16e6f656032"
+  "token": "ad2a7d94fdb1cf9baddfece7932b1ff7e12aa67e13685d6c866ff910a91d63be"
 }
 
 

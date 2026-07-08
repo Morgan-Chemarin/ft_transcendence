@@ -7,13 +7,16 @@ import {
   UnauthorizedException,
   Get,
   HttpCode,
+  UseGuards,
 } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
 import type { Response, Request } from 'express';
 import { AuthService } from './auth.service';
+import type { GoogleProfile } from './strategy/google.strategy';
 import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { ConfigService } from '@nestjs/config';
-import { Public } from './public.decorator';
+import { Public } from '../common/decorators/public-decorator';
 // Importing the interface forces TS to load the declaration merging
 import './interfaces/auth-request.interface';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -24,7 +27,13 @@ export class AuthController {
   constructor(
     private authService: AuthService,
     private configService: ConfigService,
-  ) {}
+  ) { }
+
+  @Get('me')
+  async me(@Req() req: Request) {
+    console.log('user:', req.user);
+    return { user: req.user };
+  }
 
   @Public() // No JWT needed
   @Post('register')
@@ -64,9 +73,7 @@ export class AuthController {
     /* Authenticate and get both tokens (Access for Auth, Refresh for persistence) */
     const result = await this.authService.login(dto);
 
-    const duration = this.configService.get(
-      'JWT_REFRESH_EXPIRATION_WITHOUT_UNIT',
-    );
+    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
     /* The refresh token is stored in a cookie. */
     /* httpOnly: true -> Prevents JS from reading this cookie, blocking XSS based attacks. */
     /* sameSite: 'strict' -> Ensures the cookie is only sent for requests to our domain, blocking CSRF. */
@@ -97,40 +104,62 @@ export class AuthController {
     }
 
     /* The service verifies the token, rotates it for security, abd returns new tokens */
-    const tokens = await this.authService.refreshToken(refreshToken);
+    try {
+      const tokens = await this.authService.refreshToken(refreshToken);
+      const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
+
+      /* Update cookie with the new refresh token */
+      res.cookie('refreshToken', tokens.refreshToken, {
+        httpOnly: true,
+        sameSite: 'strict',
+        maxAge: (duration as number) * 24 * 60 * 60 * 1000,
+      });
+      return { accessToken: tokens.accessToken };
+    } catch (error) {
+      res.clearCookie('refreshToken');
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+  }
+
+  @Public()
+  @Get('google')
+  @UseGuards(AuthGuard('google'))
+  googleAuth() { }
+
+  @Public()
+  @Get('google/callback')
+  @UseGuards(AuthGuard('google'))
+  async googleCallback(@Req() req: Request, @Res() res: Response) {
+    const googleUser = req.user as unknown as GoogleProfile;
+    const user = await this.authService.validateGoogleUser(googleUser);
+    const tokens = await this.authService.issueSession(user.id, user.email || '');
 
     const duration = this.configService.get(
       'JWT_REFRESH_EXPIRATION_WITHOUT_UNIT',
     );
-    /* Update cookie with the new refresh token */
     res.cookie('refreshToken', tokens.refreshToken, {
       httpOnly: true,
-      sameSite: 'strict',
+      sameSite: 'lax',
       maxAge: (duration as number) * 24 * 60 * 60 * 1000,
     });
 
-    return { accessToken: tokens.accessToken };
+    const rawUrl = this.configService.get<string>('FRONTEND_URL') || 'localhost:5173';
+    const frontendUrl = rawUrl.startsWith('http') ? rawUrl : `http://${rawUrl}`;
+    res.redirect(`${frontendUrl}/?oauth=success`);
   }
 
-  @Get('me')
-  async me(@Req() req: Request) {
-    console.log('user:', req.user);
-    return { user: req.user };
-  }
-
+  @Public() // User haven´t his new accessToken
   @Post('logout')
   @HttpCode(200)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    if (!req.user) {
-      throw new UnauthorizedException('User not authenticated');
-    }
-
     const refreshToken = req.cookies?.refreshToken;
 
-    await this.authService.logoutDevice(req.user.id, refreshToken || '');
+    if (refreshToken) {
+      await this.authService.logoutDevice(refreshToken);
+    }
 
     res.clearCookie('refreshToken');
-    return { message: `See you soon, ${req.user.username}!` };
+    return { message: `See you soon !` };
   }
 
   @Post('logout-all')
