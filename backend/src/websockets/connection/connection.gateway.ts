@@ -93,8 +93,8 @@ export class ConnectionGateway
 
           this.server.to(roomId).emit('game_over', {
             reason: 'opponent_disconnected',
-            winnerId: res.winnerId,
-            loserId: res.loserId,
+            // winnerId: res.winnerId,
+            // loserId: res.loserId,
           });
 
           this.server.in(roomId).socketsLeave(roomId);
