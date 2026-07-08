@@ -27,7 +27,7 @@ export class AuthController {
   constructor(
     private authService: AuthService,
     private configService: ConfigService,
-  ) { }
+  ) {}
 
   @Get('me')
   async me(@Req() req: Request) {
@@ -124,7 +124,7 @@ export class AuthController {
   @Public()
   @Get('google')
   @UseGuards(AuthGuard('google'))
-  googleAuth() { }
+  googleAuth() {}
 
   @Public()
   @Get('google/callback')
@@ -132,18 +132,20 @@ export class AuthController {
   async googleCallback(@Req() req: Request, @Res() res: Response) {
     const googleUser = req.user as unknown as GoogleProfile;
     const user = await this.authService.validateGoogleUser(googleUser);
-    const tokens = await this.authService.issueSession(user.id, user.email || '');
-
-    const duration = this.configService.get(
-      'JWT_REFRESH_EXPIRATION_WITHOUT_UNIT',
+    const tokens = await this.authService.issueSession(
+      user.id,
+      user.email || '',
     );
+
+    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
     res.cookie('refreshToken', tokens.refreshToken, {
       httpOnly: true,
       sameSite: 'lax',
       maxAge: (duration as number) * 24 * 60 * 60 * 1000,
     });
 
-    const rawUrl = this.configService.get<string>('FRONTEND_URL') || 'localhost:5173';
+    const rawUrl =
+      this.configService.get<string>('FRONTEND_URL') || 'localhost:5173';
     const frontendUrl = rawUrl.startsWith('http') ? rawUrl : `http://${rawUrl}`;
     res.redirect(`${frontendUrl}/?oauth=success`);
   }
