@@ -86,7 +86,7 @@ dev-build:
 # so the next `make` rebuilds from cache. Re-ups nothing.
 # Use before switching stacks, e.g. `make nuke && make`.
 nuke:
-	$(COMPOSE) -f docker-compose.dev.yml down -v --remove-orphans
+	$(COMPOSE_DEV) down -v --remove-orphans
 	$(COMPOSE) down -v --remove-orphans
 
 # show the state of the prod containers (up / exited / restarting...)
