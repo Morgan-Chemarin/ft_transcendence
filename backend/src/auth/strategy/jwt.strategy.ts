@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { JwtUserPayload } from '../interfaces/auth-request.interface';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -23,7 +24,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   // This method is automatically called if the token signature is valid and not expired
-  async validate(payload: { sub: number; email: string }) {
+  async validate(payload: { sub: number; email: string }): Promise<JwtUserPayload> {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
     });
