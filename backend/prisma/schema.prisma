@@ -50,15 +50,16 @@ enum Activity {
 }
 
 model User {
-  id            Int      @id @default(autoincrement())
-  username      String   @unique
-  email         String?  @unique // nullable : we do not delete our user, we anonymize it if requested : so email field must be nullable
-  passwordHash  String?
-  emailVerified Boolean  @default(false)
-  anonymized    Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
-  createdAt     DateTime @default(now())
-  avatarUrl     String   @default("default_avatar.png")
-  status        Status   @default(OFFLINE) // ONLINE, OFFLINE
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  email        String?  @unique // nullable : we do not delete our user, we anonymize it if requested : so email field must be nullable
+  passwordHash String?
+  googleId     String?  @unique
+  emailVerified Boolean @default(false)
+  anonymized   Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
+  createdAt    DateTime @default(now())
+  avatarUrl    String   @default("default_avatar.png")
+  status       String   @default("offline")            // ONLINE, OFFLINE
 
   activity Activity @default(AVAILABLE) // AVAILABLE, IN_QUEUE, IN_GAME
 

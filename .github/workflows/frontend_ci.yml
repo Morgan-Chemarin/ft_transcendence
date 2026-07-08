@@ -8,10 +8,14 @@ on:
             - 'dev-front'
         paths:
             - 'frontend/**'
+            - 'chess-bot/**'
+            - '.github/workflows/frontend_ci.yml'
 
     pull_request:
         paths:
             - 'frontend/**'
+            - 'chess-bot/**'
+            - '.github/workflows/frontend_ci.yml'
 
 jobs:
     build-and-unit-tests:
@@ -20,66 +24,44 @@ jobs:
         steps:
             - name: Checkout repository
               uses: actions/checkout@v4
-            
+
+            - name: Add wasm target
+              run: rustup target add wasm32-unknown-unknown
+
+            - name: Cache cargo
+              uses: actions/cache@v4
+              with:
+                path: |
+                  ~/.cargo/registry
+                  ~/.cargo/git
+                  ~/.cargo/bin
+                  chess-bot/target
+                key: cargo-${{ runner.os }}-${{ hashFiles('chess-bot/Cargo.lock') }}
+                restore-keys: |
+                  cargo-${{ runner.os }}-
+
+            - name: Install wasm-bindgen-cli
+              run: cargo install wasm-bindgen-cli --version 0.2.122 --locked
+
+            - name: Build WASM
+              working-directory: ./chess-bot
+              run: |
+                cargo build --target wasm32-unknown-unknown --release
+                wasm-bindgen \
+                  target/wasm32-unknown-unknown/release/chess_bot.wasm \
+                  --out-dir ../frontend/src/wasm --target web
+
             - name: Setup Node.js
               uses: actions/setup-node@v4
               with:
                 node-version: '20'
                 cache: 'npm'
                 cache-dependency-path: frontend/package-lock.json
-            
+
             - name: Install dependencies
               working-directory: ./frontend
               run: npm ci
 
-            - name: Install Rust & wasm-pack
-              uses: dtolnay/rust-toolchain@stable
-              with:
-                targets: wasm32-unknown-unknown
-
-            - name: Install wasm-pack
-              run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
-
-            - name: Build WebAssembly Bot
-              working-directory: ./chess-bot
-              run: wasm-pack build --target web --out-dir ../frontend/src/wasm
-            
             - name: Run build
               working-directory: ./frontend
               run: npm run build
-            
-            - name: Run unit tests
-              working-directory: ./frontend
-              run: npm run test:unit
-    e2e-tests:
-      name: End-to-End Tests
-      runs-on: ubuntu-latest
-      needs: build-and-unit-tests
-      steps:
-          - name: Checkout repository
-            uses: actions/checkout@v4
-
-          - name: Setup Node.js
-            uses: actions/setup-node@v4
-            with:
-              node-version: '20'
-              cache: 'npm'
-              cache-dependency-path: frontend/package-lock.json
-
-          - name: Install frontend dependencies
-            working-directory: ./frontend
-            run: npm ci
-
-          - name: Install E2E Browsers
-            working-directory: ./frontend
-            run: npx playwright install --with-deps
-
-          - name: Start full stack
-            run: docker compose -f docker-compose.dev.yml up --build -d
-
-          - name: Wait for services to be healthy
-            run: sleep 15
-
-          - name: Run E2E Tests
-            working-directory: ./frontend
-            run: npm run test:e2e

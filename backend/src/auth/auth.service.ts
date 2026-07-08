@@ -331,6 +331,74 @@ export class AuthService {
     );
   }
 
+  async validateGoogleUser(googleUser: {
+    googleId: string;
+    email: string;
+    name: string;
+  }) {
+    const byGoogleId = await this.prisma.user.findUnique({
+      where: { googleId: googleUser.googleId },
+    });
+    if (byGoogleId) {
+      if (byGoogleId.anonymized) {
+        throw new ForbiddenException('This account has been deleted.');
+      }
+      return byGoogleId;
+    }
+
+    if (googleUser.email) {
+      const byEmail = await this.prisma.user.findUnique({
+        where: { email: googleUser.email },
+      });
+      if (byEmail) {
+        if (byEmail.anonymized) {
+          throw new ForbiddenException('This account has been deleted.');
+        }
+        return this.prisma.user.update({
+          where: { id: byEmail.id },
+          data: { googleId: googleUser.googleId, emailVerified: true },
+        });
+      }
+    }
+
+    const username = await this.generateUniqueUsername(
+      googleUser.email,
+      googleUser.name,
+    );
+    return this.prisma.user.create({
+      data: {
+        googleId: googleUser.googleId,
+        email: googleUser.email,
+        username,
+        emailVerified: true,
+      },
+    });
+  }
+
+  async issueSession(userId: number, email: string) {
+    const tokens = await this.generateTokens(userId, email);
+    await this.saveRefreshToken(userId, tokens.refreshToken);
+    return tokens;
+  }
+
+  private async generateUniqueUsername(
+    email: string,
+    name?: string,
+  ): Promise<string> {
+    const raw = (name?.replace(/\s+/g, '') || email.split('@')[0] || 'player')
+      .replace(/[^a-zA-Z0-9_]/g, '')
+      .slice(0, 20);
+    const base = raw.length >= 3 ? raw : `${raw}player`.slice(0, 20);
+
+    let candidate = base;
+    let suffix = 0;
+    while (await this.prisma.user.findUnique({ where: { username: candidate } })) {
+      suffix += 1;
+      candidate = `${base}_${suffix}`;
+    }
+    return candidate;
+  }
+
   // -- GENERATE TOKENS --
   /* 'private' - This method can only be called from within this class.
   It's an internal helper, not part of the public API. */

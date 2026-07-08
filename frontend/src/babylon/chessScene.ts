@@ -159,10 +159,14 @@ function setupClickHandler(
   onSelect: (pos: [number, number], isPiece: boolean) => void
 ): () => void {
   let downX = 0, downY = 0;
-  const onDown = (e: PointerEvent) => { downX = e.clientX; downY = e.clientY; };
+  const onDown = (e: PointerEvent) => {
+    if (e.button !== 0) { e.preventDefault(); e.stopPropagation(); return; }
+    downX = e.clientX; downY = e.clientY;
+  };
   canvas.addEventListener("pointerdown", onDown);
 
   const handler = (evt: MouseEvent) => {
+    if (evt.button !== 0) return;
     const dx = evt.clientX - downX, dy = evt.clientY - downY;
     if (dx * dx + dy * dy > 25) return; // ignore si drag > 5px
     const pick = scene.pick(evt.offsetX, evt.offsetY);
@@ -187,10 +191,13 @@ function setupClickHandler(
       onSelect([found.position.x, found.position.z], isPiece);
   };
 
+  const onContextMenu = (e: Event) => e.preventDefault();
   canvas.addEventListener("click", handler);
+  canvas.addEventListener("contextmenu", onContextMenu);
   return () => {
     canvas.removeEventListener("click", handler);
     canvas.removeEventListener("pointerdown", onDown);
+    canvas.removeEventListener("contextmenu", onContextMenu);
   };
 }
 
@@ -230,11 +237,13 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement, playerIsWhite: boo
   const startAlpha = playerIsWhite ? 3 * Math.PI / 2 : Math.PI / 2;
   const camera = new ArcRotateCamera("cam", startAlpha, 0.66, 11, new Vector3(4.5, 0, 4.5), scene);
   camera.wheelPrecision = 100;
+  camera.panningSensibility = 0;
   camera.upperBetaLimit = Math.PI / 2;
   camera.lowerRadiusLimit = 7;
   camera.upperRadiusLimit = 20;
   camera.attachControl(canvas, true);
   (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
+  if (camera.inputs.attached["keyboard"]) camera.inputs.remove(camera.inputs.attached["keyboard"]);
   return () => {
     const targetAlpha = startAlpha;
     let diff = (camera.alpha - targetAlpha) % (2 * Math.PI);

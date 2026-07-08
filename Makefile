@@ -46,7 +46,6 @@ build:
 # start the dev stack (Vite hot-reload + prebuilt wasm) and apply Prisma migrations
 dev:
 	$(COMPOSE_DEV) up --build -d
-	$(MAKE) migrate
 
 # stop the dev stack, keeps volumes (db + wasm) intact
 dev-down:
@@ -66,7 +65,6 @@ dev-clean:
 dev-fclean:
 	$(COMPOSE_DEV) down -v --rmi all --remove-orphans
 	$(COMPOSE_DEV) up --build -d
-	$(MAKE) migrate
 
 # show the state of the dev containers
 dev-status:

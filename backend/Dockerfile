@@ -5,7 +5,7 @@ RUN npm install
 COPY . .
 RUN npx prisma generate
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma migrate deploy && node prisma/seed.js && npm run start:dev"]
+CMD ["sh", "-c", "npx prisma migrate deploy && npm run start:dev"]
 
 FROM node:26-alpine AS prod
 WORKDIR /app

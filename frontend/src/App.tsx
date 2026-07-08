@@ -2,15 +2,18 @@ import { Routes, Route, Navigate, useNavigate, useSearchParams } from "react-rou
 import { useAuth } from "./context/AuthContext";
 import { HomePage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { LoginPage } from "./pages/LoginPage";
-import { RegisterPage } from "./pages/RegisterPage";
+import { LoginPage } from "./pages/auth/LoginPage";
+import { RegisterPage } from "./pages/auth/RegisterPage";
 import { GamePage } from "./pages/GamePage";
 import { ProfilePage } from "./pages/ProfilePage";
-import { VerifyEmailPage } from "./pages/VerifyEmailPage";
-import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
-import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
+import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
+import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
+
+import { useRef } from "react";                 // TEST WS
+import { io, Socket } from "socket.io-client";  // TEST WS
 
 function PublicRoute({
   authed,
@@ -96,7 +99,6 @@ export function App(): JSX.Element {
                   navigate("/dashboard");
                 }}
                 onGoToRegister={() => navigate("/register")}
-                onPlayAsGuest={() => navigate("/dashboard")}
                 onGoToForgotPassword={() => navigate("/forgot")}
               />
             </PublicRoute>
@@ -128,12 +130,10 @@ export function App(): JSX.Element {
         <Route
           path="/reset-password"
           element={
-            <PublicRoute authed={authed}>
               <ResetPasswordPage
                 token={searchParams.get("token") ?? ""}
                 onPasswordChanged={() => navigate("/login")}
               />
-            </PublicRoute>
           }
         />
 

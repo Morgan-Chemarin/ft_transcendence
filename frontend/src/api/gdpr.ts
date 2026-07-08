@@ -15,6 +15,7 @@ export interface GameRecord {
 export interface MyData {
   exportedAt: string;
   user: {
+    id: any;
     username: string;
     email: string | null;
     anonymized: boolean;

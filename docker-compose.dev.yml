@@ -7,7 +7,7 @@ services:
       - "5432:5432"
     env_file: .env
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U user -d transcendence"]
       interval: 5s
@@ -36,9 +36,10 @@ services:
       - transcendence
     environment:
       DATABASE_URL: $DATABASE_URL
+    # mem_limit: 2g # After a crash at prisma generate on dev-front, adding this line solved the problem
+    # memswap_limit: 2g
 
-  # Prisma Studio — outil de debug DB, lancé à la demande via `make check-db`
-  # (profil "tools" : ne démarre pas avec un `up` normal)
+  # debug DB, use make check-db
   studio:
     container_name: prisma-studio
     profiles: ["tools"]

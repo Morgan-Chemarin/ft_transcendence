@@ -30,6 +30,10 @@ export interface ProfileResponse {
   avatarUrl?: string;
 }
 
+export interface AvatarResponse {
+  avatarUrl: string | null;
+}
+
 export async function register(
   username: string,
   email: string,
@@ -122,3 +126,17 @@ export async function fetchMyProfile(
 
   return (await res.json()) as ProfileResponse;
 }
+
+// Recuperer l'avatar d'un utilisateur
+// export async function fetchAvatar(userId: number): Promise<AvatarResponse> {
+//   const res = await fetch(`/users/${userId}/avatar`, {
+//     method: "GET",
+//     credentials: "include",
+//   });
+
+//   if (!res.ok) {
+//     throw new Error("Impossible de récupérer l'avatar");
+//   }
+
+//   return (await res.json()) as AvatarResponse;
+// }
