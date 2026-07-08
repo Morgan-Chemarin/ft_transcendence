@@ -79,6 +79,8 @@ export function useChessGame() {
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{ sq: string; isWhite: boolean } | null>(null);
   const [gameOver, setGameOver] = useState<string | null>(null);
+  const [checkmatePending, setCheckmatePending] = useState<{ loserIsWhite: boolean; result: string } | null>(null);
+  const [gameEnding, setGameEnding] = useState(false);
   const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(null);
 
   const clearHintHighlight = () => {
@@ -109,6 +111,23 @@ export function useChessGame() {
     const playerColor = playerIsWhite ? "w" : "b";
     const fen = boardToFen(boardRef.current, playerColor, castlingRef.current, enPassantRef.current, halfmoveRef.current, fullmoveRef.current);
     hintWorkerRef.current.postMessage({ type: "move", fen } satisfies WorkerRequest);
+  };
+
+  const revealCheckmateButton = (loserIsWhite: boolean, result: string) => {
+    chessInitRef.current?.setEnabled(false);
+    setGameEnding(true);
+    setTimeout(() => {
+      if (chessInitRef.current && !chessInitRef.current.scene.isDisposed)
+        setCheckmatePending({ loserIsWhite, result });
+    }, 600);
+  };
+
+  const playCheckmate = () => {
+    if (!checkmatePending || !chessInitRef.current) return;
+    const { loserIsWhite, result } = checkmatePending;
+    setCheckmatePending(null);
+    triggerCheckmate(loserIsWhite, chessInitRef.current.pieceMap, chessInitRef.current.scene)
+      .then(() => setGameOver(result));
   };
 
   useEffect(() => {
@@ -179,10 +198,7 @@ export function useChessGame() {
 
         const result = checkKings(boardRef.current);
         if (result) {
-          const loserIsWhite = result.startsWith("Black");
-          ci.setEnabled(false);
-          triggerCheckmate(loserIsWhite, ci.pieceMap, ci.scene)
-            .then(() => setGameOver(result));
+          revealCheckmateButton(result.startsWith("Black"), result);
         } else {
           sendHintRequest();
         }
@@ -232,11 +248,7 @@ export function useChessGame() {
 
       const playerResult = checkKings(boardRef.current);
       if (playerResult) {
-        const loserIsWhite = playerResult.startsWith("Black");
-        chessInitRef.current?.setEnabled(false);
-        if (chessInitRef.current)
-          triggerCheckmate(loserIsWhite, chessInitRef.current.pieceMap, chessInitRef.current.scene)
-            .then(() => setGameOver(playerResult));
+        revealCheckmateButton(playerResult.startsWith("Black"), playerResult);
         return;
       }
 
@@ -320,6 +332,9 @@ export function useChessGame() {
     setCameraMoved,
     promotionPending,
     gameOver,
+    checkmatePending,
+    gameEnding,
+    playCheckmate,
     playerIsWhite,
     setPlayerIsWhite,
     onPromotionChoose,
