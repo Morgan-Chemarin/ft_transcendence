@@ -128,7 +128,7 @@ migrate-dev:
 
 # open an interactive psql session on the dev db
 db-shell:
-	$(COMPOSE_DEV) exec db psql -U user -d transcendence_db
+	$(COMPOSE_DEV) exec postgres psql -U user -d transcendence_db
 # In psql:
 # \dt             # -> tables users, games, moves
 # \dT             # -> enum type "GameStatus"
