@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { FcGoogle } from "react-icons/fc";
 import { login } from "../../api/auth";
 import type { User } from "../../context/AuthContext";
 
@@ -72,6 +73,23 @@ export function LoginPage({
         <AuthButton type="submit" disabled={loading}>
           {loading ? "Connexion..." : "Se connecter"}
         </AuthButton>
+
+        <div className="flex items-center gap-3 text-xs text-secondary-foreground">
+          <span className="h-px flex-1 bg-white/15" />
+          ou
+          <span className="h-px flex-1 bg-white/15" />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            window.location.href = "/auth/google";
+          }}
+          className="flex cursor-pointer w-full items-center justify-center gap-2 rounded-md border border-white/20 bg-white px-4 py-2 font-semibold text-slate-800 transition hover:opacity-90"
+        >
+          <FcGoogle size={18} />
+          Se connecter avec Google
+        </button>
 
         <div className="flex flex-wrap justify-center items-center justify-between text-sm">
           <button type="button" onClick={onGoToForgotPassword} className="text-secondary-foreground hover:text-white p-4">

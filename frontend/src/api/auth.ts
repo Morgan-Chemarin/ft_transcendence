@@ -107,27 +107,6 @@ export async function resetPassword(token: string, newPassword: string): Promise
   }
 }
 
-export async function completeOAuthLogin(): Promise<{ username: string } | null> {
-  const refreshRes = await fetch("/auth/refresh", {
-    method: "POST",
-    credentials: "include",
-  });
-  if (!refreshRes.ok) return null;
-  const { accessToken } = (await refreshRes.json()) as { accessToken: string };
-  localStorage.setItem("accessToken", accessToken);
-
-  const meRes = await fetch("/auth/me", {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    credentials: "include",
-  });
-  if (!meRes.ok) return null;
-  const { user } = (await meRes.json()) as {
-    user: { id: number; username: string };
-  };
-  localStorage.setItem("username", user.username);
-  return { username: user.username };
-}
-
 // Recuperer le profil du joueur connecte pour en faire un context
 export async function fetchMyProfile(
   accessToken: string,

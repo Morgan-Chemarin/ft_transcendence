@@ -14,7 +14,6 @@ import { NavBar } from "./components/NavBar";
 
 import { useRef } from "react";                 // TEST WS
 import { io, Socket } from "socket.io-client";  // TEST WS
-import { completeOAuthLogin } from "./api/auth";
 
 function PublicRoute({
   authed,
@@ -225,28 +224,3 @@ export function App(): JSX.Element {
     </div>
   );
 }
-
-// useEffect(() => {
-//     if (new URLSearchParams(window.location.search).get("oauth") !== "success") {
-//       return;
-//     }
-//     completeOAuthLogin().then((result) => {
-//       if (result) {
-//         setUsername(result.username);
-//         setAuthed(true);
-//         setView("game");
-//       }
-//       window.history.replaceState({}, "", "/");
-//     });
-//   }, []);
-
-//   useEffect(() => {
-//     if (new URLSearchParams(window.location.search).get("oauth") === "success") {
-//       return;
-//     }
-//     fetch("/auth/me", {
-//       credentials: "include",
-//     })
-//       .then((res) => setAuthed(res.ok))
-//       .catch(() => setAuthed(false));
-//   }, []);
