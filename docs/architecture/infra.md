@@ -16,13 +16,17 @@ The project runs as two Docker Compose stacks — **dev** (hot reload) and **pro
 | Command | What it does |
 |---|---|
 | `make dev` | Start the dev stack with hot reload on `localhost:5173` |
-| `make dev-re` | Tear down + rebuild dev from scratch (volumes included) |
+| `make dev-re` | Rebuild + restart dev, keeping volumes (db) |
 | `make` / `make re` | Start / rebuild the prod stack |
-| `make dev-down` / `make down` | Stop the containers |
+| `make dev-down` / `make down` | Stop one stack |
+| `make down-all` | Stop both stacks (keep volumes + images) |
+| `make nuke` | Destroy both stacks: containers + volumes (keep images) |
+| `make nuke-hard` | nuke + remove images + clear the build cache (full reset) |
 | `make logs` | Tail logs for the prod stack |
 
-> **After any change to `chess-bot/` or the Dockerfiles, use `make dev-re`, not `make dev`.**
-> The WASM artifact lives in a named Docker volume that Docker will not refresh on a simple rebuild — see the gotcha section below.
+> `make dev` always serves an up-to-date bot: the build recompiles the WASM when
+> `chess-bot/` changes, and the dev container re-syncs it on start. To fully reset
+> the Rust build cache, use `make nuke-hard`.
 
 ---
 
@@ -31,8 +35,7 @@ The project runs as two Docker Compose stacks — **dev** (hot reload) and **pro
 ```
 docker-compose.yml          prod stack
 docker-compose.dev.yml      dev stack (hot reload + named volume for WASM)
-frontend/Dockerfile.dev     2-stage: compile WASM → Vite dev server  (port 5173)
-frontend/Dockerfile.prod    2-stage: compile WASM → vite build + preview  (port 5173)
+frontend/Dockerfile         one file, targets: wasm-builder → node-base → dev / prod
 backend/Dockerfile          multi-stage: target=dev runs start:dev, target=prod builds + prunes
 chess-bot/                  Rust source for the chess engine, compiled to WASM inside the frontend image
 Makefile                    single entry point for all docker compose commands
@@ -47,7 +50,7 @@ frontend/vite.config.ts     Vite config — sets port 5173 for both dev server a
 
 - `npm run dev` runs `vite`, which serves with hot module replacement on **port 5173**
 - `./backend/src` and `./frontend/src` are bind-mounted into their containers so file changes are picked up instantly without rebuilding
-- The compiled WASM lives in a named Docker volume (`frontend_wasm`) mounted at `/app/src/wasm`. This protects it from the `./frontend/src` bind mount, which would otherwise shadow the entire `src/` folder and hide the WASM files that were baked into the image
+- The compiled WASM lives in a named Docker volume (`frontend_wasm`) mounted at `/app/src/wasm`. This protects it from the `./frontend/src` bind mount, which would otherwise shadow the entire `src/` folder and hide the WASM files baked into the image. The dev container re-copies the freshly built WASM into this volume on start, so it never goes stale (see The WASM Build)
 
 ### Prod (`docker-compose.yml`)
 
@@ -69,30 +72,37 @@ The chess engine (`chess-bot/`) is written in Rust and compiled to WebAssembly *
 Because the Dockerfile needs access to `chess-bot/` which lives outside `frontend/`, the **build context for the frontend service is the repo root (`.`)**, not `./frontend`. Teammates should not change this.
 
 ```
-# Dockerfile (Stage 1)
+# Dockerfile — wasm-builder stage (shared by dev and prod)
 COPY chess-bot/ .                             # copy Rust source
-RUN cargo build --target wasm32-unknown-unknown --release
-RUN wasm-bindgen ... --out-dir pkg --target web
+RUN --mount=type=cache,target=/app/target \
+    --mount=type=cache,target=/usr/local/cargo/registry \
+    cargo build --release --target wasm32-unknown-unknown \
+    && cp target/wasm32-unknown-unknown/release/chess_bot.wasm .
+RUN wasm-bindgen chess_bot.wasm --out-dir pkg --target web
 
-# Dockerfile (Stage 2)
+# Dockerfile — node-base stage
 COPY --from=wasm-builder /app/pkg ./src/wasm/ # copy compiled artefacts
 ```
 
 The generated files (`chess_bot.js`, `chess_bot_bg.wasm`, `chess_bot.d.ts`) land in `frontend/src/wasm/` inside the image and are imported by the web worker at runtime.
 
-**Image naming** — both compose files set explicit image names (`ft_transcendence-frontend-dev` / `ft_transcendence-frontend-prod`). Without this, Docker generates the same tag for both and whichever was built last wins, causing the wrong server mode (dev vs preview) to run.
+**Incremental builds** — `target/` and the cargo registry live in a BuildKit cache mount, so cargo only recompiles what changed (editing the bot rebuilds in seconds, not from scratch). The cache mount is *not* cleared by `--no-cache`; `make nuke-hard` (which runs `docker builder prune`) is the real hard reset.
 
-**wasm-bindgen version** — pinned to `0.2.101` in both Dockerfiles, matching `chess-bot/Cargo.lock`. If you bump `wasm-bindgen` in `Cargo.toml`:
+**One Dockerfile, two targets** — `frontend/Dockerfile` shares `wasm-builder` and `node-base`, then splits into `dev` (Vite hot reload) and `prod` (`vite build` + preview). Compose selects the target, same pattern as `backend/Dockerfile`.
+
+**Image naming** — both compose files set explicit image names (`ft_transcendence-frontend` / `ft_transcendence-frontend-prod`). Without this, Docker generates the same tag for both and whichever was built last wins, causing the wrong server mode (dev vs preview) to run.
+
+**wasm-bindgen version** — pinned to `0.2.122` in `frontend/Dockerfile`, matching `chess-bot/Cargo.lock`. If you bump `wasm-bindgen` in `Cargo.toml`:
 ```bash
 cargo update -p wasm-bindgen   # updates Cargo.lock
-# then update both Dockerfiles:
+# then update the Dockerfile:
 # RUN cargo install wasm-bindgen-cli --version <new-version>
 ```
 
 ---
 
-## Gotcha — Stale WASM Volume
+## WASM Volume — kept fresh automatically
 
-In dev, Docker uses a **named volume** (`frontend_wasm`) for `/app/src/wasm`. Docker seeds a named volume from the image only on first creation. On subsequent `make dev` runs, the old volume is reused — even after a full `--build`.
+In dev, `/app/src/wasm` is a **named volume** (`frontend_wasm`). Docker seeds a named volume from the image only on first creation and reuses it afterwards — even after `--build` — so it used to serve a stale bot.
 
-**Use `make dev-re`** any time WASM-related files change. It runs `docker compose down -v` before rebuilding, which destroys the volume and forces Docker to reseed it from the new image.
+The `dev` stage now handles this: it keeps a copy of the freshly built WASM at `/opt/wasm` and re-copies it into `src/wasm/` on every container start. So `make dev` always serves the current bot; you no longer need `make dev-re` after touching `chess-bot/`.

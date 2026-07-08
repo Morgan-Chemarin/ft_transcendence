@@ -82,12 +82,25 @@ dev-build:
 #  Cross-stack / misc
 # ============================================================
 
+# stop BOTH stacks (dev + prod), keep volumes + images (quick context switch)
+down-all:
+	-$(COMPOSE_DEV) down --remove-orphans
+	-$(COMPOSE) down --remove-orphans
+
 # destroy BOTH stacks (dev + prod): containers, volumes, orphans. Images are KEPT
 # so the next `make` rebuilds from cache. Re-ups nothing.
 # Use before switching stacks, e.g. `make nuke && make`.
 nuke:
-	$(COMPOSE_DEV) down -v --remove-orphans
-	$(COMPOSE) down -v --remove-orphans
+	-$(COMPOSE_DEV) down -v --remove-orphans
+	-$(COMPOSE) down -v --remove-orphans
+
+# scorched earth: both stacks + their images + the build cache.
+# `docker builder prune` is what clears the Rust/cargo BuildKit cache — the real
+# hard clean, since `--no-cache` alone doesn't touch it.
+nuke-hard: nuke
+	-$(COMPOSE_DEV) down --rmi all
+	-$(COMPOSE) down --rmi all
+	docker builder prune -f
 
 # show the state of the prod containers (up / exited / restarting...)
 status:
@@ -140,5 +153,5 @@ db-reset:
 
 .PHONY: all up down re clean fclean fclean-re build build-% \
 	dev dev-down dev-re dev-clean dev-fclean dev-fclean-re dev-build-% \
-	nuke status logs shell-% \
+	down-all nuke nuke-hard status logs shell-% \
 	prisma-generate seed migrate migrate-dev db-shell db-reset check-db

@@ -38,7 +38,8 @@ services:
     image: ft_transcendence-frontend-prod
     build:
       context: .
-      dockerfile: frontend/Dockerfile.prod
+      dockerfile: frontend/Dockerfile
+      target: prod
     ports:
       - "5173:5173"
     depends_on:
