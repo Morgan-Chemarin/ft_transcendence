@@ -2,6 +2,24 @@ import React from "react";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
 import { useChessGame } from "../babylon/useChessGame";
 
+function TavernButton({ children, className, style, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
+  return (
+    <button
+      {...rest}
+      className={`cursor-pointer rounded-md border border-[#2a1a0c] text-[#f4e7c9] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed ${className ?? ""}`}
+      style={{
+        fontFamily: "'Grenze Gotisch', serif",
+        fontWeight: 600,
+        background: "linear-gradient(#6f4d27, #4a3117)",
+        boxShadow: "inset 0 1px 0 rgba(255,220,150,0.25), 0 2px 6px rgba(0,0,0,0.4)",
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 function CheckmateBanner({ onContinue }: { onContinue: () => void }): JSX.Element {
   return (
     <div className="absolute inset-0 flex items-end justify-center pb-12 z-10 pointer-events-none">
@@ -25,18 +43,9 @@ function CheckmateBanner({ onContinue }: { onContinue: () => void }): JSX.Elemen
           <span className="text-[26px] text-[#6b4a25]">⚜</span>
         </div>
         <div className="h-px w-32 bg-[#6b4e2a]/50" />
-        <button
-          onClick={onContinue}
-          className="cursor-pointer rounded-md border border-[#2a1a0c] px-10 py-1.5 text-[19px] text-[#f4e7c9] transition-all hover:brightness-110"
-          style={{
-            fontFamily: "'Grenze Gotisch', serif",
-            fontWeight: 600,
-            background: "linear-gradient(#6f4d27, #4a3117)",
-            boxShadow: "inset 0 1px 0 rgba(255,220,150,0.25), 0 2px 6px rgba(0,0,0,0.4)",
-          }}
-        >
+        <TavernButton onClick={onContinue} className="px-10 py-1.5 text-[19px]">
           Continue
-        </button>
+        </TavernButton>
       </div>
     </div>
   );
@@ -52,6 +61,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     promotionPending,
     gameOver,
     checkmatePending,
+    gameEnding,
     playCheckmate,
     playerIsWhite,
     setPlayerIsWhite,
@@ -62,12 +72,9 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
   return (
     <div className="h-full bg-[#1a1a1a] text-white flex flex-col items-center p-5">
-      <button
-        onClick={onBack}
-        className="self-start bg-transparent text-white border border-[#555] rounded px-3 py-1.5 cursor-pointer"
-      >
+      <TavernButton onClick={onBack} className="self-start px-4 py-1.5 text-[15px]">
         ← Retour
-      </button>
+      </TavernButton>
 
       <h1 className="text-2xl font-semibold my-4">Chess vs Bot</h1>
 
@@ -146,39 +153,35 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         {botThinking && (
           <div className="absolute top-3 left-0 right-0 flex justify-center pointer-events-none">
             <span
-              className="bg-black/65 text-white px-5 py-2 rounded-full text-sm tracking-widest"
-              style={{ fontFamily: "'Exo 2', sans-serif" }}
+              className="flex items-center gap-2 px-5 py-2 rounded-md border border-[#2a1a0c] text-[#f4e7c9] text-[15px]"
+              style={{
+                fontFamily: "'Grenze Gotisch', serif",
+                fontWeight: 600,
+                background: "linear-gradient(#6f4d27, #4a3117)",
+                boxShadow: "inset 0 1px 0 rgba(255,220,150,0.25), 0 2px 8px rgba(0,0,0,0.5)",
+              }}
             >
-              Bot thinking<span className="dot">.</span><span className="dot">.</span><span className="dot">.</span>
+              Opponent is thinking<span className="dot">.</span><span className="dot">.</span><span className="dot">.</span>
             </span>
           </div>
         )}
 
-        {playerIsWhite !== null && !gameOver && (
+        {playerIsWhite !== null && !gameOver && !gameEnding && (
           <div className="absolute top-3 right-3 flex items-center gap-2">
             {hintPending && (
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
             )}
-            <button
-              onClick={requestHint}
-              disabled={botThinking}
-              className="bg-black/65 text-white border border-white/30 rounded-full px-5 py-2 text-[13px] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{ fontFamily: "'Exo 2', sans-serif" }}
-            >
+            <TavernButton onClick={requestHint} disabled={botThinking} className="px-6 py-2 text-[16px]">
               Hint
-            </button>
+            </TavernButton>
           </div>
         )}
 
-        {cameraMoved && (
+        {cameraMoved && !gameEnding && (
           <div className="absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none">
-            <button
-              onClick={() => { resetCamera(); setCameraMoved(false); }}
-              className="pointer-events-auto bg-black/65 text-white border border-white/30 rounded-full px-5 py-2 text-[13px] tracking-wider cursor-pointer"
-              style={{ fontFamily: "'Exo 2', sans-serif" }}
-            >
-              ⌖ Recentrer ⌖
-            </button>
+            <TavernButton onClick={() => { resetCamera(); setCameraMoved(false); }} className="pointer-events-auto px-5 py-2 text-[15px]">
+              ⌖ Recenter ⌖
+            </TavernButton>
           </div>
         )}
       </div>
