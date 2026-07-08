@@ -36,6 +36,11 @@ export class GameService {
           result: 'ongoing',
           fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'],
           moves: [],
+          initialTimeSecs: 600, // 10 minutes
+          whiteTimeMs: 600000, // 600 * 1000
+          blackTimeMs: 600000,
+          activeColor: 'WHITE',
+          turnStartedAt: new Date(),
         },
       });
 
