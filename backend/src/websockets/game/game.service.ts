@@ -74,29 +74,48 @@ export class GameService {
   async handlePlayerDisconnection(userId: number) {
     const game = await this.prisma.game.findFirst({
       where: {
-        OR: [{ whiteId: userId }, { blackId: userId }],
         result: 'ongoing',
+        OR: [{ whiteId: userId }, { blackId: userId }],
+      },
+      select: {
+        id: true,
+        whiteId: true,
+        blackId: true
       },
     });
 
-    if (!game) return; // Nothing happens because user isnt playing
+    if (!game) {
+      return null;
+    }
 
-    const winnerId = game.whiteId === userId ? game.blackId : game.whiteId;
-    const resultString = game.whiteId === userId ? 'black_win' : 'white_win';
+    const now = new Date();
+    const isWhite = game.whiteId === userId;
 
-    // 'Many' like updateMany, deleteMany... allows us to use '.count'
     const updateResult = await this.prisma.game.updateMany({
-      where: { id: game.id, result: 'ongoing' },
-      data: { result: resultString },
+      where: {
+        id: game.id,
+        result: 'ongoing',
+        ...(isWhite // Here we use spread operator to handle who dced in the request where
+          ? { whiteDisconnectedAt: null }
+          : { blackDisconnectedAt: null }),
+      },
+      data: {
+        ...(isWhite
+          ? { whiteDisconnectedAt: now }
+          : { blackDisconnectedAt: now }),
+      },
     });
 
-    if (updateResult.count === 0) return null; // Race condition lost
+    if (updateResult.count === 0) {
+      return null;
+    }
 
-    this.logger.log(
-      `Forfeit win in gameId=${game.id} winnerId=${winnerId} loserId=${userId}`,
-    );
+    this.logger.log(`Player disconnected gameId=${game.id} userId=${userId}`);
 
-    return { gameId: game.id, winnerId, loserId: userId };
+    return {
+      gameId: game.id,
+      disconnectedPlayerId: userId,
+    };
   }
 
   /*
