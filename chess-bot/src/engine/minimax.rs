@@ -32,8 +32,6 @@ fn now_ms() -> f64 {
 const MATE_SCORE: i32 = 1_000_000;
 const MATE_THRESHOLD: i32 = 990_000;
 
-// Swap the highest-scored move in moves[0..] to the front.
-// Scores and moves stay in sync. Called once per loop iteration.
 fn pick_best(moves: &mut [Move], scores: &mut [i32]) {
     let mut best = 0;
     for j in 1..moves.len() {
@@ -78,8 +76,16 @@ pub fn minimax(
     }
 
     if depth == 0 {
-        params.ctx.stats.leafs += 1;
-        return quiescence_minimax(board, alpha, beta, active_player, params.ctx, params.qsearch_depth, ply + 1);
+        params.ctx.stats.record_leaf();
+        return quiescence_minimax(
+            board,
+            alpha,
+            beta,
+            active_player,
+            params.ctx,
+            params.qsearch_depth,
+            ply + 1,
+        );
     }
 
     let orig_alpha = alpha;
@@ -94,10 +100,7 @@ pub fn minimax(
             if entry.generation == params.ctx.tt_generation && entry.depth >= depth {
                 match entry.flag {
                     TtFlag::Exact => {
-                        params.ctx.stats.cutoffs += 1;
-                        params.ctx.stats.cutoffs_per_depth[params.ctx.stats.depth] += 1;
-                        params.ctx.stats.total_cutoffs_depth += params.ctx.stats.depth;
-                        params.ctx.stats.tt_hits += 1;
+                        params.ctx.stats.record_tt_cutoff();
                         let score = score_from_tt(entry.score, ply as i32);
                         return score;
                     }
@@ -105,10 +108,7 @@ pub fn minimax(
                     TtFlag::UpperBound => beta = beta.min(entry.score),
                 }
                 if alpha >= beta {
-                    params.ctx.stats.cutoffs += 1;
-                    params.ctx.stats.cutoffs_per_depth[params.ctx.stats.depth] += 1;
-                    params.ctx.stats.total_cutoffs_depth += params.ctx.stats.depth;
-                    params.ctx.stats.tt_hits += 1;
+                    params.ctx.stats.record_tt_cutoff();
                     let score = score_from_tt(entry.score, ply as i32);
                     return score;
                 }
@@ -229,7 +229,7 @@ pub fn minimax(
             let gives_check = is_king_exposed(board, &opponent);
 
             let ext: u8 = u8::from(gives_check && depth == 1);
-            params.ctx.stats.depth += 1;
+            params.ctx.stats.enter_depth();
             let score = if i == 0 {
                 minimax(
                     board,
@@ -275,9 +275,12 @@ pub fn minimax(
                     scout
                 }
             };
-            params.ctx.stats.depth -= 1;
+            params.ctx.stats.leave_depth();
             params.fifty_count = original_fifty;
             board.undo_move(m, active_player);
+            if params.ctx.stats.aborted {
+                break;
+            }
 
             if score > max_eval {
                 max_eval = score;
@@ -291,9 +294,7 @@ pub fn minimax(
                     let to = m.dest.row as usize * 8 + m.dest.col as usize;
                     params.ctx.history.update(from, to, depth);
                 }
-                params.ctx.stats.cutoffs += 1;
-                params.ctx.stats.cutoffs_per_depth[params.ctx.stats.depth] += 1;
-                params.ctx.stats.total_cutoffs_depth += params.ctx.stats.depth;
+                params.ctx.stats.record_cutoff();
                 break;
             }
         }
@@ -316,7 +317,7 @@ pub fn minimax(
                     flag,
                     best_move: best_move_found.map(|m| encode_move(&m)),
                 };
-                params.ctx.stats.tt_stores += 1;
+                params.ctx.stats.record_tt_store();
             }
         }
         params.null_move_allowed = original_null;
@@ -339,7 +340,7 @@ pub fn minimax(
             board.apply_move(&m, active_player);
             let gives_check = is_king_exposed(board, &opponent);
             let ext: u8 = u8::from(gives_check && depth == 1);
-            params.ctx.stats.depth += 1;
+            params.ctx.stats.enter_depth();
             let score = if i == 0 {
                 minimax(
                     board,
@@ -384,9 +385,12 @@ pub fn minimax(
                     scout
                 }
             };
-            params.ctx.stats.depth -= 1;
+            params.ctx.stats.leave_depth();
             params.fifty_count = original_fifty;
             board.undo_move(m, active_player);
+            if params.ctx.stats.aborted {
+                break;
+            }
 
             if score < min_eval {
                 min_eval = score;
@@ -400,9 +404,7 @@ pub fn minimax(
                     let to = m.dest.row as usize * 8 + m.dest.col as usize;
                     params.ctx.history.update(from, to, depth);
                 }
-                params.ctx.stats.cutoffs += 1;
-                params.ctx.stats.cutoffs_per_depth[params.ctx.stats.depth] += 1;
-                params.ctx.stats.total_cutoffs_depth += params.ctx.stats.depth;
+                params.ctx.stats.record_cutoff();
                 break;
             }
         }
@@ -425,7 +427,7 @@ pub fn minimax(
                     flag,
                     best_move: best_move_found.map(|m| encode_move(&m)),
                 };
-                params.ctx.stats.tt_stores += 1;
+                params.ctx.stats.record_tt_store();
             }
         }
         params.null_move_allowed = original_null;
@@ -488,7 +490,11 @@ pub fn find_best_move(
     let tt_move: Option<CompactMove> = {
         let idx = (board.hash as usize) & (TT_SIZE - 1);
         let e = params.ctx.tt[idx];
-        if e.key == board.hash { e.best_move } else { None }
+        if e.key == board.hash {
+            e.best_move
+        } else {
+            None
+        }
     };
     let mut best_move = None;
     let mut best_score;
@@ -519,7 +525,7 @@ pub fn find_best_move(
             board.apply_move(&m, active_player);
             let gives_check = is_king_exposed(board, &opponent);
             let ext: u8 = u8::from(gives_check && depth == 1);
-            params.ctx.stats.depth += 1;
+            params.ctx.stats.enter_depth();
             let score = if i == 0 {
                 minimax(board, depth - 1 + ext, opponent, alpha, beta, 0, params)
             } else {
@@ -538,9 +544,12 @@ pub fn find_best_move(
                     scout
                 }
             };
-            params.ctx.stats.depth -= 1;
+            params.ctx.stats.leave_depth();
             params.fifty_count = original_fifty;
             board.undo_move(m, active_player);
+            if params.ctx.stats.aborted {
+                break;
+            }
             if score > best_score {
                 best_score = score;
                 alpha = score;
@@ -557,7 +566,7 @@ pub fn find_best_move(
             board.apply_move(&m, active_player);
             let gives_check = is_king_exposed(board, &opponent);
             let ext: u8 = u8::from(gives_check && depth == 1);
-            params.ctx.stats.depth += 1;
+            params.ctx.stats.enter_depth();
             let score = if i == 0 {
                 minimax(board, depth - 1 + ext, opponent, alpha, beta, 0, params)
             } else {
@@ -576,9 +585,12 @@ pub fn find_best_move(
                     scout
                 }
             };
-            params.ctx.stats.depth -= 1;
+            params.ctx.stats.leave_depth();
             params.fifty_count = original_fifty;
             board.undo_move(m, active_player);
+            if params.ctx.stats.aborted {
+                break;
+            }
             if score < best_score {
                 best_score = score;
                 beta = score;
@@ -626,78 +638,145 @@ fn aspiration_search(
     }
 }
 
-pub fn iterative_deepening(
+// used to run a single Iterative deepening at a specific depth, returns the move and its score
+// for dpeths 1 and 2 we use a full window, then we use the last best move to search with aspiration
+pub fn search_one_depth(
     board: &mut Board,
     active_player: Color,
-    max_depth: u8,
-    reached_depth: &mut u8,
-    timeout: f64,
+    depth: u8,
+    prev_score: i32,
     params: &mut SearchParams,
-) -> Option<Move> {
-    let mut best_move = None;
-    let mut prev_score = 0;
+) -> (Option<Move>, i32) {
+    if depth <= 2 {
+        params.ctx.stats.reset();
+        find_best_move(board, active_player, depth, i32::MIN, i32::MAX, params)
+    } else {
+        aspiration_search(board, active_player, depth, prev_score, params)
+    }
+}
+
+pub fn should_continue(depth_results: &[(u8, i32, u64, u64)], elapsed: f64, timeout: f64) -> bool {
+    if timeout <= 0.0 {
+        return true;
+    }
+    if elapsed >= timeout {
+        return false;
+    }
+    let n = depth_results.len();
+    if n >= 2 {
+        let t_curr = depth_results[n - 1].2 as f64;
+        let t_prev = depth_results[n - 2].2 as f64;
+        let t_before = if n >= 3 {
+            depth_results[n - 3].2 as f64
+        } else {
+            0.0
+        };
+        let per_curr = t_curr - t_prev;
+        let per_prev = t_prev - t_before;
+        let remaining = timeout - elapsed;
+        // If remaining > 2× current depth time, always try — plenty of budget.
+        // Prediction only kicks in when we're close to the limit.
+        if per_curr >= 1.0 && per_prev >= 1.0 && remaining < per_curr * 2.0 {
+            let ratio = (per_curr / per_prev).clamp(1.0, 5.0);
+            if per_curr * ratio > remaining {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+// The iterative deepening is now kindof a machine state : splitting the search into one-depth
+// septs allows the wasm worker calling our engine to "drive" the loop and it allows to stream the results as the engine is going deeper
+// we can collect and send to babylon each best move at each reached depth
+// Also, the caller can now cleanly terminate the search, so we keep the TT  and the search context for later searchs, and it does not require 2 web workers anymore.
+pub struct IterState {
+    pub board: Board,
+    pub active_player: Color,
+    pub max_depth: u8,
+    pub timeout: f64,
+    pub step_budget: f64,
+    pub start: f64,
+    pub fifty_count: u32,
+    pub next_depth: u8,
+    pub prev_score: i32,
+    pub best_move: Option<Move>,
+    pub reached_depth: u8,
+    pub done: bool,
+}
+
+pub fn begin_iter(
+    board: Board,
+    active_player: Color,
+    max_depth: u8,
+    timeout: f64,
+    step_budget: f64,
+    fifty_count: u32,
+    params: &mut SearchParams,
+) -> IterState {
     params.ctx.stats.depth_results.clear();
     params.ctx.stats.cumulative_nodes = 0;
     let start = now_ms();
     params.ctx.stats.deadline = if timeout > 0.0 { start + timeout } else { 0.0 };
-    for depth in 1..=max_depth {
-        //To enable once we have a time budget
-        // if best_move.is_some() {
-        //     break;
-        // }
-        let (candidate, score) = if depth <= 2 {
-            params.ctx.stats.reset();
-            find_best_move(board, active_player, depth, i32::MIN, i32::MAX, params)
-        } else {
-            aspiration_search(board, active_player, depth, prev_score, params)
-        };
-        if params.ctx.stats.aborted {
-            if best_move.is_none() {
-                best_move = candidate;
-            }
-            break;
-        }
-        if candidate.is_some() {
-            *reached_depth = depth;
-            best_move = candidate;
-            prev_score = score;
-            let elapsed = (now_ms() - start) as u64;
-            let nodes = params.ctx.stats.cumulative_nodes;
-            params
-                .ctx
-                .stats
-                .depth_results
-                .push((depth, score, elapsed, nodes));
-        }
-        if timeout > 0.0 {
-            let elapsed = now_ms() - start;
-            if elapsed >= timeout {
-                break;
-            }
-            let n = params.ctx.stats.depth_results.len();
-            if n >= 2 {
-                let t_curr = params.ctx.stats.depth_results[n - 1].2 as f64;
-                let t_prev = params.ctx.stats.depth_results[n - 2].2 as f64;
-                let t_before = if n >= 3 {
-                    params.ctx.stats.depth_results[n - 3].2 as f64
-                } else {
-                    0.0
-                };
-                let per_curr = t_curr - t_prev;
-                let per_prev = t_prev - t_before;
-                let remaining = timeout - elapsed;
-                // If remaining > 2× current depth time, always try — plenty of budget.
-                // Prediction only kicks in when we're close to the limit.
-                if per_curr >= 1.0 && per_prev >= 1.0 && remaining < per_curr * 2.0 {
-                    let ratio = (per_curr / per_prev).clamp(1.0, 5.0);
-                    if per_curr * ratio > remaining {
-                        break;
-                    }
-                }
-            }
-        }
+    IterState {
+        board,
+        active_player,
+        max_depth,
+        timeout,
+        step_budget,
+        start,
+        fifty_count,
+        next_depth: 1,
+        prev_score: 0,
+        best_move: None,
+        reached_depth: 0,
+        done: false,
     }
-    best_move
+}
+
+// Runs a specific amont of iterative deepening iterations, then turns its result into a state
+pub fn step_iter(state: &mut IterState, params: &mut SearchParams) {
+    if state.done {
+        return;
+    }
+    let depth = state.next_depth;
+    params.fifty_count = state.fifty_count;
+    if state.step_budget > 0.0 {
+        params.ctx.stats.deadline = now_ms() + state.step_budget;
+    }
+    let (candidate, score) = search_one_depth(
+        &mut state.board,
+        state.active_player,
+        depth,
+        state.prev_score,
+        params,
+    );
+    if params.ctx.stats.aborted {
+        if state.best_move.is_none() {
+            state.best_move = candidate;
+        }
+        state.done = true;
+        return;
+    }
+    if candidate.is_some() {
+        state.reached_depth = depth;
+        state.best_move = candidate;
+        state.prev_score = score;
+        let elapsed = (now_ms() - state.start) as u64;
+        let nodes = params.ctx.stats.cumulative_nodes;
+        params
+            .ctx
+            .stats
+            .depth_results
+            .push((depth, score, elapsed, nodes));
+    }
+    state.next_depth = depth + 1;
+    let elapsed = now_ms() - state.start;
+    if state.next_depth > state.max_depth
+        || !should_continue(&params.ctx.stats.depth_results, elapsed, state.timeout)
+    {
+        state.done = true;
+    }
 }
 
 pub fn quiescence_minimax(
@@ -863,6 +942,9 @@ pub fn quiescence_minimax(
         board.apply_move(&m, active_player);
         let score = quiescence_minimax(board, alpha, beta, opponent, ctx, depth - 1, ply + 1);
         board.undo_move(m, active_player);
+        if ctx.stats.aborted {
+            break;
+        }
 
         if active_player == Color::White {
             if score > alpha {
