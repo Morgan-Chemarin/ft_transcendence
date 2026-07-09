@@ -79,6 +79,27 @@ function ChooseSideBanner({ onChoose }: { onChoose: (isWhite: boolean) => void }
   );
 }
 
+function GameOverBanner({ result, onBack }: { result: string; onBack: () => void }): JSX.Element {
+  const blackWins = result.startsWith("Black");
+  return (
+    <ParchmentPanel dark={blackWins} outerClassName="z-10" innerClassName="gap-7 px-20 py-12">
+      <div className="flex items-center gap-5">
+        <span className={`text-[30px] ${blackWins ? "text-[#c9a84c]" : "text-[#6b4a25]"}`}>⚜</span>
+        <span className={`text-[52px] leading-none ${blackWins ? "text-[#d4b483]" : "text-[#3a2412]"}`}
+          style={{ fontWeight: 700, textShadow: blackWins ? "0 1px 0 rgba(0,0,0,0.5)" : "0 1px 0 rgba(255,248,225,0.55)" }}>
+          {result}
+        </span>
+        <span className={`text-[30px] ${blackWins ? "text-[#c9a84c]" : "text-[#6b4a25]"}`}>⚜</span>
+      </div>
+      <span className={`text-[110px] leading-none ${blackWins ? "text-[#d4b483]" : "text-[#1a1208]"}`}>
+        {blackWins ? "♚" : "♔"}
+      </span>
+      <div className={`h-px w-64 ${blackWins ? "bg-[#c9a84c]/30" : "bg-[#6b4e2a]/50"}`} />
+      <TavernButton onClick={onBack} className="px-10 py-2 text-[20px]">← Return</TavernButton>
+    </ParchmentPanel>
+  );
+}
+
 function CheckmateBanner({ onContinue }: { onContinue: () => void }): JSX.Element {
   return (
     <div className="absolute inset-0 flex items-end justify-center pb-12 z-10 pointer-events-none">
@@ -165,20 +186,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
         {checkmatePending && !gameOver && <CheckmateBanner onContinue={playCheckmate} />}
 
-        {gameOver && (
-          <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-5 z-10">
-            <span className="text-[32px] font-semibold tracking-wide" style={{ fontFamily: "'Exo 2', sans-serif" }}>
-              {gameOver}
-            </span>
-            <button
-              onClick={onBack}
-              className="bg-white/10 text-white border border-white/35 rounded-full px-6 py-2 text-sm cursor-pointer"
-              style={{ fontFamily: "'Exo 2', sans-serif" }}
-            >
-              ← Return
-            </button>
-          </div>
-        )}
+        {gameOver && <GameOverBanner result={gameOver} onBack={onBack} />}
 
         {promotionPending && (
           <PromotionOverlay
