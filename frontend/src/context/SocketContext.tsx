@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 
@@ -11,6 +11,7 @@ const SocketContext = createContext<SocketContextType | null>(null);
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const { authed, accessToken } = useAuth();
   const socketRef = useRef<Socket | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null); 
 
   useEffect(() => {
     if (!authed || !accessToken) {
@@ -18,6 +19,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         socketRef.current.disconnect();
         socketRef.current = null;
       }
+      setSocket(null);
       return;
     }
 
@@ -27,6 +29,8 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       auth: { token: accessToken }
     });
 
+    setSocket(socketRef.current);
+
     socketRef.current.on("connect", () => console.log("WebSocket connecté"));
     socketRef.current.on("disconnect", () => console.log("WebSocket déconnecté"));
 
@@ -35,11 +39,12 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         socketRef.current.disconnect();
         socketRef.current = null;
       }
+      setSocket(null);
     };
   }, [authed, accessToken]);
 
   return (
-    <SocketContext.Provider value={{ socket: socketRef.current }}>
+    <SocketContext.Provider value={{ socket }}>
       {children}
     </SocketContext.Provider>
   );
