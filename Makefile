@@ -64,7 +64,6 @@ dev-clean:
 # usage: unsure about the state of the dev environment, start fresh in a single command
 dev-fclean:
 	$(COMPOSE_DEV) down -v --rmi all --remove-orphans
-	$(COMPOSE_DEV) up --build -d
 
 # show the state of the dev containers
 dev-status:

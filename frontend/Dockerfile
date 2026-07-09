@@ -25,10 +25,8 @@ EXPOSE 5173
 
 # dev: Vite hot-reload server
 FROM node-base AS dev
-# The src/wasm volume survives rebuilds and can hold an outdated wasm. Keep a
-# copy of the freshly built one here and re-copy it into src/wasm at each start.
 COPY --from=wasm-builder /app/pkg /opt/wasm
-CMD ["sh", "-c", "cp -f /opt/wasm/* src/wasm/ 2>/dev/null; exec npm run dev -- --host"]
+CMD ["sh", "-c", "mkdir -p src/wasm && cp -f /opt/wasm/* src/wasm/; exec npm run dev -- --host"]
 
 # prod: static build + preview
 FROM node-base AS prod

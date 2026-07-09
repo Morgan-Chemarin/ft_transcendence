@@ -71,14 +71,12 @@ services:
       - ./frontend/src:/app/src
       - ./frontend/public:/app/public
       - ./frontend/vite.config.ts:/app/vite.config.ts
-      - frontend_wasm:/app/src/wasm
     depends_on:
       - backend
     networks:
       - transcendence
 
 volumes:
-  frontend_wasm:
   postgres_data:
 
 networks:

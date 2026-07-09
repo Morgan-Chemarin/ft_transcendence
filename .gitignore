@@ -14,8 +14,7 @@ target
 chess-bot/baseline
 chess-bot/bench-results
 chess-bot/pkg/
-frontend/src/wasm/*.js
-frontend/src/wasm/*.wasm
+frontend/src/wasm/
 pkg
 *.pdf
 CLAUDE.md
