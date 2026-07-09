@@ -9,6 +9,7 @@ import {
   acceptFriendRequest,
 } from "../api/friends";
 import { AddFriendForm } from "../components/social/AddFriendForm";
+import { FriendsList } from "../components/social/FriendsList";
 
 
 export function DashboardPage(): JSX.Element {
@@ -143,23 +144,12 @@ export function DashboardPage(): JSX.Element {
           </ul>
         )}
 
-        {!loading && !error && (
-          friends.length === 0 ? (
-            <p className="text-gray-400">Aucun ami pour le moment.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {friends.map((friend) => (
-                <li
-                  key={friend.id}
-                  className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-3"
-                >
-                  <span>{friend.username}</span>
-                  <span className="text-sm text-gray-400">{friend.status ?? "OFFLINE"}</span>
-                </li>
-              ))}
-            </ul>
-          )
-        )}
+        
+      <FriendsList
+        friends={friends}
+        loading={loading}
+        error={error}
+      />
       </div>
     </div>
   );
