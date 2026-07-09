@@ -136,7 +136,7 @@ export class GameService {
     const currentFEN = game.fen[game.fen.length - 1];
     const gameState = FENToGameState(currentFEN);
     const moveAction = UCIToMove(uciMove);
-    const response = processMove(gameState, moveAction);
+    const response = processMove(gameState, moveAction, game.fen);
 
     if (response.status === 'invalid') {
       throw new BadRequestException('ilegal move');

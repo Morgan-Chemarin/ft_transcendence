@@ -854,6 +854,48 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
       expect(status).toBe('valid'); // ou 'check'/'mate' selon la position, mais pas 'draw'
     });
   });
+  describe('Triple Répétition - processMove', () => {
+  it('devrait retourner "draw" si la position cible a déjà été vue 2 fois dans l\'historique', () => {
+    // État actuel : Cavalier blanc en c1
+    const currentFen = '8/8/8/8/8/8/8/k1N4K w - - 0 10';
+    const gameState = FENToGameState(currentFen);
+    
+    // Le coup : le Cavalier bouge de c1 vers a2
+    const moveAction = UCIToMove('c1a2');
+
+    // La position cible (Cavalier en a2) a déjà été atteinte aux coups 4 et 8
+    // On simule un historique où cette position exacte existe déjà 2 fois
+    const fakeHistory = [
+      '8/8/8/8/8/8/N7/k6K b - - 0 4',  // Première fois
+      '8/8/8/8/8/8/8/k1N4K w - - 1 5',  // Une autre position
+      '8/8/8/8/8/8/N7/k6K b - - 0 8',  // Deuxième fois
+      currentFen                       // Coup actuel (10)
+    ];
+
+    // On processe le mouvement avec l'historique
+    const response = processMove(gameState, moveAction, fakeHistory);
+
+    // Le coup amène la position pour la 3ème fois, donc match nul
+    expect(response.status).toBe('draw');
+  });
+
+  it('devrait retourner "valid" si la position cible n\'a été vue qu\'une seule fois', () => {
+  // On ajoute des pions (p/P) pour que le matériel soit suffisant
+  const currentFen = '8/8/8/8/4p3/4P3/8/k1N4K w - - 0 10';
+  const gameState = FENToGameState(currentFen);
+  const moveAction = UCIToMove('c1a2');
+
+  // La position après c1a2 n'a été vue qu'une seule fois dans l'historique
+  const fakeHistory = [
+    '8/8/8/8/4p3/4P3/N7/k6K b - - 0 4', // Vu 1 seule fois
+    currentFen
+  ];
+
+  const response = processMove(gameState, moveAction, fakeHistory);
+
+  expect(response.status).toBe('valid');
+});
+});
 });
 });
 });

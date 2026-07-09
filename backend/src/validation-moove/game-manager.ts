@@ -1,4 +1,4 @@
-import { GameState, MoveAction, MoveResponse, Color, PieceType, Position } from './types';
+import { GameState, MoveAction, MoveResponse, Color, PieceType, Position, Board } from './types';
 import { moveToUCI, gameSateToFen } from './utils';
 import { isValidMove, isSquareAttacked } from './validation';
 import { executeMove } from './execute';
@@ -113,7 +113,7 @@ export function evaluateGameStatus(gameState: GameState): 'valid' | 'invalid' | 
 		return inCheck ? 'mate' : 'stalemate';
 }
 
-export function processMove(gameSate: GameState, move: MoveAction): MoveResponse {
+export function processMove(gameSate: GameState, move: MoveAction, fenHistory: string[] = []): MoveResponse {
 	const uci = moveToUCI(move);
 
 	if (!isValidMove(gameSate, move))
@@ -126,8 +126,18 @@ export function processMove(gameSate: GameState, move: MoveAction): MoveResponse
 	}
 
 	const newGameState = executeMove(gameSate, move);
-	const status = evaluateGameStatus(newGameState);
+	let status = evaluateGameStatus(newGameState);
 	const newFEN = gameSateToFen(newGameState);
+	const getPosition = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+	const newPosition = getPosition(newFEN);
+	let repetition = 1;
+	for (const oldfen of fenHistory)
+	{
+		if (getPosition(oldfen) === newPosition)
+			repetition++;
+	}
+	if (repetition >= 3)
+		status = 'draw';
 
 	return {fen: newFEN, uci: uci, status: status};
 }
