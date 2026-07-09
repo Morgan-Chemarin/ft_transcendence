@@ -11,8 +11,20 @@ export class PresenceService {
 		this.connectedUsers.get(userId)!.add(socketId);
 	}
 
-	removeUser(userId: number) {
-		this.connectedUsers.delete(userId);
+	removeUser(userId: number, socketId: string): boolean
+	{
+		const userSockets = this.connectedUsers.get(userId);
+		if (!userSockets)
+			return true;
+
+		userSockets.delete(socketId);
+
+		if (userSockets.size === 0)
+		{
+			this.connectedUsers.delete(userId);
+				return true;
+		}
+			return false;
 	}
 
 	getSocketId(userId: number): string | undefined {

@@ -79,7 +79,11 @@ export class ConnectionGateway
     const userId = client.data.userId;
     if (!userId) return;
 
-    this.presenceService.removeUser(userId); // remove from map
+    const isOffline = this.presenceService.removeUser(userId, client.id); // remove from map
+    if (!isOffline) {
+      this.logger.log(`[WS] Disconnected userId=${userId}. No more tabs open.`);
+      return;
+    }
 
     this.logger.log(`[WS] Disconnected userId=${userId} socketId=${client.id}`);
 
