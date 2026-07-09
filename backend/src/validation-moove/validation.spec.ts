@@ -1,5 +1,5 @@
 import { isMoveCoherent, isPseudoLegalMove, isValidMove } from './validation';
-import { createInitialBoard, moveToUCI, gameSateToFen, } from './utils';
+import { createInitialBoard, moveToUCI, gameSateToFen, FENToGameState, UCIToMove } from './utils';
 import { GameState, MoveAction, Color, PieceType, Board  } from './types';
 import { evaluateGameStatus, processMove } from './game-manager';
 import { executeMove } from './execute';
@@ -643,14 +643,6 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 		};
 	});
 
-	it('Devrait renvoyer "valid" si la partie est en cours sans danger', () => {
-		// Juste les deux Rois sur le plateau, loin l'un de l'autre
-		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // E1
-		gameState.board[0][4] = { type: PieceType.KING, color: Color.BLACK }; // E8
-		
-		expect(evaluateGameStatus(gameState)).toBe('valid');
-	});
-
 	it('Devrait renvoyer "check" si le Roi est attaqué MAIS peut fuir', () => {
 		gameState.board[7][4] = { type: PieceType.KING, color: Color.WHITE }; // Roi blanc en E1
 		gameState.board[0][4] = { type: PieceType.ROOK, color: Color.BLACK }; // Tour noire en E8 (qui attaque E1)
@@ -797,6 +789,71 @@ describe('Validation des mouvements - Phase 2 (isPseudoLegalMove & isPathClear)'
 	});
 });
 });
+});
+	describe('Règles de Nulle (Draw Rules) - evaluateGameStatus', () => {
+
+  describe('Règle des 50 coups', () => {
+    it('devrait retourner "draw" si le compteur de demi-coups atteint 100', () => {
+      // Le '100' à la fin indique 50 coups complets sans capture ni mouvement de pion
+      const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 51';
+      const gameState = FENToGameState(fen);
+      
+      const status = evaluateGameStatus(gameState);
+      
+      expect(status).toBe('draw');
+    });
+
+    it('devrait retourner "valid" si le compteur est à 99', () => {
+      // Juste avant la limite
+      const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 99 50';
+      const gameState = FENToGameState(fen);
+      
+      const status = evaluateGameStatus(gameState);
+      
+      expect(status).not.toBe('draw');
+    });
+  });
+  describe('Manque de matériel (Insufficient Material)', () => {
+    it('devrait retourner "draw" pour Roi contre Roi', () => {
+      // Un plateau vide avec juste un roi blanc en h1 et un roi noir en a1
+      const fen = '8/8/8/8/8/8/8/k6K w - - 0 1';
+      const gameState = FENToGameState(fen);
+      
+      const status = evaluateGameStatus(gameState);
+      
+      expect(status).toBe('draw');
+    });
+
+    it('devrait retourner "draw" pour Roi + Fou contre Roi', () => {
+      // Roi noir en a1, Roi blanc en h1, Fou blanc en g1
+      const fen = '8/8/8/8/8/8/8/k5BK w - - 0 1';
+      const gameState = FENToGameState(fen);
+      
+      const status = evaluateGameStatus(gameState);
+      
+      expect(status).toBe('draw');
+    });
+
+    it('devrait retourner "draw" pour Roi + Cavalier contre Roi', () => {
+      // Roi noir en a1, Roi blanc en h1, Cavalier blanc en g1
+      const fen = '8/8/8/8/8/8/8/k5NK w - - 0 1';
+      const gameState = FENToGameState(fen);
+      
+      const status = evaluateGameStatus(gameState);
+      
+      expect(status).toBe('draw');
+    });
+
+    it('devrait retourner "valid" s\'il y a un Pion sur le plateau (mat possible par promotion)', () => {
+      // Roi noir en a1, Roi blanc en h1, Pion blanc en g1
+      const fen = '8/8/8/8/8/8/8/k5PK w - - 0 1';
+      const gameState = FENToGameState(fen);
+      
+      const status = evaluateGameStatus(gameState);
+      
+      expect(status).toBe('valid'); // ou 'check'/'mate' selon la position, mais pas 'draw'
+    });
+  });
 });
 });
 });
