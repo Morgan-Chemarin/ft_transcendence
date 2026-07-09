@@ -9,8 +9,12 @@ COMPOSE_DEV = docker compose -f docker-compose.dev.yml
 
 all: up
 
+# generate the self-signed TLS certs used by nginx (idempotent)
+certs:
+	./scripts/gen-certs.sh
+
 # start the prod stack (build + run in background)
-up:
+up: certs
 	$(COMPOSE) up --build -d
 
 # stop the prod stack, keeps volumes (db) intact
@@ -150,7 +154,7 @@ db-shell:
 db-reset:
 	$(COMPOSE_DEV) exec backend npx prisma migrate reset --force
 
-.PHONY: all up down re clean fclean fclean-re build build-% \
+.PHONY: all up certs down re clean fclean fclean-re build build-% \
 	dev dev-down dev-re dev-clean dev-fclean dev-fclean-re dev-build-% \
 	down-all nuke nuke-hard status logs shell-% \
 	prisma-generate seed migrate migrate-dev db-shell db-reset check-db
