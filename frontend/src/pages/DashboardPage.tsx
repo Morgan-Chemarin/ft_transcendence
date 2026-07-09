@@ -10,6 +10,7 @@ import {
 } from "../api/friends";
 import { AddFriendForm } from "../components/social/AddFriendForm";
 import { FriendsList } from "../components/social/FriendsList";
+import { PendingRequestsList } from "../components/social/PendingRequestsList";
 
 
 export function DashboardPage(): JSX.Element {
@@ -123,33 +124,18 @@ export function DashboardPage(): JSX.Element {
         />
 
         <h3 className="text-lg font-medium mb-2">Demandes en attente</h3>
-        {pending.length === 0 ? (
-          <p className="text-gray-400 mb-4">Aucune demande en attente.</p>
-        ) : (
-          <ul className="flex flex-col gap-2 mb-4">
-            {pending.map((req) => (
-              <li
-                key={req.requesterId}
-                className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-3"
-              >
-                <span>{req.username}</span>
-                <button
-                  onClick={() => onAccept(req.requesterId)}
-                  className="px-3 py-1 rounded bg-green-600 hover:bg-green-500"
-                >
-                  Accepter
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <PendingRequestsList
+          pending={pending}
+          onAccept={onAccept}
+          loading={loading}
+        />
 
-        
-      <FriendsList
-        friends={friends}
-        loading={loading}
-        error={error}
-      />
+        <FriendsList
+          friends={friends}
+          loading={loading}
+          error={error}
+        />
+
       </div>
     </div>
   );
