@@ -85,8 +85,8 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
 
     case "move": {
       hintGen++; // cancel any background hint before searching the bot's move
-      dlog(`move ▶ start budget=${data.budgetMs === 0 ? "default(10s)" : data.budgetMs + "ms"}`);
-      const move = engine!.find_best_move(data.fen, data.budgetMs);
+      dlog(`move ▶ start depth≤${data.maxDepth} budget=${data.budgetMs === 0 ? "default(10s)" : data.budgetMs + "ms"}`);
+      const move = engine!.find_best_move(data.fen, data.budgetMs, data.maxDepth);
       dlog(`move ✔ ${move}`);
       self.postMessage({ type: "move", move } satisfies WorkerResponse);
       return;

@@ -1,6 +1,6 @@
 import React from "react";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
-import { useChessGame } from "../babylon/useChessGame";
+import { useChessGame, type Difficulty } from "../babylon/useChessGame";
 
 function TavernButton({
   children,
@@ -132,6 +132,60 @@ function ChooseSideBanner({
   );
 }
 
+function ChooseDifficultyBanner({
+  onChoose,
+}: {
+  onChoose: (d: Difficulty) => void;
+}): JSX.Element {
+  const options: { key: Difficulty; label: string; desc: string }[] = [
+    { key: "easy", label: "Easy", desc: "depth 2" },
+    { key: "medium", label: "Medium", desc: "depth 5 · 3s" },
+    { key: "hard", label: "Hard", desc: "depth 12 · 20s" },
+  ];
+  return (
+    <ParchmentPanel outerClassName="z-20" innerClassName="gap-10 px-24 py-16">
+      <div className="flex items-center gap-4">
+        <span className="text-[30px] text-[#6b4a25]">⚜</span>
+        <span
+          className="text-[56px] leading-none text-[#3a2412]"
+          style={{
+            fontWeight: 700,
+            letterSpacing: "0.04em",
+            textShadow: "0 1px 0 rgba(255,248,225,0.55)",
+          }}
+        >
+          Choose Difficulty
+        </span>
+        <span className="text-[30px] text-[#6b4a25]">⚜</span>
+      </div>
+      <div className="h-px w-72 bg-[#6b4e2a]/50" />
+      <div className="flex gap-6">
+        {options.map((o) => (
+          <button
+            key={o.key}
+            onClick={() => onChoose(o.key)}
+            className="group flex flex-col items-center gap-2 px-12 py-8 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
+            style={{
+              fontFamily: "'Grenze Gotisch', serif",
+              background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
+              boxShadow:
+                "0 4px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,220,150,0.08)",
+            }}
+          >
+            <span
+              className="text-[32px] text-[#e2d0a4]"
+              style={{ fontWeight: 700 }}
+            >
+              {o.label}
+            </span>
+            <span className="text-[16px] text-[#b89a68]">{o.desc}</span>
+          </button>
+        ))}
+      </div>
+    </ParchmentPanel>
+  );
+}
+
 function GameOverBanner({
   result,
   onBack,
@@ -238,6 +292,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     playCheckmate,
     playerIsWhite,
     setPlayerIsWhite,
+    difficulty,
+    chooseDifficulty,
     onPromotionChoose,
     resetCamera,
     requestHint,
@@ -276,8 +332,12 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           }
         `}</style>
 
-        {playerIsWhite === null && (
-          <ChooseSideBanner onChoose={setPlayerIsWhite} />
+        {difficulty === null ? (
+          <ChooseDifficultyBanner onChoose={chooseDifficulty} />
+        ) : (
+          playerIsWhite === null && (
+            <ChooseSideBanner onChoose={setPlayerIsWhite} />
+          )
         )}
 
         {checkmatePending && !gameOver && (

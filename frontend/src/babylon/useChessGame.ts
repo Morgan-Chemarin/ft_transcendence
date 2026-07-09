@@ -70,26 +70,33 @@ const CASTLING_REMOVE: Record<string, string> = {
   a8: "q",
 };
 
-const HINT_MAX_DEPTH = 10;
+const HINT_MAX_DEPTH = 12;
 const HINT_STEP_BUDGET_MS = 1500;
 
-// We might immplement the clocks, so this is setup as a mock : we pretend to receive infos on current clocks
+export type Difficulty = "easy" | "medium" | "hard";
+
+const DIFFICULTY: Record<
+  Difficulty,
+  { maxDepth: number; maxBudgetMs: number }
+> = {
+  easy: { maxDepth: 2, maxBudgetMs: 0 },
+  medium: { maxDepth: 5, maxBudgetMs: 3000 },
+  hard: { maxDepth: 12, maxBudgetMs: 20000 },
+};
+
 type Clock = { selfMs: number; oppMs: number; incMs: number };
 
-// Placeholder clock. Returns null to play without a time control (bot uses its
-// default 10s budget). Swap this for the real timers when the clock UI lands.
 function currentClock(): Clock | null {
   return null;
 }
 
 const MOVES_TO_GO = 30;
 
-// Move-time budget from the active player's remaining time. Returns 0 when there
-// is no clock, which the engine reads as "use the default budget".
-function computeBudgetMs(clock: Clock | null): number {
-  if (!clock) return 0;
+function computeBudgetMs(clock: Clock | null, maxBudgetMs: number): number {
+  if (!clock) return maxBudgetMs;
   const budget = clock.selfMs / MOVES_TO_GO + clock.incMs * 0.8;
-  return Math.max(200, Math.min(budget, clock.selfMs * 0.5));
+  const clamped = Math.max(200, Math.min(budget, clock.selfMs * 0.5));
+  return maxBudgetMs > 0 ? Math.min(clamped, maxBudgetMs) : clamped;
 }
 
 function checkKings(board: Record<string, string>): string | null {
@@ -159,6 +166,7 @@ export function useChessGame() {
   const hintShownRef = useRef(false);
   const hintAutoRef = useRef(false);
   const hintIdRef = useRef(0);
+  const difficultyRef = useRef<Difficulty>("medium");
   const [botThinking, setBotThinking] = useState(false);
   const [hintPending, setHintPending] = useState(false);
   const [hintAuto, setHintAuto] = useState(false);
@@ -174,6 +182,12 @@ export function useChessGame() {
   } | null>(null);
   const [gameEnding, setGameEnding] = useState(false);
   const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(null);
+  const [difficulty, setDifficultyState] = useState<Difficulty | null>(null);
+
+  const chooseDifficulty = (d: Difficulty) => {
+    difficultyRef.current = d;
+    setDifficultyState(d);
+  };
 
   const clearHintHighlight = () => {
     for (const ring of hintRef.current) ring.dispose();
@@ -263,16 +277,18 @@ export function useChessGame() {
       halfmoveRef.current,
       fullmoveRef.current,
     );
-    const budgetMs = computeBudgetMs(currentClock());
+    const preset = DIFFICULTY[difficultyRef.current];
+    const budgetMs = computeBudgetMs(currentClock(), preset.maxBudgetMs);
     setBotThinking(true);
     chessInitRef.current?.setEnabled(false);
     dlog(
-      `→ move request budget=${budgetMs === 0 ? "default(10s)" : budgetMs + "ms"} (${botColor} to move)`,
+      `→ move request depth≤${preset.maxDepth} budget=${budgetMs === 0 ? "default(10s)" : budgetMs + "ms"} (${botColor} to move)`,
     );
     workerRef.current?.postMessage({
       type: "move",
       fen,
       budgetMs,
+      maxDepth: preset.maxDepth,
     } satisfies WorkerRequest);
   };
 
@@ -516,6 +532,8 @@ export function useChessGame() {
     playCheckmate,
     playerIsWhite,
     setPlayerIsWhite,
+    difficulty,
+    chooseDifficulty,
     onPromotionChoose,
     resetCamera,
     requestHint,

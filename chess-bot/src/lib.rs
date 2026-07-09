@@ -48,8 +48,6 @@ impl StepResult {
 }
 
 #[cfg(target_arch = "wasm32")]
-const MAX_DEPTH: u8 = 64;
-#[cfg(target_arch = "wasm32")]
 const TIMEOUT: f64 = 10000.0;
 
 #[cfg(target_arch = "wasm32")]
@@ -68,7 +66,7 @@ impl ChessEngine {
     // One-shot search used for the bot's own move. `budget_ms <= 0` falls back to
     // the default TIMEOUT (used when the game has no clock). Blocks until the move
     // is chosen and, in a debug build, logs the search report.
-    pub fn find_best_move(&mut self, fen: &str, budget_ms: f64) -> String {
+    pub fn find_best_move(&mut self, fen: &str, budget_ms: f64, max_depth: u8) -> String {
         let FenInfo {
             board,
             active_color,
@@ -82,7 +80,7 @@ impl ChessEngine {
         let mut state = begin_iter(
             board,
             active_color,
-            MAX_DEPTH,
+            max_depth,
             budget,
             0.0,
             halfmove_clock,
