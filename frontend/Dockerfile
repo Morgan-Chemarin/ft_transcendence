@@ -33,7 +33,12 @@ FROM node-base AS dev
 COPY --from=wasm-builder /app/pkg /opt/wasm
 CMD ["sh", "-c", "mkdir -p src/wasm && cp -f /opt/wasm/* src/wasm/; exec npm run dev -- --host"]
 
-# prod: static build + preview
-FROM node-base AS prod
+FROM node-base AS build
 RUN npm run build
-CMD ["npm", "run", "preview", "--", "--host"]
+
+# prod: nginx serves the static bundle and reverse-proxies the backend.
+FROM nginx:alpine AS prod
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx/nginx.conf /etc/nginx/conf.d/default.conf
+EXPOSE 80 443
+CMD ["nginx", "-g", "daemon off;"]

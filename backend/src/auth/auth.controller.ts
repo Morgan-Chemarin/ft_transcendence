@@ -80,6 +80,7 @@ export class AuthController {
     res.cookie('refreshToken', result.refreshToken, {
       httpOnly: true,
       sameSite: 'strict',
+      secure: process.env.NODE_ENV === 'production', // HTTPS only in prod
       maxAge: (duration as number) * 24 * 60 * 60 * 1000,
     });
 
@@ -112,6 +113,7 @@ export class AuthController {
       res.cookie('refreshToken', tokens.refreshToken, {
         httpOnly: true,
         sameSite: 'strict',
+        secure: process.env.NODE_ENV === 'production',
         maxAge: (duration as number) * 24 * 60 * 60 * 1000,
       });
       return { accessToken: tokens.accessToken };
@@ -141,6 +143,7 @@ export class AuthController {
     res.cookie('refreshToken', tokens.refreshToken, {
       httpOnly: true,
       sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
       maxAge: (duration as number) * 24 * 60 * 60 * 1000,
     });
 

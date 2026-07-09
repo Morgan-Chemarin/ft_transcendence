@@ -12,6 +12,11 @@ const proxy = {
   "/auth": { target: "http://backend:3000", changeOrigin: true },
   "/users": { target: "http://backend:3000", changeOrigin: true },
   "/friends": { target: "http://backend:3000", changeOrigin: true },
+  // WebSocket (Socket.IO): the client uses io() without a hardcoded host, so it
+  // connects to the page origin. In prod that origin is nginx (which proxies
+  // /socket.io); in dev it is this Vite server, so we need the same proxy here
+  // or the WebSocket breaks in dev. ws:true enables the upgrade handshake.
+  "/socket.io": { target: "http://backend:3000", ws: true },
 };
 
 export default defineConfig({

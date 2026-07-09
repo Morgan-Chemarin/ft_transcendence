@@ -25,3 +25,6 @@ chess-bot/baseline/
 chess-bot/baseline/*
 
 *.png
+
+# nginx TLS certs (self-signed, generated locally — never commit keys)
+nginx/certs/

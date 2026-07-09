@@ -12,8 +12,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-    ports:
-      - "5432:5432"
     networks:
       - transcendence
 
@@ -23,8 +21,6 @@ services:
       context: ./backend
       target: prod
     env_file: .env
-    ports:
-      - "3000:3000"
     volumes:
       - ./backend/uploads:/app/uploads
     depends_on:
@@ -33,9 +29,8 @@ services:
     networks:
       - transcendence
 
-  frontend:
-    container_name: frontend
-    image: ft_transcendence-frontend-prod
+  nginx:
+    container_name: nginx
     build:
       context: .
       dockerfile: frontend/Dockerfile
@@ -44,7 +39,10 @@ services:
         # production wasm: compile the bot without debug-stats (move-only, max perf)
         WASM_CARGO_FLAGS: "--no-default-features"
     ports:
-      - "5173:5173"
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/certs:/etc/nginx/certs:ro
     depends_on:
       - backend
     networks:
