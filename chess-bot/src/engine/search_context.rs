@@ -94,8 +94,16 @@ impl SearchContext {
     pub fn format_search_report(&self, uci: &str, reached_depth: u8, elapsed_ms: f64) -> String {
         use crate::engine::ttentry::TtEntry;
 
-        let mut log =
-            format!("[ChessEngine] move={uci}  depth={reached_depth}  time={elapsed_ms:.0}ms\n");
+        let total_nodes = self.stats.cumulative_nodes;
+        let nps = if elapsed_ms > 0.0 {
+            total_nodes as f64 / (elapsed_ms / 1000.0)
+        } else {
+            0.0
+        };
+        let mut log = format!(
+            "[ChessEngine] move={uci}  depth={reached_depth}  time={elapsed_ms:.0}ms  nodes={total_nodes}  nps={nps:.0}  aborted={}\n",
+            self.stats.aborted
+        );
         let results = &self.stats.depth_results;
         for i in 0..results.len() {
             let (d, score, _, nodes) = results[i];

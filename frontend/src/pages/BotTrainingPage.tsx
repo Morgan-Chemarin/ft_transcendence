@@ -2,8 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import ChessWorker from "../webworker/chess.worker?worker";
 import type { WorkerRequest, WorkerResponse } from "../webworker/types";
 
-// Placeholder — the worker is instantiated once on mount and terminated on unmount,
-// so the transposition table survives for the whole training session.
 export function BotTrainingPage(): JSX.Element {
   const workerRef = useRef<InstanceType<typeof ChessWorker> | null>(null);
   const [lastMove, setLastMove] = useState<string | null>(null);
@@ -12,6 +10,7 @@ export function BotTrainingPage(): JSX.Element {
   useEffect(() => {
     workerRef.current = new ChessWorker();
     workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
+      if (e.data.type !== "move") return;
       setLastMove(e.data.move);
       setThinking(false);
     };
@@ -26,6 +25,7 @@ export function BotTrainingPage(): JSX.Element {
     workerRef.current?.postMessage({
       type: "move",
       fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      budgetMs: 0,
     } satisfies WorkerRequest);
   };
 

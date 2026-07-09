@@ -32,8 +32,6 @@ fn now_ms() -> f64 {
 const MATE_SCORE: i32 = 1_000_000;
 const MATE_THRESHOLD: i32 = 990_000;
 
-// Swap the highest-scored move in moves[0..] to the front.
-// Scores and moves stay in sync. Called once per loop iteration.
 fn pick_best(moves: &mut [Move], scores: &mut [i32]) {
     let mut best = 0;
     for j in 1..moves.len() {
@@ -280,6 +278,9 @@ pub fn minimax(
             params.ctx.stats.leave_depth();
             params.fifty_count = original_fifty;
             board.undo_move(m, active_player);
+            if params.ctx.stats.aborted {
+                break;
+            }
 
             if score > max_eval {
                 max_eval = score;
@@ -387,6 +388,9 @@ pub fn minimax(
             params.ctx.stats.leave_depth();
             params.fifty_count = original_fifty;
             board.undo_move(m, active_player);
+            if params.ctx.stats.aborted {
+                break;
+            }
 
             if score < min_eval {
                 min_eval = score;
@@ -543,6 +547,9 @@ pub fn find_best_move(
             params.ctx.stats.leave_depth();
             params.fifty_count = original_fifty;
             board.undo_move(m, active_player);
+            if params.ctx.stats.aborted {
+                break;
+            }
             if score > best_score {
                 best_score = score;
                 alpha = score;
@@ -581,6 +588,9 @@ pub fn find_best_move(
             params.ctx.stats.leave_depth();
             params.fifty_count = original_fifty;
             board.undo_move(m, active_player);
+            if params.ctx.stats.aborted {
+                break;
+            }
             if score < best_score {
                 best_score = score;
                 beta = score;
@@ -926,6 +936,9 @@ pub fn quiescence_minimax(
         board.apply_move(&m, active_player);
         let score = quiescence_minimax(board, alpha, beta, opponent, ctx, depth - 1, ply + 1);
         board.undo_move(m, active_player);
+        if ctx.stats.aborted {
+            break;
+        }
 
         if active_player == Color::White {
             if score > alpha {

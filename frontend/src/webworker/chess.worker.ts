@@ -1,15 +1,11 @@
-// This Web Worker runs the chess bot in a background thread so the minimax
-// search never blocks the main thread or freezes the UI.
+// Message protocol — see ./types.ts.
+//   { type: "move", fen, budgetMs } → blocking search, reply { type: "move", move }
+//   { type: "hint", fen, maxDepth, id } → streaming search, reply one
+//                                          { type: "hint", … } per depth
+//   { type: "cancel" }               → cancel the in-flight hint
+//   { type: "reset" }                → new game
 //
-// Startup sequence:
-//   1. The WASM binary is fetched and compiled once (wasmReady Promise).
-//   2. A ChessEngine instance is created; it holds all Rust-side state.
-//   3. The worker then listens for messages from the main thread.
-//
-// Message protocol — see ./types.ts for the full shapes:
-//   { type: "move",  fen: string }  → compute best move, reply with { move }
-//   { type: "reset" }               → reset internal game state, no reply
-//
+//docs :
 // https://developer.mozilla.org/fr/docs/Web/API/Window/postMessage
 
 import init, { ChessEngine } from "../wasm/chess_bot.js";
@@ -18,22 +14,84 @@ import type { WorkerRequest, WorkerResponse } from "./types.js";
 
 let engine: ChessEngine | null = null;
 
-// Start loading the WASM module immediately so it's ready before the first message arrives.
 const wasmReady = init({ module_or_path: wasmUrl }).then(() => {
   engine = new ChessEngine();
 });
 
+const DEBUG = import.meta.env.DEV;
+const dlog = (...a: unknown[]) => {
+  if (DEBUG) console.log("%c[worker]", "color:#8b5cf6", ...a);
+};
+
+let hintGen = 0;
+
+// A macrotask yield: unlike a microtask, it lets queued postMessage events (a
+// "cancel"/"move" from the main thread) run between two search depths
+const yieldToEventLoop = () => new Promise<void>((res) => setTimeout(res, 0));
+
+async function runHint(
+  fen: string,
+  maxDepth: number,
+  id: number,
+): Promise<void> {
+  if (!engine) return;
+  const gen = ++hintGen;
+  engine.begin_search(fen, 0, maxDepth);
+  dlog(`hint | start id=${id} maxDepth=${maxDepth} gen=${gen}`);
+  let last = 0;
+  for (;;) {
+    if (gen !== hintGen) {
+      dlog(`hint | cancelled id=${id} after d${last} (gen ${gen}≠${hintGen})`);
+      return;
+    }
+    const r = engine.step();
+    const msg: WorkerResponse = {
+      type: "hint",
+      id,
+      depth: r.depth,
+      move: r.uci,
+      score: r.score,
+      done: r.done,
+    };
+    r.free();
+    last = msg.depth;
+    dlog(
+      `hint   d${msg.depth} ${msg.move} score=${msg.score}${msg.done ? " final" : ""}`,
+    );
+    self.postMessage(msg);
+    if (msg.done) return;
+    await yieldToEventLoop();
+  }
+}
+
 self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   // First message may arrive before WASM finishes loading — await if needed.
   if (!engine) await wasmReady;
+  const data = e.data;
 
-  if (e.data.type === "reset") {
-    engine!.new_game();
-    return;
+  switch (data.type) {
+    case "reset":
+      dlog("reset ▶ new_game");
+      hintGen++;
+      engine!.new_game();
+      return;
+
+    case "cancel":
+      dlog(`cancel (hintGen ${hintGen}→${hintGen + 1})`);
+      hintGen++;
+      return;
+
+    case "move": {
+      hintGen++; // cancel any background hint before searching the bot's move
+      dlog(`move | start budget=${data.budgetMs === 0 ? "default(10s)" : data.budgetMs + "ms"}`);
+      const move = engine!.find_best_move(data.fen, data.budgetMs);
+      dlog(`move | ${move}`);
+      self.postMessage({ type: "move", move } satisfies WorkerResponse);
+      return;
+    }
+
+    case "hint":
+      await runHint(data.fen, data.maxDepth, data.id);
+      return;
   }
-
-  console.log("Worker received:", e.data.fen);
-  const move = engine!.find_best_move(e.data.fen);
-
-  self.postMessage({ move } satisfies WorkerResponse);
 };

@@ -65,13 +65,17 @@ impl ChessEngine {
         }
     }
 
-    pub fn find_best_move(&mut self, fen: &str) -> String {
+    // One-shot search used for the bot's own move. `budget_ms <= 0` falls back to
+    // the default TIMEOUT (used when the game has no clock). Blocks until the move
+    // is chosen and, in a debug build, logs the search report.
+    pub fn find_best_move(&mut self, fen: &str, budget_ms: f64) -> String {
         let FenInfo {
             board,
             active_color,
             halfmove_clock,
             ..
         } = Board::board_from_fen(fen);
+        let budget = if budget_ms > 0.0 { budget_ms } else { TIMEOUT };
         #[cfg(feature = "debug-stats")]
         let start = js_sys::Date::now();
         let mut params = SearchParams::new(&mut self.ctx, &self.game_history, halfmove_clock);
@@ -79,7 +83,7 @@ impl ChessEngine {
             board,
             active_color,
             MAX_DEPTH,
-            TIMEOUT,
+            budget,
             halfmove_clock,
             &mut params,
         );
