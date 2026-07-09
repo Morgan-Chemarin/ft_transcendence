@@ -40,6 +40,9 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
       target: prod
+      args:
+        # production wasm: compile the bot without debug-stats (move-only, max perf)
+        WASM_CARGO_FLAGS: "--no-default-features"
     ports:
       - "5173:5173"
     depends_on:

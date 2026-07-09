@@ -77,10 +77,46 @@ impl SearchContext {
     }
 
     pub fn incremente_node(&mut self) {
-        self.stats.nodes_per_depth[self.stats.depth] += 1;
-        self.stats.total_node_depth += self.stats.depth;
         self.stats.nodes += 1;
         self.stats.cumulative_nodes += 1;
+        #[cfg(feature = "debug-stats")]
+        {
+            self.stats.nodes_per_depth[self.stats.depth] += 1;
+            self.stats.total_node_depth += self.stats.depth;
+        }
+    }
+
+    // To improve prod performances, i splitted the debug infos from the  context infos for the search
+    // thus, lib.rs do not  have to drop ctx to report the TT infos as we did before as quick fix
+    // Now, this only compiles with the feature debug-stats to optimize prod performances, pruning the non
+    // essential infos to the minimax search
+    #[cfg(feature = "debug-stats")]
+    pub fn format_search_report(&self, uci: &str, reached_depth: u8, elapsed_ms: f64) -> String {
+        use crate::engine::ttentry::TtEntry;
+
+        let mut log =
+            format!("[ChessEngine] move={uci}  depth={reached_depth}  time={elapsed_ms:.0}ms\n");
+        let results = &self.stats.depth_results;
+        for i in 0..results.len() {
+            let (d, score, _, nodes) = results[i];
+            let delta = if i == 0 {
+                nodes
+            } else {
+                nodes.saturating_sub(results[i - 1].3)
+            };
+            log.push_str(&format!(
+                "  d{d:02}  score={score:+6}  nodes={nodes:>10}  Δ{delta}\n"
+            ));
+        }
+        let tt_used = self.tt.iter().filter(|e| e.key != 0).count();
+        let tt_pct = tt_used as f64 / TT_SIZE as f64 * 100.0;
+        let entry_bytes = std::mem::size_of::<TtEntry>();
+        let tt_total_mb = TT_SIZE as f64 * entry_bytes as f64 / (1024.0 * 1024.0);
+        let tt_used_mb = tt_used as f64 * entry_bytes as f64 / (1024.0 * 1024.0);
+        log.push_str(&format!(
+            "\n  tt={tt_used}/{TT_SIZE} ({tt_pct:.1}%  {tt_used_mb:.1}/{tt_total_mb:.1}MB)\n"
+        ));
+        log
     }
 }
 

@@ -65,6 +65,9 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
       target: dev
+      args:
+        # dev wasm: keep default features -> debug-stats ON (search report in console)
+        WASM_CARGO_FLAGS: ""
     ports:
       - "5173:5173"
     volumes:

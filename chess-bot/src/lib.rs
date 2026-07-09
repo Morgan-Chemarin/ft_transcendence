@@ -1,8 +1,6 @@
 pub mod board;
 pub mod engine;
 
-// Ces imports sans `pub` restent accessibles à tous les sous-modules via crate::Board,
-// crate::Color, crate::Coord — ne pas mettre de cfg guard sur ces lignes.
 use crate::board::cell::Color;
 #[allow(unused_imports)]
 use crate::board::cell::Coord;
@@ -14,9 +12,9 @@ wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
 #[cfg(target_arch = "wasm32")]
 use board::fen::FenInfo;
 #[cfg(target_arch = "wasm32")]
-use engine::minimax::iterative_deepening;
+use engine::minimax::{IterState, begin_iter, step_iter};
 #[cfg(target_arch = "wasm32")]
-use engine::search_context::{SearchContext, SearchParams, TT_SIZE};
+use engine::search_context::{SearchContext, SearchParams};
 #[cfg(target_arch = "wasm32")]
 use std::collections::HashMap;
 #[cfg(target_arch = "wasm32")]
@@ -27,9 +25,31 @@ use wasm_bindgen::prelude::*;
 pub struct ChessEngine {
     ctx: SearchContext,
     game_history: HashMap<u64, usize>,
+    search: Option<IterState>,
 }
 
+// At each step of the ID, we collect the depth, score and uci move so we can stream it to babylon
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub struct StepResult {
+    pub depth: u8,
+    pub score: i32,
+    pub done: bool,
+    uci: String,
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+impl StepResult {
+    #[wasm_bindgen(getter)]
+    pub fn uci(&self) -> String {
+        self.uci.clone()
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
 const MAX_DEPTH: u8 = 64;
+#[cfg(target_arch = "wasm32")]
 const TIMEOUT: f64 = 10000.0;
 
 #[cfg(target_arch = "wasm32")]
@@ -41,56 +61,86 @@ impl ChessEngine {
         Self {
             ctx: SearchContext::new(),
             game_history: HashMap::new(),
+            search: None,
         }
     }
 
     pub fn find_best_move(&mut self, fen: &str) -> String {
         let FenInfo {
-            mut board,
+            board,
             active_color,
             halfmove_clock,
             ..
         } = Board::board_from_fen(fen);
-        let mut reached_depth = 0;
-        let mut params = SearchParams::new(&mut self.ctx, &self.game_history, halfmove_clock);
+        #[cfg(feature = "debug-stats")]
         let start = js_sys::Date::now();
-        let best = iterative_deepening(
-            &mut board,
+        let mut params = SearchParams::new(&mut self.ctx, &self.game_history, halfmove_clock);
+        let mut state = begin_iter(
+            board,
             active_color,
             MAX_DEPTH,
-            &mut reached_depth,
             TIMEOUT,
+            halfmove_clock,
             &mut params,
         );
-        let elapsed = js_sys::Date::now() - start;
-        let uci = best.map(|m| m.to_uci()).unwrap_or_default();
-        let mut log =
-            format!("[ChessEngine] move={uci}  depth={reached_depth}  time={elapsed:.0}ms\n");
+        while !state.done {
+            step_iter(&mut state, &mut params);
+        }
+        let uci = state.best_move.map(|m| m.to_uci()).unwrap_or_default();
+        #[cfg(feature = "debug-stats")]
         {
-            let results = &params.ctx.stats.depth_results;
-            for i in 0..results.len() {
-                let (d, score, _, nodes) = results[i];
-                let delta = if i == 0 {
-                    nodes
-                } else {
-                    nodes.saturating_sub(results[i - 1].3)
-                };
-                log.push_str(&format!(
-                    "  d{d:02}  score={score:+6}  nodes={nodes:>10}  Δ{delta}\n"
-                ));
-            }
-        } // results extracted — borrow of params ends here
-        drop(params); // releases the &mut self.ctx so we can read self.ctx.tt below
-        let tt_used = self.ctx.tt.iter().filter(|e| e.key != 0).count();
-        let tt_pct = tt_used as f64 / TT_SIZE as f64 * 100.0;
-        let entry_bytes = std::mem::size_of::<engine::ttentry::TtEntry>();
-        let tt_total_mb = TT_SIZE as f64 * entry_bytes as f64 / (1024.0 * 1024.0);
-        let tt_used_mb = tt_used as f64 * entry_bytes as f64 / (1024.0 * 1024.0);
-        log.push_str(&format!(
-            "\n  tt={tt_used}/{TT_SIZE} ({tt_pct:.1}%  {tt_used_mb:.1}/{tt_total_mb:.1}MB)\n"
-        ));
-        web_sys::console::log_1(&log.into());
+            let elapsed = js_sys::Date::now() - start;
+            let report = params
+                .ctx
+                .format_search_report(&uci, state.reached_depth, elapsed);
+            web_sys::console::log_1(&report.into());
+        }
         uci
+    }
+
+    pub fn begin_search(&mut self, fen: &str, budget_ms: f64, max_depth: u8) {
+        let FenInfo {
+            board,
+            active_color,
+            halfmove_clock,
+            ..
+        } = Board::board_from_fen(fen);
+        let mut params = SearchParams::new(&mut self.ctx, &self.game_history, halfmove_clock);
+        let state = begin_iter(
+            board,
+            active_color,
+            max_depth,
+            budget_ms,
+            halfmove_clock,
+            &mut params,
+        );
+        self.search = Some(state);
+    }
+
+    pub fn step(&mut self) -> StepResult {
+        let Some(mut state) = self.search.take() else {
+            return StepResult {
+                depth: 0,
+                score: 0,
+                done: true,
+                uci: String::new(),
+            };
+        };
+        {
+            let mut params =
+                SearchParams::new(&mut self.ctx, &self.game_history, state.fifty_count);
+            step_iter(&mut state, &mut params);
+        }
+        let result = StepResult {
+            depth: state.reached_depth,
+            score: state.prev_score,
+            done: state.done,
+            uci: state.best_move.map(|m| m.to_uci()).unwrap_or_default(),
+        };
+        if !state.done {
+            self.search = Some(state);
+        }
+        result
     }
 
     //apres chaque coup bot / humain, on veut call cette fonction pour garder les infos sur toute une game ou plus, a voir quand on decide de faire engine.reset()
