@@ -8,6 +8,7 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
 } from "../api/friends";
+import { AddFriendForm } from "../components/social/AddFriendForm";
 
 
 export function DashboardPage(): JSX.Element {
@@ -113,22 +114,12 @@ export function DashboardPage(): JSX.Element {
         {error && <p className="text-red-400">{error}</p>}
         {message && <p className="text-indigo-300 mb-2">{message}</p>}
 
-        <div className="flex gap-2 mb-4">
-          <input
-            type="number"
-            min={1}
-            value={receiverId}
-            onChange={(e) => setReceiverId(e.target.value)}
-            placeholder="ID utilisateur"
-            className="flex-1 rounded-lg px-3 py-2 bg-white/10 border border-white/20"
-          />
-          <button
-            onClick={onSendRequest}
-            className="px-3 py-2 rounded-lg bg-indigo-500 hover:bg-indigo-400"
-          >
-            Envoyer demande
-          </button>
-        </div>
+        <AddFriendForm
+          receiverId={receiverId}
+          onReceiverIdChange={setReceiverId}
+          onSubmit={onSendRequest}
+          disabled={loading}
+        />
 
         <h3 className="text-lg font-medium mb-2">Demandes en attente</h3>
         {pending.length === 0 ? (
