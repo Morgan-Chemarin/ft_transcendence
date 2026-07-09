@@ -7,7 +7,7 @@
 
 export type WorkerRequest =
   | { type: "move"; fen: string; budgetMs: number }
-  | { type: "hint"; fen: string; maxDepth: number; id: number }
+  | { type: "hint"; fen: string; maxDepth: number; stepBudgetMs: number; id: number }
   | { type: "cancel" }
   | { type: "reset" };
 

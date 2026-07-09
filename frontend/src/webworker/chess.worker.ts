@@ -19,8 +19,12 @@ const wasmReady = init({ module_or_path: wasmUrl }).then(() => {
 });
 
 const DEBUG = import.meta.env.DEV;
+const stamp = () => {
+  const d = new Date();
+  return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
+};
 const dlog = (...a: unknown[]) => {
-  if (DEBUG) console.log("%c[worker]", "color:#8b5cf6", ...a);
+  if (DEBUG) console.log("%c[worker]", "color:#8b5cf6", stamp(), ...a);
 };
 
 let hintGen = 0;
@@ -32,16 +36,17 @@ const yieldToEventLoop = () => new Promise<void>((res) => setTimeout(res, 0));
 async function runHint(
   fen: string,
   maxDepth: number,
+  stepBudgetMs: number,
   id: number,
 ): Promise<void> {
   if (!engine) return;
   const gen = ++hintGen;
-  engine.begin_search(fen, 0, maxDepth);
-  dlog(`hint | start id=${id} maxDepth=${maxDepth} gen=${gen}`);
+  engine.begin_search(fen, stepBudgetMs, maxDepth);
+  dlog(`hint ▶ start maxDepth=${maxDepth} stepBudget=${stepBudgetMs}ms`);
   let last = 0;
   for (;;) {
     if (gen !== hintGen) {
-      dlog(`hint | cancelled id=${id} after d${last} (gen ${gen}≠${hintGen})`);
+      dlog(`hint ✕ cancelled after d${last}`);
       return;
     }
     const r = engine.step();
@@ -55,9 +60,7 @@ async function runHint(
     };
     r.free();
     last = msg.depth;
-    dlog(
-      `hint   d${msg.depth} ${msg.move} score=${msg.score}${msg.done ? " final" : ""}`,
-    );
+    dlog(`hint   d${msg.depth} ${msg.move} score=${msg.score}${msg.done ? " ✔ final" : ""}`);
     self.postMessage(msg);
     if (msg.done) return;
     await yieldToEventLoop();
@@ -77,21 +80,20 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
       return;
 
     case "cancel":
-      dlog(`cancel (hintGen ${hintGen}→${hintGen + 1})`);
       hintGen++;
       return;
 
     case "move": {
       hintGen++; // cancel any background hint before searching the bot's move
-      dlog(`move | start budget=${data.budgetMs === 0 ? "default(10s)" : data.budgetMs + "ms"}`);
+      dlog(`move ▶ start budget=${data.budgetMs === 0 ? "default(10s)" : data.budgetMs + "ms"}`);
       const move = engine!.find_best_move(data.fen, data.budgetMs);
-      dlog(`move | ${move}`);
+      dlog(`move ✔ ${move}`);
       self.postMessage({ type: "move", move } satisfies WorkerResponse);
       return;
     }
 
     case "hint":
-      await runHint(data.fen, data.maxDepth, data.id);
+      await runHint(data.fen, data.maxDepth, data.stepBudgetMs, data.id);
       return;
   }
 };

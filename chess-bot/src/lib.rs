@@ -84,6 +84,7 @@ impl ChessEngine {
             active_color,
             MAX_DEPTH,
             budget,
+            0.0,
             halfmove_clock,
             &mut params,
         );
@@ -102,7 +103,7 @@ impl ChessEngine {
         uci
     }
 
-    pub fn begin_search(&mut self, fen: &str, budget_ms: f64, max_depth: u8) {
+    pub fn begin_search(&mut self, fen: &str, step_budget_ms: f64, max_depth: u8) {
         let FenInfo {
             board,
             active_color,
@@ -114,7 +115,8 @@ impl ChessEngine {
             board,
             active_color,
             max_depth,
-            budget_ms,
+            0.0,
+            step_budget_ms,
             halfmove_clock,
             &mut params,
         );

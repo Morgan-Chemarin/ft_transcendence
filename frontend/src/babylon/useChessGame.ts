@@ -7,8 +7,12 @@ import ChessWorker from "../webworker/chess.worker?worker";
 import type { Mesh } from "@babylonjs/core";
 
 const DEBUG = import.meta.env.DEV;
+const stamp = () => {
+  const d = new Date();
+  return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
+};
 const dlog = (...a: unknown[]) => {
-  if (DEBUG) console.log("%c[game]", "color:#0ea5e9", ...a);
+  if (DEBUG) console.log("%c[game]", "color:#0ea5e9", stamp(), ...a);
 };
 
 const CASTLE_ROOK: Record<string, { from: string; to: string }> = {
@@ -62,7 +66,8 @@ const CASTLING_REMOVE: Record<string, string> = {
   a8: "q",
 };
 
-const HINT_MAX_DEPTH = 12; //to tweak if it makes it run too deep
+const HINT_MAX_DEPTH = 10;
+const HINT_STEP_BUDGET_MS = 1500;
 
 // We might immplement the clocks, so this is setup as a mock : we pretend to receive infos on current clocks
 type Clock = { selfMs: number; oppMs: number; incMs: number };
@@ -147,13 +152,12 @@ export function useChessGame() {
   const hintRef = useRef<Mesh[]>([]);
   // Latest best move streamed by the background hint search (deepest so far).
   const currentHintRef = useRef<{ from: string; to: string } | null>(null);
-  // Whether the player has pressed Hint and wants it displayed (and to keep
-  // refining live as deeper results arrive).
   const hintShownRef = useRef(false);
-  // Id of the current hint request; results tagged with an older id are stale.
+  const hintAutoRef = useRef(false);
   const hintIdRef = useRef(0);
   const [botThinking, setBotThinking] = useState(false);
   const [hintPending, setHintPending] = useState(false);
+  const [hintAuto, setHintAuto] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{
     sq: string;
@@ -195,10 +199,24 @@ export function useChessGame() {
     }
   };
 
-  // Kick off (or restart) the background hint search for the player's position.
+  const toggleHintAuto = () => {
+    const next = !hintAutoRef.current;
+    hintAutoRef.current = next;
+    setHintAuto(next);
+    hintShownRef.current = next;
+    if (next && currentHintRef.current) {
+      setHintPending(false);
+      highlightHint(currentHintRef.current.from, currentHintRef.current.to);
+    } else if (!next) {
+      clearHintHighlight();
+      setHintPending(false);
+    }
+  };
+
   const sendHintRequest = () => {
     if (!workerRef.current || playerIsWhite === null) return;
     currentHintRef.current = null;
+    hintShownRef.current = hintAutoRef.current;
     const id = ++hintIdRef.current;
     const playerColor = playerIsWhite ? "w" : "b";
     const fen = boardToFen(
@@ -209,27 +227,24 @@ export function useChessGame() {
       halfmoveRef.current,
       fullmoveRef.current,
     );
-    dlog(`→ hint request id=${id} (${playerColor} to move)`);
+    dlog(`→ hint request (${playerColor} to move)`);
     workerRef.current.postMessage({
       type: "hint",
       fen,
       maxDepth: HINT_MAX_DEPTH,
+      stepBudgetMs: HINT_STEP_BUDGET_MS,
       id,
     } satisfies WorkerRequest);
   };
 
-  // Stop showing / refining any hint and invalidate in-flight hint results.
   const resetHintState = () => {
     clearHintHighlight();
     currentHintRef.current = null;
     hintShownRef.current = false;
     hintIdRef.current++;
     setHintPending(false);
-    dlog(`hint reset → results with id<${hintIdRef.current} now ignored`);
   };
 
-  // Ask the worker for the bot's own move, with a time budget from the (mocked)
-  // clock. Sending "move" also cancels any background hint worker-side.
   const requestBotMove = (botColor: string) => {
     const fen = boardToFen(
       boardRef.current,
@@ -262,20 +277,12 @@ export function useChessGame() {
       const msg = e.data;
 
       if (msg.type === "hint") {
-        if (msg.id !== hintIdRef.current) {
-          dlog(
-            `← hint d${msg.depth} STALE id=${msg.id} (current ${hintIdRef.current}) — ignored`,
-          );
-          return; // stale result from a superseded hint
-        }
+        if (msg.id !== hintIdRef.current) return; // stale result from a superseded hint
         if (!msg.move || msg.move.length < 4) return;
         currentHintRef.current = {
           from: msg.move.slice(0, 2),
           to: msg.move.slice(2, 4),
         };
-        dlog(
-          `← hint d${msg.depth} ${msg.move} score=${msg.score}${msg.done ? " final" : ""}${hintShownRef.current ? " (shown)" : ""}`,
-        );
         if (hintShownRef.current) {
           setHintPending(false);
           highlightHint(currentHintRef.current.from, currentHintRef.current.to);
@@ -285,7 +292,6 @@ export function useChessGame() {
 
       // msg.type === "move": the bot's move is ready.
       const move = msg.move;
-      dlog(`← move ${move}`);
       resetHintState();
       setBotThinking(false);
       chessInitRef.current?.setEnabled(true);
@@ -413,7 +419,6 @@ export function useChessGame() {
         return;
       }
 
-      dlog(`player moved ${from}${to} → requesting bot move`);
       requestBotMove(botColor);
     };
     window.addEventListener("chess-move", onChessMove as EventListener);
@@ -493,5 +498,7 @@ export function useChessGame() {
     onPromotionChoose,
     resetCamera,
     requestHint,
+    hintAuto,
+    toggleHintAuto,
   };
 }

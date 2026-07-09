@@ -16,6 +16,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     onPromotionChoose,
     resetCamera,
     requestHint,
+    hintAuto,
+    toggleHintAuto,
   } = useChessGame();
 
   return (
@@ -112,13 +114,26 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
             )}
             <button
-              onClick={requestHint}
-              disabled={botThinking}
-              className="bg-black/65 text-white border border-white/30 rounded-full px-5 py-2 text-[13px] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              onClick={toggleHintAuto}
+              className={`rounded-full px-5 py-2 text-[13px] tracking-wider cursor-pointer border ${
+                hintAuto
+                  ? "bg-[#3b82f6]/80 text-white border-[#3b82f6]"
+                  : "bg-black/65 text-white/80 border-white/30"
+              }`}
               style={{ fontFamily: "'Exo 2', sans-serif" }}
             >
-              Hint
+              Live hint: {hintAuto ? "ON" : "OFF"}
             </button>
+            {!hintAuto && (
+              <button
+                onClick={requestHint}
+                disabled={botThinking}
+                className="bg-black/65 text-white border border-white/30 rounded-full px-5 py-2 text-[13px] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                Hint
+              </button>
+            )}
           </div>
         )}
 

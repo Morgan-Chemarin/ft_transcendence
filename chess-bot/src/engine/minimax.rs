@@ -695,6 +695,7 @@ pub struct IterState {
     pub active_player: Color,
     pub max_depth: u8,
     pub timeout: f64,
+    pub step_budget: f64,
     pub start: f64,
     pub fifty_count: u32,
     pub next_depth: u8,
@@ -709,6 +710,7 @@ pub fn begin_iter(
     active_player: Color,
     max_depth: u8,
     timeout: f64,
+    step_budget: f64,
     fifty_count: u32,
     params: &mut SearchParams,
 ) -> IterState {
@@ -721,6 +723,7 @@ pub fn begin_iter(
         active_player,
         max_depth,
         timeout,
+        step_budget,
         start,
         fifty_count,
         next_depth: 1,
@@ -738,6 +741,9 @@ pub fn step_iter(state: &mut IterState, params: &mut SearchParams) {
     }
     let depth = state.next_depth;
     params.fifty_count = state.fifty_count;
+    if state.step_budget > 0.0 {
+        params.ctx.stats.deadline = now_ms() + state.step_budget;
+    }
     let (candidate, score) = search_one_depth(
         &mut state.board,
         state.active_player,
