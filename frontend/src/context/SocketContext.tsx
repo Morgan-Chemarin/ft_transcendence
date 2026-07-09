@@ -21,7 +21,9 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    socketRef.current = io("http://localhost:3000", {
+    // Same origin: nginx (prod) / Vite proxy (dev) forwards /socket.io to the
+    // backend, so this becomes wss automatically over HTTPS.
+    socketRef.current = io({
       auth: { token: accessToken }
     });
 

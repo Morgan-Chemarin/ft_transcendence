@@ -13,10 +13,14 @@ import { GameService } from '../game/game.service';
 import { Logger } from '@nestjs/common';
 
 // @WebSocketGateway() is like a @Controller.
-// We can give options, like CORS, because port 5173 != port 3000
+// CORS origin is driven by CORS_ORIGIN (comma-separated). In prod everything is
+// same-origin behind nginx (https://...); in dev it is the Vite server (:5173).
 @WebSocketGateway({
   cors: {
-    origin: 'http://localhost:5173',
+    origin: process.env.CORS_ORIGIN?.split(',') ?? [
+      'http://localhost:5173',
+      'https://localhost',
+    ],
     credentials: true,
   },
 })
