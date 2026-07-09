@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useCallback, useContext, useState } from "react";
 import { fetchMyProfile, refresh } from "../api/auth";
 
 export interface User {
@@ -14,7 +14,7 @@ interface AuthContextType {
   loading: boolean;
   accessToken: string | null;
   login: (userData: User, token?: string) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
 
@@ -48,55 +48,41 @@ async function loadSessionFromCookie(): Promise<SessionSnapshot> {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authed, setAuthed] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  const applySession = (session: SessionSnapshot) => {
+  const clearSession = useCallback(() => {
+    setUser(null);
+    setAuthed(false);
+    setAccessToken(null);
+  }, []);
+
+  const applySession = useCallback((session: SessionSnapshot) => {
     setAccessToken(session.accessToken);
     setUser(session.user);
     setAuthed(true);
-  };
-
-  const refreshSession = async () => {
-    const session = await loadSessionFromCookie();
-    applySession(session);
-  };
-
-  useEffect(() => {
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const session = await loadSessionFromCookie();
-        if (cancelled) return;
-
-        applySession(session);
-      } catch {
-        if (!cancelled) {
-          setUser(null);
-          setAuthed(false);
-          setAccessToken(null);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
-  const login = (userData: User, token?: string) => {
+  const refreshSession = useCallback(async () => {
+    setLoading(true);
+    try {
+      const session = await loadSessionFromCookie();
+      applySession(session);
+    } catch (e) {
+      clearSession();
+      throw e;
+    } finally {
+      setLoading(false);
+    }
+  }, [applySession, clearSession]);
+
+  const login = useCallback((userData: User, token?: string) => {
     setUser(userData);
     setAuthed(true);
+    if (token) setAccessToken(token);
+  }, []);
 
-    if (token) {
-      setAccessToken(token);
-    }
-  };
-
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       if (accessToken) {
         await fetch("/auth/logout", {
@@ -108,13 +94,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
       }
     } catch {
-      // nettoyer le cache local
-    }
 
-    setUser(null);
-    setAuthed(false);
-    setAccessToken(null);
-  };
+    } finally {
+      clearSession();
+    }
+  }, [accessToken, clearSession]);
 
   return (
     <AuthContext.Provider

@@ -11,9 +11,7 @@ import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
-
-import { useRef } from "react";                 // TEST WS
-import { io, Socket } from "socket.io-client";  // TEST WS
+import { useEffect, useState } from "react";
 
 function PublicRoute({
   authed,
@@ -26,15 +24,48 @@ function PublicRoute({
 }
 
 function PrivateRoute({
-  authed,
-  loading,
   children,
 }: {
-  authed: boolean;
-  loading: boolean;
   children: React.ReactNode;
 }) {
-  if (loading) {
+  const { authed, refreshSession } = useAuth();
+  const [checking, setChecking] = useState(!authed);
+  const [checkedOnce, setCheckedOnce] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (authed) {
+      setChecking(false);
+      setCheckedOnce(true);
+      return;
+    }
+
+    if (checkedOnce) {
+      setChecking(false);
+      return;
+    }
+
+    (async () => {
+      setChecking(true);
+      try {
+        await refreshSession();
+      } catch {
+
+      } finally {
+        if (!cancelled) {
+          setChecking(false);
+          setCheckedOnce(true);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authed, checkedOnce, refreshSession]);
+
+  if (checking || !checkedOnce) {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-900 text-white">
         Chargement...
@@ -51,7 +82,7 @@ function PrivateLayout({
   children,
 }: {
   username: string | null;
-  onLogout: () => void;
+  onLogout: () => Promise<void> | void;
   children: React.ReactNode;
 }) {
   return (
@@ -63,13 +94,18 @@ function PrivateLayout({
 }
 
 export function App(): JSX.Element {
-  const { authed, user, loading, logout, login: setAuthUser } = useAuth();
+  const { authed, user, logout, login: setAuthUser } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  if (loading)
-    return <div className="flex h-screen items-center justify-center bg-primary text-white">Chargement...</div>;
-  
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      navigate("/", { replace: true });
+    }
+  };
+
   return (
 
     <div className="relative min-h-screen overflow-hidden">
@@ -153,13 +189,10 @@ export function App(): JSX.Element {
         <Route
           path="/dashboard"
           element={
-            <PrivateRoute authed={authed} loading={loading}>
+            <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
-                onLogout={() => {
-                  logout();
-                  navigate("/");
-                }}
+                onLogout={handleLogout}
               >
                 <DashboardPage />
               </PrivateLayout>
@@ -170,13 +203,10 @@ export function App(): JSX.Element {
         <Route
           path="/game"
           element={
-            <PrivateRoute authed={authed} loading={loading}>
+            <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
-                onLogout={() => {
-                  logout();
-                  navigate("/");
-                }}
+                onLogout={handleLogout}
               >
                 <GamePage onBack={() => navigate("/dashboard")} />
               </PrivateLayout>
@@ -187,13 +217,10 @@ export function App(): JSX.Element {
         <Route
           path="/profile"
           element={
-            <PrivateRoute authed={authed} loading={loading}>
+            <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
-                onLogout={() => {
-                  logout();
-                  navigate("/");
-                }}
+                onLogout={handleLogout}
               >
                 <ProfilePage />
               </PrivateLayout>
@@ -204,13 +231,10 @@ export function App(): JSX.Element {
         <Route
           path="/bot-training"
           element={
-            <PrivateRoute authed={authed} loading={loading}>
+            <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
-                onLogout={() => {
-                  logout();
-                  navigate("/");
-                }}
+                onLogout={handleLogout}
               >
                 <BotTrainingPage />
               </PrivateLayout>
