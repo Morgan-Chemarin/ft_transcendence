@@ -21,6 +21,10 @@ services:
       context: ./backend
       target: prod
     env_file: .env
+    # prod values mapped onto the names the app reads (see .env for _PROD/_DEV)
+    environment:
+      FRONTEND_URL: ${FRONTEND_URL_PROD}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL_PROD}
     volumes:
       - ./backend/uploads:/app/uploads
     depends_on:
