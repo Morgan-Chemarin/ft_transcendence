@@ -171,25 +171,6 @@ function DataView({
         {user.anonymized && <Row label="Status" value="Anonymized account" />}
       </dl>
 
-      <h3 style={subTitleStyle}>Friends</h3>
-
-      <h3 style={subTitleStyle}>Friends</h3>
-
-      {!friends ? (
-        <p>Loading friends...</p>
-      ) : friends.length === 0 ? (
-        <p>No friends.</p>
-      ) : (
-        <ul style={listStyle}>
-          {friends.map((friend) => (
-            <li key={friend.id}>
-              <span>{friend.username}</span>
-              <span>{friend.status}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
       <h3 style={subTitleStyle}>Games ({games.length})</h3>
       {games.length === 0 ? (
         <p style={{ color: "#aaa", margin: 0 }}>No games recorded.</p>
