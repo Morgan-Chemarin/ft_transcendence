@@ -17,10 +17,7 @@ use crate::engine::zobrist::zobrist;
 
 #[cfg(target_arch = "wasm32")]
 fn now_ms() -> f64 {
-    web_sys::window()
-        .and_then(|w| w.performance())
-        .map(|p| p.now())
-        .unwrap_or(0.0)
+    js_sys::Date::now()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -60,6 +57,14 @@ pub fn minimax(
     params.ctx.incremente_node();
 
     if params.ctx.stats.max_nodes > 0 && params.ctx.stats.nodes >= params.ctx.stats.max_nodes {
+        params.ctx.stats.aborted = true;
+        return 0;
+    }
+
+    if params.ctx.stats.deadline > 0.0
+        && params.ctx.stats.nodes & 2047 == 0
+        && now_ms() >= params.ctx.stats.deadline
+    {
         params.ctx.stats.aborted = true;
         return 0;
     }
@@ -634,6 +639,7 @@ pub fn iterative_deepening(
     params.ctx.stats.depth_results.clear();
     params.ctx.stats.cumulative_nodes = 0;
     let start = now_ms();
+    params.ctx.stats.deadline = if timeout > 0.0 { start + timeout } else { 0.0 };
     for depth in 1..=max_depth {
         //To enable once we have a time budget
         // if best_move.is_some() {
@@ -705,6 +711,14 @@ pub fn quiescence_minimax(
 ) -> i32 {
     ctx.stats.quiescence_nodes += 1;
     ctx.stats.cumulative_nodes += 1;
+
+    if ctx.stats.deadline > 0.0
+        && ctx.stats.quiescence_nodes & 2047 == 0
+        && now_ms() >= ctx.stats.deadline
+    {
+        ctx.stats.aborted = true;
+        return alpha;
+    }
 
     let orig_alpha = alpha;
     let orig_beta = beta;

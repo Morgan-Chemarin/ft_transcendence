@@ -29,7 +29,8 @@ pub struct ChessEngine {
     game_history: HashMap<u64, usize>,
 }
 
-// https://wasm-bindgen.github.io/wasm-bindgen/
+const MAX_DEPTH: u8 = 64;
+const TIMEOUT: f64 = 10000.0;
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
@@ -56,9 +57,9 @@ impl ChessEngine {
         let best = iterative_deepening(
             &mut board,
             active_color,
-            12, // on start position it takes 12 secs for the first move with depth 14
+            MAX_DEPTH,
             &mut reached_depth,
-            0.0,
+            TIMEOUT,
             &mut params,
         );
         let elapsed = js_sys::Date::now() - start;
