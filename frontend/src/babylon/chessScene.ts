@@ -231,11 +231,32 @@ function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scen
 }
 
 // --- Caméra et lumière ---
-function setupCamera(scene: Scene, canvas: HTMLCanvasElement, playerIsWhite: boolean): () => void {
+// --- Camera auto-fit ---------------------------------------------------------
+// On narrow (portrait) viewports the board would be clipped on the sides, so we
+// zoom the camera out to keep the whole board visible while keeping the 3D angle.
+const BASE_RADIUS = 10; // fits the board on landscape / desktop (higher = more zoomed out)
+const REF_ASPECT = 1.2; // at/above this aspect, BASE_RADIUS already fits
+
+function fitRadius(aspect: number): number {
+  if (!aspect || !isFinite(aspect)) return BASE_RADIUS;
+  return aspect >= REF_ASPECT ? BASE_RADIUS : BASE_RADIUS * (REF_ASPECT / aspect);
+}
+
+function fitCameraToViewport(engine: Engine, camera: ArcRotateCamera): void {
+  const radius = fitRadius(engine.getRenderWidth() / engine.getRenderHeight());
+  camera.upperRadiusLimit = Math.max(20, radius); // never clamp the auto value
+  camera.radius = radius;
+}
+
+function setupCamera(
+  scene: Scene,
+  canvas: HTMLCanvasElement,
+  playerIsWhite: boolean,
+): { camera: ArcRotateCamera; resetCamera: () => void } {
   const light = new HemisphericLight("light", new Vector3(1, 1, 1), scene);
   light.intensity = 1.1;
   const startAlpha = playerIsWhite ? 3 * Math.PI / 2 : Math.PI / 2;
-  const camera = new ArcRotateCamera("cam", startAlpha, 0.66, 11, new Vector3(4.5, 0, 4.5), scene);
+  const camera = new ArcRotateCamera("cam", startAlpha, 0.66, BASE_RADIUS, new Vector3(4.5, 0, 4.5), scene);
   camera.wheelPrecision = 100;
   camera.panningSensibility = 0;
   camera.upperBetaLimit = Math.PI / 2;
@@ -244,15 +265,19 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement, playerIsWhite: boo
   camera.attachControl(canvas, true);
   (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
   if (camera.inputs.attached["keyboard"]) camera.inputs.remove(camera.inputs.attached["keyboard"]);
-  return () => {
+  const resetCamera = () => {
     const targetAlpha = startAlpha;
     let diff = (camera.alpha - targetAlpha) % (2 * Math.PI);
     if (diff >  Math.PI) diff -= 2 * Math.PI;
     if (diff < -Math.PI) diff += 2 * Math.PI;
-    Animation.CreateAndStartAnimation("camA", camera, "alpha",  60, 20, targetAlpha + diff, targetAlpha, Animation.ANIMATIONLOOPMODE_CONSTANT);
-    Animation.CreateAndStartAnimation("camB", camera, "beta",   60, 20, camera.beta,        0.66,        Animation.ANIMATIONLOOPMODE_CONSTANT);
-    Animation.CreateAndStartAnimation("camR", camera, "radius", 60, 20, camera.radius,      11,          Animation.ANIMATIONLOOPMODE_CONSTANT);
+    // recenter to the fitted radius so mobile portrait isn't clipped after reset
+    const targetRadius = fitRadius(canvas.clientWidth / canvas.clientHeight);
+    camera.upperRadiusLimit = Math.max(20, targetRadius);
+    Animation.CreateAndStartAnimation("camA", camera, "alpha",  60, 20, targetAlpha + diff, targetAlpha,  Animation.ANIMATIONLOOPMODE_CONSTANT);
+    Animation.CreateAndStartAnimation("camB", camera, "beta",   60, 20, camera.beta,        0.66,         Animation.ANIMATIONLOOPMODE_CONSTANT);
+    Animation.CreateAndStartAnimation("camR", camera, "radius", 60, 20, camera.radius,      targetRadius, Animation.ANIMATIONLOOPMODE_CONSTANT);
   };
+  return { camera, resetCamera };
 }
 
 // Gere les deux clics joueur : 1er clic = selection piece, 2eme clic = arrivee
@@ -326,8 +351,12 @@ function setupClickDispatcher(
 
 // --- Boucle de rendu ---
 // resizeHandler gardé en référence pour pouvoir le retirer proprement
-function setupRenderLoop(engine: Engine, scene: Scene): () => void {
-  const resizeHandler = () => engine.resize();
+function setupRenderLoop(engine: Engine, scene: Scene, camera: ArcRotateCamera): () => void {
+  const resizeHandler = () => {
+    engine.resize();
+    fitCameraToViewport(engine, camera);
+  };
+  fitCameraToViewport(engine, camera); // initial fit
   engine.runRenderLoop(() => scene.render());
   window.addEventListener("resize", resizeHandler);
   return () => {
@@ -348,7 +377,7 @@ export type ChessInit = {
 // Boucle principale
 export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolean): Promise<ChessInit> {
   const { engine, scene } = createEngineAndScene(canvas);
-  const resetCamera = setupCamera(scene, canvas, playerIsWhite);
+  const { camera, resetCamera } = setupCamera(scene, canvas, playerIsWhite);
   createBoard(scene);
   const pieceMap = await createPieces(scene);
   if (!scene.isDisposed) await loadHouse(scene);
@@ -356,7 +385,7 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
 
   const enabled = { value: true };
   const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled, playerIsWhite);
-  const cleanupRender = setupRenderLoop(engine, scene);
+  const cleanupRender = setupRenderLoop(engine, scene, camera);
 
   const promotePawn = async (sq: string, pieceCode: string): Promise<void> => {
     pieceMap.get(sq)?.dispose();
