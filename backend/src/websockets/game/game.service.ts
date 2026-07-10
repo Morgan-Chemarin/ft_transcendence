@@ -202,6 +202,10 @@ export class GameService {
         fen: { push: response.fen },
         moves: { push: response.uci },
         result: newResult,
+        whiteTimeMs: newWhiteTime,
+        blackTimeMs: newBlackTime,
+        turnStartedAt: now,
+        activeColor: isWhiteTurn ? 'BLACK' : 'WHITE',
       },
     });
 
@@ -215,6 +219,6 @@ export class GameService {
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
-    return response;
+    return { ...response, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime };
   }
 }
