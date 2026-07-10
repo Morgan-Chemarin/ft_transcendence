@@ -69,3 +69,31 @@ export async function listMessages(friendId: number): Promise<Message[]> {
     (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
   );
 }
+
+export async function sendMessage(
+  friendId: number,
+  content: string,
+  senderId: number,
+): Promise<Message> {
+  await wait(180);
+
+  const msg: Message = {
+    id: Date.now(),
+    friendId,
+    senderId,
+    content,
+    createdAt: new Date().toISOString(),
+    status: "sent",
+  };
+
+  const existing = mockMessagesByFriendId[friendId] ?? [];
+  mockMessagesByFriendId[friendId] = [...existing, msg];
+
+  const conversation = mockConversations.find((c) => c.friendId === friendId);
+  if (conversation) {
+    conversation.lastMessage = content;
+    conversation.lastAt = msg.createdAt;
+  }
+
+  return msg;
+}

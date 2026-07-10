@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { listConversations, listMessages } from "../../../api/chat";
+import { 
+      listConversations,
+      listMessages,
+      sendMessage
+    } from "../../../api/chat";
 
 export type MessageStatus = "sending" | "sent" | "failed";
 
@@ -24,9 +28,17 @@ export type Message = {
 export function ChatSection(): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // afficher et cibler des conversations
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedFriendId, setSelectedFriendId] = useState<number | null>(null);
+  
+  // afficher les messages de la discussion
   const [messages, setMessages] = useState<Message[]>([]);
+
+  // pour sendMessgae
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
 
   // pour afficher les conversations
   useEffect(() => {
@@ -84,6 +96,41 @@ export function ChatSection(): JSX.Element {
       cancelled = true;
     };
   }, [selectedFriendId]);
+
+  async function onSend() {
+    if (!selectedFriendId) return;
+    const content = text.trim();
+    if (!content) return;
+    setSending(true);
+
+    try {
+      const newMessage = await sendMessage(selectedFriendId, content, 1);
+      setMessages((prev) => [...prev, newMessage]);
+      setConversations((prev) =>
+        prev
+          .map((conversation) =>
+            conversation.friendId === selectedFriendId
+              ? {
+                  ...conversation,
+                  lastMessage: newMessage.content,
+                  lastAt: newMessage.createdAt,
+                }
+              : conversation,
+          )
+          .sort((a, b) => {
+            const aTime = a.lastAt ? Date.parse(a.lastAt) : 0;
+            const bTime = b.lastAt ? Date.parse(b.lastAt) : 0;
+            return bTime - aTime;
+          }),
+      );
+      
+      setText("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erreur envoi message");
+    } finally {
+      setSending(false);
+    }
+  }
 
   return (
     <section className="w-full max-w-3xl mt-10 rounded-xl border border-white/10 bg-white/5 p-4">
@@ -152,6 +199,29 @@ export function ChatSection(): JSX.Element {
                 ))}
               </div>
             )}
+
+            {/* input/button pour envoyer un message */}
+            {selectedFriendId && (
+              <div className="mt-4 flex gap-2">
+                <input
+                  type="text"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder="Écris un message..."
+                  className="flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm text-white outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={onSend}
+                  disabled={!selectedFriendId || sending}
+                  className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+                >
+                  {sending ? "Envoi..." : "Envoyer"}
+                </button>
+              </div>
+            )}
+
           </div>
         </div>
       )}
