@@ -62,3 +62,10 @@ export async function listConversations(): Promise<Conversation[]> {
     return bTime - aTime;
   });
 }
+
+export async function listMessages(friendId: number): Promise<Message[]> {
+  await wait(200);
+  return [...(mockMessagesByFriendId[friendId] ?? [])].sort(
+    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+  );
+}
