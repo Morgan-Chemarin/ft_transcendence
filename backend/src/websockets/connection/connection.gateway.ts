@@ -66,8 +66,8 @@ export class ConnectionGateway
         where: {
           OR: [{ whiteId: userId }, {blackId: userId}],
           result: 'ongoing',
-        }
-      })
+        },
+      });
 
       this.logger.log(
         `[WS] Connected userId=${payload.sub} socketId=${client.id}`,
@@ -100,7 +100,16 @@ export class ConnectionGateway
       });
 
       if (user?.activity === 'IN_GAME') {
-        const res = await this.gameService.handlePlayerDisconnection(userId);
+        const res = await this.gameService.handlePlayerDisconnection(userId, (forfeitResult) => {
+          const roomId = `game_${forfeitResult.gameId}`;
+          this.server.to(roomId).emit('game_over', {
+            reason: 'opponent_disconnected_timeout',
+            winnerId: forfeitResult.winnerId,
+            loserId: forfeitResult.loserId,
+          });
+          this.server.in(roomId).socketsLeave(roomId);
+        }
+      );
 
         if (res) {
           const roomId = `game_${res.gameId}`;
