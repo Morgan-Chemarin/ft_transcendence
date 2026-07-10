@@ -113,8 +113,12 @@ export class GameService {
         where: { id: game.id, result: 'ongoing' },
         data: { result: resultColor },
       });
-      if (forfeitUpdate.count > 0)
-      {
+      if (forfeitUpdate.count > 0) {
+        await this.prisma.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
+
         this.logger.log(`[WS] Forfeit confirmed for game id=${game.id}`);
         onForfeit({ gameId: game.id, winnerId, loserId: userId });
       }
@@ -163,6 +167,14 @@ export class GameService {
         result: newResult,
       },
     });
+
+    if (newResult !== 'ongoing') {
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+    }
+
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
