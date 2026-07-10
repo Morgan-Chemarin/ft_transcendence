@@ -16,7 +16,6 @@ import { useNavigate } from "react-router-dom";
 
 type IncomingInvite = {
   fromUserId: number;
-  fromUsername: string;
 };
 
 export function SocialSection(): JSX.Element {
@@ -83,7 +82,6 @@ export function SocialSection(): JSX.Element {
       console.log("[WS] game_invitation reçu:", data);
       setIncomingInvite({
         fromUserId: data.fromUserId,
-        fromUsername: data.fromUsername,
       });
     });
 

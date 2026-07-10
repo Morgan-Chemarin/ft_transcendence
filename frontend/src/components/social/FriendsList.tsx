@@ -2,7 +2,6 @@ import type { Friend } from "../../api/friends";
 
 type IncomingInvite = {
   fromUserId: number;
-  fromUsername: string;
 };
 
 type FriendsListProps = {
@@ -43,7 +42,7 @@ export function FriendsList({
       {incomingInvite && (
         <div className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 p-3">
           <p className="text-sm text-emerald-200">
-            <span className="font-semibold">{incomingInvite.fromUsername}</span>{" "}
+            <span className="font-semibold">{incomingInvite.fromUserId}</span>{" "}
             vous propose une partie.
           </p>
           <div className="mt-2 flex gap-2">
