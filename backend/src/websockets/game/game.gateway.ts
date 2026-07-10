@@ -33,11 +33,9 @@ export class GameGateway {
     @MessageBody() payload: { opponentId: number },
   ) {
     const requesterId = client.data.userId;
-    const opponentSocketId = this.presenceService.getSocketId(
-      payload.opponentId,
-    );
+    const opponentSocketIds = this.presenceService.getSocketIds(payload.opponentId);
 
-    if (!opponentSocketId) {
+    if (opponentSocketIds.length === 0) {
       this.logger.warn(
         `[WS] Invite failed: User ${payload.opponentId} is offline (requested by ${requesterId})`,
       );
@@ -45,8 +43,8 @@ export class GameGateway {
     }
 
     // Notify ONLY the opponent
-    this.server.to(opponentSocketId).emit('game_invitation', {
-      fromUserId: requesterId,
+    opponentSocketIds.forEach(socketId => {
+      this.server.to(socketId).emit('game_invitation', { fromUserId: requesterId });
     });
   }
 
@@ -58,9 +56,9 @@ export class GameGateway {
   ) {
     const accepterId = client.data.userId;
     const requesterId = payload.opponentId;
-    const requesterSocketId = this.presenceService.getSocketId(requesterId);
+    const requesterSocketIds = this.presenceService.getSocketIds(requesterId);
 
-    if (!requesterSocketId) {
+    if (!requesterSocketIds){
       this.logger.warn(
         `[WS] Accept failed: User ${requesterId} is offline (tried by ${accepterId})`,
       );
@@ -74,14 +72,20 @@ export class GameGateway {
       const game = await this.gameService.createMatch(requesterId, accepterId);
       const roomId = `game_${game.id}`;
 
-      client.join(roomId); // first user join
+      client.join(roomId);
 
-      // try to get sender
-      const requesterSocket =
-        this.server.sockets.sockets.get(requesterSocketId);
+      let joinedTabsCount = 0;
+      requesterSocketIds.forEach(socketId => {
+        const requesterSocket = this.server.sockets.sockets.get(socketId);
+        if (requesterSocket)
+        {
+          requesterSocket.join(roomId);
+          joinedTabsCount++;
+        }
+      });
 
-      // he disconnected right before
-      if (!requesterSocket) {
+      if (joinedTabsCount === 0)
+      {
         client.leave(roomId);
         await this.gameService.cancelMatch(game.id);
         this.logger.warn(
@@ -93,16 +97,13 @@ export class GameGateway {
         );
       }
 
-      requesterSocket.join(roomId); // sender join
-
       const startPayload = {
         gameId: game.id,
         whiteId: requesterId,
         blackId: accepterId,
       };
 
-      client.emit('game_start', startPayload);
-      this.server.to(requesterSocketId).emit('game_start', startPayload);
+      this.server.to(roomId).emit('game_start', startPayload);
     } catch (error) {
       this.logger.error(
         `[WS] Error accepting game between ${requesterId} and ${accepterId}`,

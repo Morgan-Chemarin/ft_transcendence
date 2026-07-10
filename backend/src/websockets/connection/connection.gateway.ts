@@ -73,7 +73,7 @@ export class ConnectionGateway
         this.gameService.cancelDisconnectTimer(userId);
         const roomId = `game_${activeGame.id}`;
         client.join(roomId);
-        const currentFEN = activeGame.fen[activeGame.fen.lenght - 1];
+        const currentFEN = activeGame.fen[activeGame.fen.length - 1];
         client.emit('game_reconnected', {
           gameId: activeGame.id,
           fen: currentFEN,
