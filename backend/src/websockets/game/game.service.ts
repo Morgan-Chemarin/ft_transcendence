@@ -87,19 +87,20 @@ export class GameService {
         result: 'ongoing',
         OR: [{ whiteId: userId }, { blackId: userId }],
       },
-      select: {
-        id: true,
-        whiteId: true,
-        blackId: true
-      },
     });
 
-    if (!game) {
+    if (!game)
       return null;
-    }
 
     const now = new Date();
     const isWhite = game.whiteId === userId;
+
+    await this.prisma.game.updateMany({
+      where: { id: game.id, result: 'ongoing' },
+      data: {
+        ...(isWhite ? { whiteDisconnectedAt: now } : { blackDiconnectedAt: now }),
+      },
+    });
 
     const updateResult = await this.prisma.game.updateMany({
       where: {
