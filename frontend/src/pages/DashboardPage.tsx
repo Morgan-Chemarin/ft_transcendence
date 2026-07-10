@@ -1,4 +1,5 @@
 import { SocialSection } from "../components/social/SocialSection";
+import { ChatSection } from "../components/social/chat/ChatSection";
 
 export function DashboardPage(): JSX.Element {
   return (
@@ -27,7 +28,7 @@ export function DashboardPage(): JSX.Element {
       </div>
 
       <SocialSection />
-
+      <ChatSection />
     </div>
   );
 }
