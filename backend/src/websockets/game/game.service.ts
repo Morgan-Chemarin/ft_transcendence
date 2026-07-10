@@ -224,9 +224,12 @@ export class GameService {
 
   async claimTimeout(gameId: number, claimerId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
-    if (!game) throw new BadRequestException('Game not found');
-    if (game.result !== 'ongoing') throw new BadRequestException('Game is over.');
-
+    if (!game)
+      throw new BadRequestException('Game not found');
+    if (game.result !== 'ongoing')
+      throw new BadRequestException('Game is over.');
+    if (claimerId !== game.whiteId && claimerId !== game.blackId)
+      throw new BadRequestException();
     const now = new Date();
     const isWhiteTurn = game.activeColor === 'WHITE';
     const elapsedMs = now.getTime() - game.turnStartedAt.getTime();
