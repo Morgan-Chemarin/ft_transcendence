@@ -134,4 +134,18 @@ export class GameGateway {
       client.emit('move_rejected', { reason: error.message });
     }
   }
+  @SubscribeMessage('decline_game')
+  async handleDecline(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { requesterId: number },
+  ) {
+    const declinerId = client.data.userId;
+    const requesterSocketIds = this.presenceService.getSocketIds(payload.requesterId);
+
+    this.logger.log(`[WS] User ${declinerId} declined invitation from ${payload.requesterId}`);
+
+    requesterSocketIds.forEach(socketId => {
+      this.server.to(socketId).emit('invitation_declined', { byUserId: declinerId });
+    });
+  }
 }
