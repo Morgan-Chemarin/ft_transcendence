@@ -2,20 +2,20 @@ name: frontend CI
 
 on:
     workflow_dispatch:
-        push:
-          branches:
-            - 'main'
-            - 'dev'
-            - 'dev-front'
-        paths:
-            - 'frontend/**'
-            - 'chess-bot/**'
-            - '.github/workflows/frontend_ci.yml'
-        pull_request:
-          paths:
-            - 'frontend/**'
-            - 'chess-bot/**'
-            - '.github/workflows/frontend_ci.yml'
+    push:
+      branches:
+        - 'main'
+        - 'dev'
+        - 'dev-front'
+      paths:
+        - 'frontend/**'
+        - 'chess-bot/**'
+        - '.github/workflows/frontend_ci.yml'
+    pull_request:
+      paths:
+        - 'frontend/**'
+        - 'chess-bot/**'
+        - '.github/workflows/frontend_ci.yml'
 
 jobs:
     build-and-unit-tests:
