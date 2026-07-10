@@ -27,8 +27,10 @@ export class PresenceService {
 			return false;
 	}
 
-	getSocketId(userId: number): string | undefined {
-		return this.connectedUsers.get(userId);
+	getSocketIds(userId: number): string[]
+	{
+		const userSockets = this.connectedUsers.get(userId);
+		return userSockets ? Array.from(userSockets) : [];
 	}
 
 	// Pour savoir si un user est pret a jouer
