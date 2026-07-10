@@ -126,7 +126,14 @@ export class GameGateway {
       const roomId = `game_${gameIdNum}`;
 
       this.server.to(roomId).emit('board_update', response);
-
+      if (response.status === 'mate' || response.status === 'stalemate')
+      {
+        this.server.to(roomId).emit('game_over', {
+          reason: response.status,
+          winnerId: response.status === 'mate' ? client.data.userId : null,
+        });
+        this.server.in(roomId).socketsLeave(roomId);
+      }
     }
     catch (error)
     {
