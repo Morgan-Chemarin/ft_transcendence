@@ -99,7 +99,8 @@ export class ConnectionGateway
         select: { activity: true },
       });
 
-      if (user?.activity === 'IN_GAME') {
+      if (user?.activity === 'IN_GAME')
+      {
         const res = await this.gameService.handlePlayerDisconnection(userId, (forfeitResult) => {
           const roomId = `game_${forfeitResult.gameId}`;
           this.server.to(roomId).emit('game_over', {
@@ -108,20 +109,20 @@ export class ConnectionGateway
             loserId: forfeitResult.loserId,
           });
           this.server.in(roomId).socketsLeave(roomId);
-        }
-      );
+          }
+        );
 
         if (res) {
           const roomId = `game_${res.gameId}`;
+            this.server.to(roomId).emit('opponent_disconnected', {
+              userId: userId,
+              timeout: 30
+            });
 
-          this.server.to(roomId).emit('game_over', {
-            reason: 'opponent_disconnected',
-            // winnerId: res.winnerId,
-            // loserId: res.loserId,
-          });
-
-          this.server.in(roomId).socketsLeave(roomId);
-          
+          await this.prisma.user.update({
+             where: { id: userId },
+              data: { status: 'OFFLINE' },
+            });
           return;
         }
       }
