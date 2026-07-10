@@ -527,6 +527,7 @@ export function useChessGame() {
 
   const resetCamera = () => {
     chessInitRef.current?.resetCamera();
+    setCameraMoved(false);
   };
 
   return {

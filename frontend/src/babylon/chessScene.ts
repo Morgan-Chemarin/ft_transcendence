@@ -237,26 +237,25 @@ function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scen
 const BASE_RADIUS = 10; // fits the board on landscape / desktop (higher = more zoomed out)
 const REF_ASPECT = 1.2; // at/above this aspect, BASE_RADIUS already fits
 
+// Camera tilt (ArcRotateCamera "beta") for each view mode.
+function viewBetaForViewport(): number {
+  return window.innerWidth >= 1920 ? 0.66 : 0.01;
+}
+
 function fitRadius(aspect: number): number {
   if (!aspect || !isFinite(aspect)) return BASE_RADIUS;
   return aspect >= REF_ASPECT ? BASE_RADIUS : BASE_RADIUS * (REF_ASPECT / aspect);
-}
-
-function fitCameraToViewport(engine: Engine, camera: ArcRotateCamera): void {
-  const radius = fitRadius(engine.getRenderWidth() / engine.getRenderHeight());
-  camera.upperRadiusLimit = Math.max(20, radius); // never clamp the auto value
-  camera.radius = radius;
 }
 
 function setupCamera(
   scene: Scene,
   canvas: HTMLCanvasElement,
   playerIsWhite: boolean,
-): { camera: ArcRotateCamera; resetCamera: () => void } {
+): { camera: ArcRotateCamera; resetCamera: () => void; refit: () => void } {
   const light = new HemisphericLight("light", new Vector3(1, 1, 1), scene);
   light.intensity = 1.1;
   const startAlpha = playerIsWhite ? 3 * Math.PI / 2 : Math.PI / 2;
-  const camera = new ArcRotateCamera("cam", startAlpha, 0.66, BASE_RADIUS, new Vector3(4.5, 0, 4.5), scene);
+  const camera = new ArcRotateCamera("cam", startAlpha, viewBetaForViewport(), BASE_RADIUS, new Vector3(4.5, 0, 4.5), scene);
   camera.wheelPrecision = 100;
   camera.panningSensibility = 0;
   camera.upperBetaLimit = Math.PI / 2;
@@ -265,19 +264,36 @@ function setupCamera(
   camera.attachControl(canvas, true);
   (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
   if (camera.inputs.attached["keyboard"]) camera.inputs.remove(camera.inputs.attached["keyboard"]);
-  const resetCamera = () => {
+  let viewBeta = viewBetaForViewport();
+  // In 2D the babylon window is square, so frame the board tightly (BASE_RADIUS);
+  // in 3D keep the portrait-aware zoom-out that avoids clipping the board sides.
+  const modeRadius = (aspect: number): number =>
+    viewBeta === 0.01 ? BASE_RADIUS : fitRadius(aspect);
+  const animateTo = (targetBeta: number) => {
     const targetAlpha = startAlpha;
     let diff = (camera.alpha - targetAlpha) % (2 * Math.PI);
     if (diff >  Math.PI) diff -= 2 * Math.PI;
     if (diff < -Math.PI) diff += 2 * Math.PI;
     // recenter to the fitted radius so mobile portrait isn't clipped after reset
-    const targetRadius = fitRadius(canvas.clientWidth / canvas.clientHeight);
+    const targetRadius = modeRadius(canvas.clientWidth / canvas.clientHeight);
     camera.upperRadiusLimit = Math.max(20, targetRadius);
     Animation.CreateAndStartAnimation("camA", camera, "alpha",  60, 20, targetAlpha + diff, targetAlpha,  Animation.ANIMATIONLOOPMODE_CONSTANT);
-    Animation.CreateAndStartAnimation("camB", camera, "beta",   60, 20, camera.beta,        0.66,         Animation.ANIMATIONLOOPMODE_CONSTANT);
+    Animation.CreateAndStartAnimation("camB", camera, "beta",   60, 20, camera.beta,        targetBeta,   Animation.ANIMATIONLOOPMODE_CONSTANT);
     Animation.CreateAndStartAnimation("camR", camera, "radius", 60, 20, camera.radius,      targetRadius, Animation.ANIMATIONLOOPMODE_CONSTANT);
   };
-  return { camera, resetCamera };
+  const resetCamera = () => animateTo(viewBeta);
+  const refit = () => {
+    const engine = scene.getEngine();
+    const nextBeta = viewBetaForViewport();
+    if (nextBeta !== viewBeta) {
+      viewBeta = nextBeta;
+      camera.beta = nextBeta; // snap to the new mode
+    }
+    const radius = modeRadius(engine.getRenderWidth() / engine.getRenderHeight());
+    camera.upperRadiusLimit = Math.max(20, radius);
+    camera.radius = radius;
+  };
+  return { camera, resetCamera, refit };
 }
 
 // Gere les deux clics joueur : 1er clic = selection piece, 2eme clic = arrivee
@@ -351,12 +367,12 @@ function setupClickDispatcher(
 
 // --- Boucle de rendu ---
 // resizeHandler gardé en référence pour pouvoir le retirer proprement
-function setupRenderLoop(engine: Engine, scene: Scene, camera: ArcRotateCamera): () => void {
+function setupRenderLoop(engine: Engine, scene: Scene, refit: () => void): () => void {
   const resizeHandler = () => {
     engine.resize();
-    fitCameraToViewport(engine, camera);
+    refit();
   };
-  fitCameraToViewport(engine, camera); // initial fit
+  refit(); // initial fit
   engine.runRenderLoop(() => scene.render());
   window.addEventListener("resize", resizeHandler);
   return () => {
@@ -377,7 +393,7 @@ export type ChessInit = {
 // Boucle principale
 export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolean): Promise<ChessInit> {
   const { engine, scene } = createEngineAndScene(canvas);
-  const { camera, resetCamera } = setupCamera(scene, canvas, playerIsWhite);
+  const { resetCamera, refit } = setupCamera(scene, canvas, playerIsWhite);
   createBoard(scene);
   const pieceMap = await createPieces(scene);
   if (!scene.isDisposed) await loadHouse(scene);
@@ -385,7 +401,7 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
 
   const enabled = { value: true };
   const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled, playerIsWhite);
-  const cleanupRender = setupRenderLoop(engine, scene, camera);
+  const cleanupRender = setupRenderLoop(engine, scene, refit);
 
   const promotePawn = async (sq: string, pieceCode: string): Promise<void> => {
     pieceMap.get(sq)?.dispose();

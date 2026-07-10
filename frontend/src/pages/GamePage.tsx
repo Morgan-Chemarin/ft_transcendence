@@ -318,7 +318,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
       <div
         id="babylon-window"
-        className="w-full max-w-[1400px] h-[72vh] sm:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative"
+        className="w-full max-w-[80vh] aspect-square min-[1920px]:max-w-[1400px] min-[1920px]:aspect-auto min-[1920px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative"
       >
         <canvas id="canvas" ref={canvasRef} className="w-full h-full block touch-none" />
         <style>{`
