@@ -84,6 +84,7 @@ export class ConnectionGateway
     this.logger.log(`[WS] Disconnected userId=${userId} socketId=${client.id}`);
 
     try {
+      await this.gameService.deleteUserBotGames(userId);
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: { activity: true },

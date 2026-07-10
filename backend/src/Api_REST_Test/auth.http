@@ -5,7 +5,7 @@
 @baseUrl        = http://localhost:3000
 @contentType    = Content-Type: application/json
 @testEmail      = syj@syj.com
-@testPassword   = password
+@testPassword   = passwordpassword
 @testUsername   = syj
 
 
@@ -30,7 +30,7 @@ POST {{baseUrl}}/auth/verify-email
 {{contentType}}
 
 {
-  "token": "ad2a7d94fdb1cf9baddfece7932b1ff7e12aa67e13685d6c866ff910a91d63be"
+  "token": "4869c3c362af6da8f966a9813e5e44a0591127e4b7ff0697664b948d0972085e"
 }
 
 
