@@ -12,6 +12,7 @@ import {
 import { AddFriendForm } from "./AddFriendForm";
 import { PendingRequestsList } from "./PendingRequestsList";
 import { FriendsList } from "./FriendsList";
+import { useNavigate } from "react-router-dom";
 
 type IncomingInvite = {
   fromUserId: number;
@@ -21,6 +22,7 @@ type IncomingInvite = {
 export function SocialSection(): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
+  const navigate = useNavigate();
   const [friends, setFriends] = useState<Friend[]>([]);
   const [pending, setPending] = useState<PendingFriendRequest[]>([]);
   const [receiverId, setReceiverId] = useState("");
@@ -86,10 +88,10 @@ export function SocialSection(): JSX.Element {
     });
 
     socket.on("game_start", (data: any) => {
-      console.log("[WS] game_start reçu:", data);
-      // navigate(`/game/${data.gameId}`);
+      console.log("[WS] game_start reçu, gameId:", data.gameId);
       setInvitingFriendId(null);
       setIncomingInvite(null);
+      navigate(`/game/${data.gameId}`);
     });
 
     socket.on("error", (error: any) => {
@@ -103,7 +105,7 @@ export function SocialSection(): JSX.Element {
       socket.off("game_start");
       socket.off("error");
     };
-  }, [socket]);
+  }, [socket, navigate]);
 
   //! handler friend request
   const onSendRequest = async () => {

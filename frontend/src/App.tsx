@@ -200,6 +200,8 @@ export function App(): JSX.Element {
           }
         />
 
+        <Route path="/game/:gameId" element={<GamePage onBack={() => navigate("/dashboard")} />} />
+
         <Route
           path="/game"
           element={
