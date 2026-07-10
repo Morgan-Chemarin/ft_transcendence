@@ -33,7 +33,7 @@ export class GameService {
         data: {
           whiteId: requesterId,
           blackId: receiverId,
-          result: 'ongoing',
+          result: 'ONGOING',
           fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
           moves: [],
           initialTimeSecs: 600, // 10 minutes
@@ -56,7 +56,7 @@ export class GameService {
     // try to delete ONLY IF game is ongoing
     // Usage of 'Many' allows us to to this
     const deleted = await this.prisma.game.deleteMany({
-      where: { id: gameId, result: 'ongoing' },
+      where: { id: gameId, result: 'ONGOING' },
     });
 
     // Case where other user updated db faster
@@ -74,7 +74,7 @@ export class GameService {
   async handlePlayerDisconnection(userId: number) {
     const game = await this.prisma.game.findFirst({
       where: {
-        result: 'ongoing',
+        result: 'ONGOING',
         OR: [{ whiteId: userId }, { blackId: userId }],
       },
       select: {
@@ -94,7 +94,7 @@ export class GameService {
     const updateResult = await this.prisma.game.updateMany({
       where: {
         id: game.id,
-        result: 'ongoing',
+        result: 'ONGOING',
         ...(isWhite // Here we use spread operator to handle who dced in the request where
           ? { whiteDisconnectedAt: null }
           : { blackDisconnectedAt: null }),
@@ -129,7 +129,7 @@ export class GameService {
       data: {
         whiteId: userId,
         blackId: userId,
-        result: 'ongoing',
+        result: 'ONGOING',
         fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
         moves: [],
         initialTimeSecs: 0,
@@ -187,7 +187,7 @@ export class GameService {
     });
 
     if (!game) throw new BadRequestException('Game not found');
-    if (game.result !== 'ongoing')
+    if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
 
     const currentFEN = game.fen[game.fen.length - 1];
@@ -199,11 +199,11 @@ export class GameService {
       throw new BadRequestException('ilegal move');
     }
 
-    let newResult = 'ongoing';
+    let newResult: 'ONGOING' | 'WHITE_WIN' | 'BLACK_WIN' | 'DRAW' = 'ONGOING';
     if (response.status === 'mate') {
-      newResult = gameState.turn === 'w' ? 'white_win' : 'black_win';
+      newResult = gameState.turn === 'w' ? 'WHITE_WIN' : 'BLACK_WIN';
     } else if (response.status === 'stalemate') {
-      newResult = 'draw';
+      newResult = 'DRAW';
     }
 
     await this.prisma.game.update({
