@@ -1,8 +1,9 @@
 name: frontend CI
 
 on:
-    push:
-        branches:
+    workflow_dispatch:
+        push:
+          branches:
             - 'main'
             - 'dev'
             - 'dev-front'
@@ -10,9 +11,8 @@ on:
             - 'frontend/**'
             - 'chess-bot/**'
             - '.github/workflows/frontend_ci.yml'
-
-    pull_request:
-        paths:
+        pull_request:
+          paths:
             - 'frontend/**'
             - 'chess-bot/**'
             - '.github/workflows/frontend_ci.yml'
