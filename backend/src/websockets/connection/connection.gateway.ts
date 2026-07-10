@@ -56,6 +56,7 @@ export class ConnectionGateway
       });
       const userId = payload.sub;
       this.presenceService.addUser(payload.sub, client.id); // Add user to the map (userID - WebSocket ID)
+      client.data.userId = userId;
 
       await this.prisma.user.update({
         where: { id: payload.sub },
@@ -98,11 +99,12 @@ export class ConnectionGateway
   // when a client close tab, lost connection or manually disconnect
   async handleDisconnect(client: Socket) {
     const userId = client.data.userId;
-    if (!userId) return;
+    if (!userId)
+      return;
 
     const isOffline = this.presenceService.removeUser(userId, client.id); // remove from map
     if (!isOffline) {
-      this.logger.log(`[WS] Disconnected userId=${userId}. No more tabs open.`);
+      this.logger.log(`[WS] Closed socket for userId=${userId}.`);
       return;
     }
 
