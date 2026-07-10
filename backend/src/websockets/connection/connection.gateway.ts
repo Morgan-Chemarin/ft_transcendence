@@ -68,6 +68,21 @@ export class ConnectionGateway
           result: 'ongoing',
         },
       });
+      if (activeGame)
+      {
+        this.gameService.cancelDisconnectTimer(userId);
+        const roomId = `game_${activeGame.id}`;
+        client.join(roomId);
+        const currentFEN = activeGame.fen[activeGame.fen.lenght - 1];
+        client.emit('game_reconnected', {
+          gameId: activeGame.id,
+          fen: currentFEN,
+          moves: activeGame.moves,
+          whiteId: activeGame.whiteId,
+          blackId: activeGame.blackId
+        });
+        client.broadcast.to(roomId).emit('opponent_reconnected', { userId: userId });
+      }
 
       this.logger.log(
         `[WS] Connected userId=${payload.sub} socketId=${client.id}`,
