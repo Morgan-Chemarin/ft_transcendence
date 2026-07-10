@@ -200,7 +200,19 @@ export function App(): JSX.Element {
           }
         />
 
-        <Route path="/game/:gameId" element={<GamePage onBack={() => navigate("/dashboard")} />} />
+        <Route
+          path="/game/:gameId"
+          element={
+            <PrivateRoute>
+              <PrivateLayout
+                username={user?.username ?? null}
+                onLogout={handleLogout}
+              >
+                <GamePage onBack={() => navigate("/dashboard")} />
+              </PrivateLayout>
+            </PrivateRoute>
+          }
+        />
 
         <Route
           path="/game"
