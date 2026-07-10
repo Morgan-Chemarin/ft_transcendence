@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { useSocket } from "../../context/SocketContext";
 import {
   getFriends,
   type Friend,
@@ -12,14 +13,23 @@ import { AddFriendForm } from "./AddFriendForm";
 import { PendingRequestsList } from "./PendingRequestsList";
 import { FriendsList } from "./FriendsList";
 
+type IncomingInvite = {
+  fromUserId: number;
+  fromUsername: string;
+};
+
 export function SocialSection(): JSX.Element {
   const { accessToken } = useAuth();
+  const { socket } = useSocket();
   const [friends, setFriends] = useState<Friend[]>([]);
   const [pending, setPending] = useState<PendingFriendRequest[]>([]);
   const [receiverId, setReceiverId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
+  const [incomingInvite, setIncomingInvite] = useState<IncomingInvite | null>(null);
 
   const refreshAll = async () => {
     if (!accessToken) return;
@@ -39,6 +49,7 @@ export function SocialSection(): JSX.Element {
     }
   };
 
+  //! load initial friendlist
   useEffect(() => {
     if (!accessToken) {
       setLoading(false);
@@ -62,6 +73,39 @@ export function SocialSection(): JSX.Element {
     };
   }, [accessToken]);
 
+  //! socker listener for game invite
+  useEffect(() => {
+    if (!socket) return;
+
+    socket.on("game_invitation", (data: any) => {
+      console.log("[WS] game_invitation reçu:", data);
+      setIncomingInvite({
+        fromUserId: data.fromUserId,
+        fromUsername: data.fromUsername,
+      });
+    });
+
+    socket.on("game_start", (data: any) => {
+      console.log("[WS] game_start reçu:", data);
+      // navigate(`/game/${data.gameId}`);
+      setInvitingFriendId(null);
+      setIncomingInvite(null);
+    });
+
+    socket.on("error", (error: any) => {
+      console.error("[WS] Erreur:", error);
+      setInvitingFriendId(null);
+      setMessage(error?.message || "Erreur websocket");
+    });
+
+    return () => {
+      socket.off("game_invitation");
+      socket.off("game_start");
+      socket.off("error");
+    };
+  }, [socket]);
+
+  //! handler friend request
   const onSendRequest = async () => {
     if (!accessToken) return;
 
@@ -97,6 +141,28 @@ export function SocialSection(): JSX.Element {
     }
   };
 
+  //! handler game invite
+  const handleInvite = (friendId: number) => {
+    if (!socket) {
+      setMessage("Connexion websocket non disponible");
+      return;
+    }
+    console.log("[UI] Envoi invite_game pour friendId:", friendId);
+    setInvitingFriendId(friendId);
+    socket.emit("invite_game", { opponentId: friendId });
+  };
+
+  const handleAcceptInvite = (fromUserId: number) => {
+    if (!socket) {
+      setMessage("Connexion websocket non disponible");
+      return;
+    }
+    console.log("[UI] Envoi accept_game pour userId:", fromUserId);
+    socket.emit("accept_game", { opponentId: fromUserId });
+  };
+
+  // decline invite when route is up
+
   return (
     <div className="w-full max-w-md mt-10">
       <h2 className="text-xl font-semibold mb-3">Amis</h2>
@@ -121,6 +187,10 @@ export function SocialSection(): JSX.Element {
         friends={friends}
         loading={loading}
         error={error}
+        onInvite={handleInvite}
+        invitingFriendId={invitingFriendId}
+        incomingInvite={incomingInvite}
+        onAcceptInvite={handleAcceptInvite}
       />
     </div>
   );
