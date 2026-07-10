@@ -54,14 +54,20 @@ export class ConnectionGateway
       const payload = this.jwtService.verify(token, {
         secret: this.configService.get('JWT_SECRET'),
       });
-
-      client.data.userId = payload.sub; // Store ID in socket's memory to knows who disconnected
+      const userId = payload.sub;
       this.presenceService.addUser(payload.sub, client.id); // Add user to the map (userID - WebSocket ID)
 
       await this.prisma.user.update({
         where: { id: payload.sub },
         data: { status: 'ONLINE' },
       });
+
+      const activeGame = await this.prisma.game.findFirst({
+        where: {
+          OR: [{ whiteId: userId }, {blackId: userId}],
+          result: 'ongoing',
+        }
+      })
 
       this.logger.log(
         `[WS] Connected userId=${payload.sub} socketId=${client.id}`,
