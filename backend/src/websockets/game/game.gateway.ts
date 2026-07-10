@@ -124,6 +124,14 @@ export class GameGateway {
       const response = await this.gameService.playMove(gameIdNum, data.uci);
 
       const roomId = `game_${gameIdNum}`;
+      if (response.status === 'timeout') {
+        this.server.to(roomId).emit('game_over', {
+          reason: 'timeout',
+          winnerId: response.winnerId,
+        });
+        this.server.in(roomId).socketsLeave(roomId);
+        return;
+      }
 
       this.server.to(roomId).emit('board_update', response);
       if (response.status === 'mate' || response.status === 'stalemate')
