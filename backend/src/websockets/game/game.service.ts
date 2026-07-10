@@ -143,6 +143,43 @@ export class GameService {
     if (game.result !== 'ongoing')
       throw new BadRequestException('Game is over.');
 
+    const now = new Date();
+    const isWhiteTurn = game.activeColor === 'WHITE';
+    const elapsedMs = now.getTime() - game.turnStartedAt.getTime();
+
+    let newWhiteTime = game.whiteTimeMs;
+    let newBlackTime = game.blackTimeMs;
+
+    if (isWhiteTurn)
+      newWhiteTime -= elapsedMs;
+    else
+      newBlackTime -= elapsedMs;
+
+    if (isWhiteTurn && newWhiteTime <= 0)
+    {
+      await this.prisma.game.update({
+        where: { id: gameId },
+        data: { result: 'black_win', whiteTimeMs: 0 },
+      });
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return { status: 'timeout', winnerId: game.blackId };
+    }
+    else if (!isWhiteTurn && newBlackTime <= 0)
+    {
+      await this.prisma.game.update({
+        where: { id: gameId },
+        data: { result: 'white_win', blackTimeMs: 0 },
+      });
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return { status: 'timeout', winnerId: game.whiteId };
+    }
+
     const currentFEN = game.fen[game.fen.length - 1];
     const gameState = FENToGameState(currentFEN);
     const moveAction = UCIToMove(uciMove);
