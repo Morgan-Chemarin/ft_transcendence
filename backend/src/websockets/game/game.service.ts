@@ -8,6 +8,7 @@ export class GameService {
   private readonly logger = new Logger(GameService.name);
 
   constructor(private prisma: PrismaService) {}
+  private disconnectionTimers = new Map<number, NodeJS.Timeout>();
 
   async createMatch(requesterId: number, receiverId: number) {
     return await this.prisma.$transaction(async (tx) => {
@@ -69,6 +70,15 @@ export class GameService {
 
     // Need to modify db
     return true;
+  }
+
+  cancelDisconnectTimer(userID: number): void {
+    if (this.disconnectionTimers.has(userID))
+    {
+      clearTimeout(this.disconnectionTimers.get(userID)!);
+      this.disconnectionTimers.delete(userID);
+      this.logger.log(`[WS] Disconnection timer cancelled for the user. ${userID}`);
+    }
   }
 
   async handlePlayerDisconnection(userId: number) {
