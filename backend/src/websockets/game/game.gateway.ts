@@ -163,4 +163,26 @@ export class GameGateway {
       this.server.to(socketId).emit('invitation_declined', { byUserId: declinerId });
     });
   }
+  @SubscribeMessage('claim_timeout')
+  async handleClaimTimeout(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number }
+  ) {
+    try {
+      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+      const response = await this.gameService.claimTimeout(gameIdNum, client.data.userId);
+      
+      if (response.success)
+      {
+        const roomId = `game_${gameIdNum}`;
+        this.server.to(roomId).emit('game_over', {
+          reason: 'timeout',
+          winnerId: client.data.userId,
+        });
+        this.server.in(roomId).socketsLeave(roomId);
+      }
+    } catch (error) {
+      client.emit('error', error.message);
+    }
+  }
 }

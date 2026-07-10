@@ -35,7 +35,7 @@ export class GameService {
           whiteId: requesterId,
           blackId: receiverId,
           result: 'ongoing',
-          fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'],
+          fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
           moves: [],
           initialTimeSecs: 600, // 10 minutes
           whiteTimeMs: 600000, // 600 * 1000
@@ -220,5 +220,41 @@ export class GameService {
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
     return { ...response, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime };
+  }
+
+  async claimTimeout(gameId: number, claimerId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    if (!game) throw new BadRequestException('Game not found');
+    if (game.result !== 'ongoing') throw new BadRequestException('Game is over.');
+
+    const now = new Date();
+    const isWhiteTurn = game.activeColor === 'WHITE';
+    const elapsedMs = now.getTime() - game.turnStartedAt.getTime();
+
+    if (isWhiteTurn && game.whiteTimeMs - elapsedMs <= 0) {
+      await this.prisma.game.update({
+        where: { id: gameId },
+        data: { result: 'black_win', whiteTimeMs: 0 },
+      });
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return { success: true };
+    } 
+    
+    if (!isWhiteTurn && game.blackTimeMs - elapsedMs <= 0) {
+      await this.prisma.game.update({
+        where: { id: gameId },
+        data: { result: 'white_win', blackTimeMs: 0 },
+      });
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return { success: true };
+    }
+
+    throw new BadRequestException("Opponent's time is not exhausted yet.");
   }
 }
