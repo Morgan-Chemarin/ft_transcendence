@@ -22,16 +22,22 @@ export function SocialSection(): JSX.Element {
   const [message, setMessage] = useState<string | null>(null);
 
   const refreshAll = async () => {
-    if (!accessToken) return;
+  if (!accessToken) return;
 
+  try {
     const [friendsData, pendingData] = await Promise.all([
       getFriends(accessToken),
       getPendingFriendRequests(accessToken),
     ]);
-
     setFriends(friendsData);
     setPending(pendingData);
-  };
+    setError(null);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Erreur chargement";
+    setError(msg);
+    throw e;
+  }
+};
 
   useEffect(() => {
     if (!accessToken) {
@@ -80,11 +86,14 @@ export function SocialSection(): JSX.Element {
 
     try {
       setMessage(null);
+      setError(null);
       await acceptFriendRequest(accessToken, requesterId);
       await refreshAll();
       setMessage("Demande acceptée.");
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Erreur acceptation");
+      const msg = e instanceof Error ? e.message : "Erreur acceptation";
+      setError(msg);
+      setMessage(null);
     }
   };
 

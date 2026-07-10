@@ -1,3 +1,14 @@
+async function extractError(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { message?: string | string[] };
+    if (Array.isArray(body.message)) return body.message.join(", ");
+    if (body.message) return body.message;
+  } catch {
+    // corps non-JSON, on ignore
+  }
+  return `Erreur ${res.status}`;
+}
+
 export interface Friend {
   id: number;
   username: string;
@@ -12,6 +23,16 @@ export interface PendingFriendRequest {
   status?: "ONLINE" | "OFFLINE";
 }
 
+type PendingFriendRequestApiRow = {
+  id: number;
+  requester: {
+    id: number;
+    username: string;
+    avatarUrl: string | null;
+    status: "ONLINE" | "OFFLINE";
+  };
+};
+
 export async function getFriends(token: string): Promise<Friend[]> {
   const res = await fetch("/friends/list", {
     headers: {
@@ -22,28 +43,10 @@ export async function getFriends(token: string): Promise<Friend[]> {
     },
   });
 
-  // On vérifie le texte brut AVANT de le parser en JSON
-  const text = await res.text(); 
-  console.log("TEXTE BRUT REÇU PAR LE FRONT :", text);
+  if (!res.ok) throw new Error(await extractError(res));
 
-  // On parse manuellement
-  try {
-    const data = JSON.parse(text);
-    console.log("ARRAY FINAL ENVOYÉ À REACT :", data, "Length:", data.length);
-    return data;
-  } catch (e) {
-    console.error("CE N'EST PAS DU JSON VALIDE !", text);
-    throw new Error("Invalid JSON response");
-  }
-}
-
-
-function parseJsonOrThrow(text: string) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error("Invalid JSON response");
-  }
+  const data = (await res.json()) as Friend[];
+  return data;
 }
 
 export async function getPendingFriendRequests(token: string): Promise<PendingFriendRequest[]> {
@@ -56,18 +59,20 @@ export async function getPendingFriendRequests(token: string): Promise<PendingFr
     },
   });
 
-  const text = await res.text();
-  const data = parseJsonOrThrow(text);
+  if (!res.ok) throw new Error(await extractError(res));
 
-  return (Array.isArray(data) ? data : []).map((item: any) => ({
-    requesterId: Number(item.requesterId ?? item.id ?? item.requester?.id),
-    username: item.username ?? item.requester?.username ?? `User #${item.requesterId ?? item.id}`,
-    avatarUrl: item.avatarUrl ?? item.requester?.avatarUrl,
-    status: item.status ?? item.requester?.status ?? "OFFLINE",
+  const data = (await res.json()) as PendingFriendRequestApiRow[];
+  if (!Array.isArray(data)) return [];
+
+  return data.map((row) => ({
+    requesterId: row.requester.id,
+    username: row.requester.username,
+    avatarUrl: row.requester.avatarUrl ?? undefined,
+    status: row.requester.status,
   }));
 }
 
-export async function sendFriendRequest(token: string, receiverId: number): Promise<any> {
+export async function sendFriendRequest(token: string, receiverId: number): Promise<void> {
   const res = await fetch("/friends/request", {
     method: "POST",
     headers: {
@@ -80,12 +85,10 @@ export async function sendFriendRequest(token: string, receiverId: number): Prom
     body: JSON.stringify({ receiverId }),
   });
 
-  const text = await res.text();
-  if (!text) return null;
-  return parseJsonOrThrow(text);
+  if (!res.ok) throw new Error(await extractError(res));
 }
 
-export async function acceptFriendRequest(token: string, requesterId: number): Promise<any> {
+export async function acceptFriendRequest(token: string, requesterId: number): Promise<void> {
   const res = await fetch(`/friends/accept/${requesterId}`, {
     method: "PATCH",
     headers: {
@@ -96,7 +99,5 @@ export async function acceptFriendRequest(token: string, requesterId: number): P
     },
   });
 
-  const text = await res.text();
-  if (!text) return null;
-  return parseJsonOrThrow(text);
+  if (!res.ok) throw new Error(await extractError(res));
 }
