@@ -81,7 +81,7 @@ export class GameService {
     }
   }
 
-  async handlePlayerDisconnection(userId: number) {
+  async handlePlayerDisconnection(userId: number, onForfeit: (res: { gameId: number, winnerId: number, loserId: number }) => void) {
     const game = await this.prisma.game.findFirst({
       where: {
         result: 'ongoing',
@@ -102,31 +102,26 @@ export class GameService {
       },
     });
 
-    const updateResult = await this.prisma.game.updateMany({
-      where: {
-        id: game.id,
-        result: 'ongoing',
-        ...(isWhite // Here we use spread operator to handle who dced in the request where
-          ? { whiteDisconnectedAt: null }
-          : { blackDisconnectedAt: null }),
-      },
-      data: {
-        ...(isWhite
-          ? { whiteDisconnectedAt: now }
-          : { blackDisconnectedAt: now }),
-      },
-    });
+    this.cancelDisconnectTimer(userId);
+    const timer = setTimeout(async () => {
+      this.disconnectionTimers.delete(userId);
 
-    if (updateResult.count === 0) {
-      return null;
-    }
+      const winnerId = isWhite ? game.blackId : game.whiteId;
+      const resultColor = isWhite ? 'black_win' : 'white_win';
 
-    this.logger.log(`Player disconnected gameId=${game.id} userId=${userId}`);
+      const forfeitUpdate = await this.prisma.game.updateMany({
+        where: { id: game.id, result: 'ongoing' },
+        data: { result: resultColor },
+      });
+      if (forfeitUpdate.count > 0)
+      {
+        this.logger.log(`[WS] Forfeit confirmed for game id=${game.id}`);
+        onForfeit({ gameId: game.id, winnerId, loserId: userId });
+      }
+    }, 30000);
 
-    return {
-      gameId: game.id,
-      disconnectedPlayerId: userId,
-    };
+    this.disconnectionTimers.set(userId, timer);
+    return { gameId: game.id };
   }
 
   /*
