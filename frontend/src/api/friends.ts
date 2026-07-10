@@ -9,94 +9,123 @@ async function extractError(res: Response): Promise<string> {
   return `Erreur ${res.status}`;
 }
 
+export type UserStatus = "ONLINE" | "OFFLINE";
+
 export interface Friend {
   id: number;
   username: string;
   avatarUrl: string;
-  status: "ONLINE" | "OFFLINE";
+  status: UserStatus;
 }
 
 export interface PendingFriendRequest {
   requesterId: number;
   username: string;
   avatarUrl?: string;
-  status?: "ONLINE" | "OFFLINE";
+  status?: UserStatus;
 }
 
-type PendingFriendRequestApiRow = {
+type FriendDto = {
+  id: number;
+  username: string;
+  avatarUrl: string | null;
+  status: UserStatus;
+};
+
+type PendingFriendRequestDto = {
   id: number;
   requester: {
     id: number;
     username: string;
     avatarUrl: string | null;
-    status: "ONLINE" | "OFFLINE";
+    status: UserStatus;
   };
 };
 
+type FriendRequestDto = {
+  receiverId: number;
+};
+
+function mapFriendDto(dto: FriendDto): Friend {
+  return {
+    id: dto.id,
+    username: dto.username,
+    avatarUrl: dto.avatarUrl ?? "",
+    status: dto.status,
+  };
+}
+
+function mapPendingFriendRequestDto(dto: PendingFriendRequestDto): PendingFriendRequest {
+  return {
+    requesterId: dto.requester.id,
+    username: dto.requester.username,
+    avatarUrl: dto.requester.avatarUrl ?? undefined,
+    status: dto.requester.status,
+  };
+}
+
+function getAuthHeaders(token: string): HeadersInit {
+  return {
+    Authorization: "Bearer " + token,
+    "Cache-Control": "no-cache, no-store, must-revalidate",
+    Pragma: "no-cache",
+    Expires: "0",
+  };
+}
+
 export async function getFriends(token: string): Promise<Friend[]> {
   const res = await fetch("/friends/list", {
-    headers: {
-      Authorization: "Bearer " + token,
-      "Cache-Control": "no-cache, no-store, must-revalidate",
-      "Pragma": "no-cache",
-      "Expires": "0",
-    },
+    headers: getAuthHeaders(token),
   });
 
   if (!res.ok) throw new Error(await extractError(res));
 
-  const data = (await res.json()) as Friend[];
-  return data;
-}
-
-export async function getPendingFriendRequests(token: string): Promise<PendingFriendRequest[]> {
-  const res = await fetch("/friends/pending", {
-    headers: {
-      Authorization: "Bearer " + token,
-      "Cache-Control": "no-cache, no-store, must-revalidate",
-      Pragma: "no-cache",
-      Expires: "0",
-    },
-  });
-
-  if (!res.ok) throw new Error(await extractError(res));
-
-  const data = (await res.json()) as PendingFriendRequestApiRow[];
+  const data = (await res.json()) as FriendDto[];
   if (!Array.isArray(data)) return [];
 
-  return data.map((row) => ({
-    requesterId: row.requester.id,
-    username: row.requester.username,
-    avatarUrl: row.requester.avatarUrl ?? undefined,
-    status: row.requester.status,
-  }));
+  return data.map(mapFriendDto);
 }
 
-export async function sendFriendRequest(token: string, receiverId: number): Promise<void> {
+export async function getPendingFriendRequests(
+  token: string,
+): Promise<PendingFriendRequest[]> {
+  const res = await fetch("/friends/pending", {
+    headers: getAuthHeaders(token),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+
+  const data = (await res.json()) as PendingFriendRequestDto[];
+  if (!Array.isArray(data)) return [];
+
+  return data.map(mapPendingFriendRequestDto);
+}
+
+export async function sendFriendRequest(
+  token: string,
+  receiverId: number,
+): Promise<void> {
+  const payload: FriendRequestDto = { receiverId };
+
   const res = await fetch("/friends/request", {
     method: "POST",
     headers: {
-      Authorization: "Bearer " + token,
+      ...getAuthHeaders(token),
       "Content-Type": "application/json",
-      "Cache-Control": "no-cache, no-store, must-revalidate",
-      Pragma: "no-cache",
-      Expires: "0",
     },
-    body: JSON.stringify({ receiverId }),
+    body: JSON.stringify(payload),
   });
 
   if (!res.ok) throw new Error(await extractError(res));
 }
 
-export async function acceptFriendRequest(token: string, requesterId: number): Promise<void> {
+export async function acceptFriendRequest(
+  token: string,
+  requesterId: number,
+): Promise<void> {
   const res = await fetch(`/friends/accept/${requesterId}`, {
     method: "PATCH",
-    headers: {
-      Authorization: "Bearer " + token,
-      "Cache-Control": "no-cache, no-store, must-revalidate",
-      Pragma: "no-cache",
-      Expires: "0",
-    },
+    headers: getAuthHeaders(token),
   });
 
   if (!res.ok) throw new Error(await extractError(res));
