@@ -34,6 +34,7 @@ export class GameGateway {
   ) {
     const requesterId = client.data.userId;
     const opponentSocketIds = this.presenceService.getSocketIds(payload.opponentId);
+    const requesterUsername = client.data.username;
 
     if (opponentSocketIds.length === 0) {
       this.logger.warn(
@@ -44,7 +45,7 @@ export class GameGateway {
 
     // Notify ONLY the opponent
     opponentSocketIds.forEach(socketId => {
-      this.server.to(socketId).emit('game_invitation', { fromUserId: requesterId });
+      this.server.to(socketId).emit('game_invitation', { fromUserId: requesterId, fromUsername: requesterUsername });
     });
   }
 
