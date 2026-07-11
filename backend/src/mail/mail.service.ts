@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import { ConfigService } from '@nestjs/config';
-import { UsersService } from 'src/users/users.service';
-import { getRequestId } from 'src/common/context/request.context';
+import { UsersService } from '../users/users.service';
+import { getRequestId } from '../common/context/request.context';
 
 @Injectable()
 export class MailService {

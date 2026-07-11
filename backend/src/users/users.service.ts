@@ -7,7 +7,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { getRequestId } from 'src/common/context/request.context';
+import { getRequestId } from '../common/context/request.context';
 
 @Injectable()
 export class UsersService {
