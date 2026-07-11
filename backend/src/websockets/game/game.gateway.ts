@@ -209,4 +209,28 @@ export class GameGateway {
       client.emit('error', error.message);
     }
   }
+
+  @SubscribeMessage('accept_draw')
+  async handleAcceptDraw(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number }
+  ) {
+    try {
+      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+      const acceptingUserId = client.data.userId;
+
+      await this.gameService.acceptDraw(gameIdNum, acceptingUserId);
+      const roomId = `game_${gameIdNum}`;
+
+      this.server.to(roomId).emit('game_over', {
+        reason: 'draw',
+        winnerId: null,
+        loserId: null
+      });
+      this.server.in(roomId).socketsLeave(roomId);
+    } catch (error) {
+      this.logger.error(`[WS] Accept draw failed for gameId=${data.gameId}: ${error.message}`);
+      client.emit('error', error.message);
+    }
+  }
 }
