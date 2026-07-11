@@ -260,4 +260,31 @@ export class GameService {
 
     throw new BadRequestException("Opponent's time is not exhausted yet.");
   }
+
+  async resignGame(gameId: number, resigningUserId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    
+    if (!game)
+      throw new BadRequestException('Game not found');
+    if (game.result !== 'ongoing')
+      throw new BadRequestException('Game is already over');
+
+    if (resigningUserId !== game.whiteId && resigningUserId !== game.blackId)
+      throw new BadRequestException('You are not a player in this game');
+
+    const resultColor = resigningUserId === game.whiteId ? 'black_win' : 'white_win';
+    const winnerId = resigningUserId === game.whiteId ? game.blackId : game.whiteId;
+
+    await this.prisma.game.update({
+      where: { id: gameId },
+      data: { result: resultColor },
+    });
+    await this.prisma.user.updateMany({
+      where: { id: { in: [game.whiteId, game.blackId] } },
+      data: { activity: 'AVAILABLE' },
+    });
+
+    this.logger.log(`[WS] Player ${resigningUserId} resigned gameId=${gameId}`);
+    return { winnerId };
+  }
 }
