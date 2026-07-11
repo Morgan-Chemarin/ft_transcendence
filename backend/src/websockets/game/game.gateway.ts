@@ -233,4 +233,26 @@ export class GameGateway {
       client.emit('error', error.message);
     }
   }
+
+  @SubscribeMessage('offer_draw')
+  async handleOfferDraw(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number }
+  ) {
+    const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+    const roomId = `game_${gameIdNum}`;
+
+    client.to(roomId).emit('draw_offered', { fromUserId: client.data.userId });
+  }
+
+  @SubscribeMessage('decline_draw')
+  async handleDeclineDraw(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number }
+  ) {
+    const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+    const roomId = `game_${gameIdNum}`;
+
+    client.to(roomId).emit('draw_declined', { byUserId: client.data.userId });
+  }
 }
