@@ -287,4 +287,26 @@ export class GameService {
     this.logger.log(`[WS] Player ${resigningUserId} resigned gameId=${gameId}`);
     return { winnerId };
   }
+
+  async acceptDraw(gameId: number, acceptingUserId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    
+    if (!game)
+      throw new BadRequestException('Game not found');
+    if (game.result !== 'ongoing')
+      throw new BadRequestException('Game is already over');
+
+    if (acceptingUserId !== game.whiteId && acceptingUserId !== game.blackId)
+      throw new BadRequestException('You are not a player in this game');
+    await this.prisma.game.update({
+      where: { id: gameId },
+      data: { result: 'draw' },
+    });
+    await this.prisma.user.updateMany({
+      where: { id: { in: [game.whiteId, game.blackId] } },
+      data: { activity: 'AVAILABLE' },
+    });
+    this.logger.log(`[WS] Players agreed to a draw for gameId=${gameId}`);
+    return { success: true };
+  }
 }
