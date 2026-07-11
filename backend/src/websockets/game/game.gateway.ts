@@ -185,4 +185,27 @@ export class GameGateway {
       client.emit('error', error.message);
     }
   }
+
+  @SubscribeMessage('resign_game')
+  async handleResign(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number }
+  ) {
+    try {
+      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+      const resigningUserId = client.data.userId;
+      const response = await this.gameService.resignGame(gameIdNum, resigningUserId);
+      const roomId = `game_${gameIdNum}`;
+
+      this.server.to(roomId).emit('game_over', {
+        reason: 'resign',
+        winnerId: response.winnerId,
+        loserId: resigningUserId
+      })
+      this.server.in(roomId).socketsLeave(roomId);
+    } catch (error) {
+      this.logger.error(`[WS] Resign failed for gameId=${data.gameId}: ${error.message}`);
+      client.emit('error', error.message);
+    }
+  }
 }
