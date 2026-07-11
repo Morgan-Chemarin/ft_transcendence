@@ -6,6 +6,7 @@ import type { ChessInit } from "./chessScene";
 import type { WorkerRequest, WorkerResponse } from "../webworker/types";
 import ChessWorker from "../webworker/chess.worker?worker";
 import type { Mesh } from "@babylonjs/core";
+import { Color3, StandardMaterial } from "@babylonjs/core";
 
 const DEBUG = import.meta.env.DEV;
 const stamp = () => {
@@ -143,6 +144,7 @@ export function useChessGame() {
   const castlingRef = useRef("KQkq");
   const enPassantRef = useRef("-");
   const hintRef = useRef<Mesh[]>([]);
+  const checkRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
   // Latest best move streamed by the background hint search (deepest so far).
   const currentHintRef = useRef<{ from: string; to: string } | null>(null);
   const hintShownRef = useRef(false);
@@ -186,6 +188,41 @@ export function useChessGame() {
     hintRef.current.push(
       createRing(`hint_ring_${to}`, to, [0.3, 0.8, 0.4], scene),
     );
+  };
+
+  const clearCheckHighlight = () => {
+    if (!checkRef.current) return;
+    for (const { mat, emissive } of checkRef.current) mat.emissiveColor = emissive;
+    checkRef.current = null;
+  };
+
+  // Tint the king in check red (emissive) instead of adding another ring.
+  const showCheckHighlight = (kingSq: string) => {
+    const ci = chessInitRef.current;
+    if (!ci) return;
+    clearCheckHighlight();
+    const king = ci.pieceMap.get(kingSq);
+    if (!king) return;
+    const RED = new Color3(0.6, 0, 0);
+    const saved: { mat: StandardMaterial; emissive: Color3 }[] = [];
+    const seen = new Set<StandardMaterial>();
+    for (const m of [king, ...king.getChildMeshes(false)]) {
+      const mat = m.material;
+      if (mat instanceof StandardMaterial && !seen.has(mat)) {
+        seen.add(mat);
+        saved.push({ mat, emissive: mat.emissiveColor.clone() });
+        mat.emissiveColor = RED;
+      }
+    }
+    checkRef.current = saved;
+  };
+
+  const showCheckedKing = (isWhite: boolean) => {
+    const kingCode = isWhite ? "K" : "k";
+    const kingSq = Object.keys(boardRef.current).find(
+      (sq) => boardRef.current[sq] === kingCode,
+    );
+    if (kingSq) showCheckHighlight(kingSq);
   };
 
   // Player pressed Hint: show the best move known so far and let later depths
@@ -339,10 +376,12 @@ export function useChessGame() {
 
     // --- Decide what happens once a move has been applied ---
     const handleAfterMove = (fen: string, status: string) => {
+      clearCheckHighlight();
       if (status === "mate") {
         gameOverRef.current = true;
         endBotGame();
         const loserIsWhite = fen.split(" ")[1] === "w";
+        showCheckedKing(loserIsWhite); // keep the mated king red
         revealCheckmateButton(
           loserIsWhite,
           loserIsWhite ? "Black wins!" : "White wins!",
@@ -354,6 +393,9 @@ export function useChessGame() {
         endBotGame();
         setGameOver("Draw!");
         return;
+      }
+      if (status === "check") {
+        showCheckedKing(fen.split(" ")[1] === "w");
       }
       if (fen.split(" ")[1] === botColor) {
         requestBotMove(botColor); // we just played -> bot answers
@@ -367,6 +409,7 @@ export function useChessGame() {
     const applyConfirmedMove = (uci: string, fen: string, status: string) => {
       const ci = chessInitRef.current;
       if (!ci) return;
+      resetHintState();
       const from = uci.slice(0, 2);
       const to = uci.slice(2, 4);
       const promoLetter = uci.length > 4 ? uci[4] : undefined;
@@ -432,7 +475,6 @@ export function useChessGame() {
         return;
       }
 
-      resetHintState();
       chessInitRef.current?.setEnabled(false); // lock input until confirmed
       socketRef.current.emit("move.play", {
         gameId: gameIdRef.current,
@@ -496,6 +538,7 @@ export function useChessGame() {
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("wheel", onWheel);
       clearHintHighlight();
+      clearCheckHighlight();
       chessInitRef.current?.cleanup();
       chessInitRef.current = null;
       window.removeEventListener("chess-move", onChessMove as EventListener);
