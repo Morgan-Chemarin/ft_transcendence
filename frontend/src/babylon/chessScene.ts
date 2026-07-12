@@ -318,7 +318,6 @@ function setupClickDispatcher(
         return;
       }
       clearHighlight();
-      applyMove(from, sq, pieceMap, scene);
       window.dispatchEvent(new CustomEvent("chess-move", { detail: { from, to: sq } }));
       from = "";
     }

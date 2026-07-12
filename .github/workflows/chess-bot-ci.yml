@@ -1,11 +1,14 @@
 name: chess-bot CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, dev, feat/bot-tests-bench]
-    paths: ["chess-bot/**"]
+    paths:
+      - "chess-bot/**"
   pull_request:
-    paths: ["chess-bot/**"]
+    paths:
+      - "chess-bot/**"
 
 jobs:
   test:
