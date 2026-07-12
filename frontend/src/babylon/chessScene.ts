@@ -1,6 +1,7 @@
 import {
   Engine,
   Scene,
+  Camera,
   ArcRotateCamera,
   ArcRotateCameraPointersInput,
   HemisphericLight,
@@ -8,7 +9,10 @@ import {
   Vector3,
   StandardMaterial,
   Color3,
+  Color4,
   Mesh,
+  Sprite,
+  SpriteManager,
   ImportMeshAsync,
   Animation,
 } from "@babylonjs/core";
@@ -115,9 +119,15 @@ async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
 }
 
 export function createRing(name: string, sq: string, rgb: [number, number, number], scene: Scene, diameter = 0.75): Mesh {
-  const x = sq.charCodeAt(0) - 96;
-  const z = parseInt(sq[1]);
-  const ring = MeshBuilder.CreateTorus(name, { diameter, thickness: 0.05, tessellation: 40 }, scene);
+  const file = sq.charCodeAt(0) - 96;
+  const rank = parseInt(sq[1]);
+  // In 2D the flat sprites cover the small 3D rings, so enlarge them and place
+  // them on the sprite's board mapping so the ring encircles the piece.
+  const twoD = is2DView();
+  const x = twoD ? fileToX(file) : file;
+  const z = twoD ? rankToZ(rank) : rank;
+  const d = twoD ? diameter * 1.1 : diameter;
+  const ring = MeshBuilder.CreateTorus(name, { diameter: d, thickness: twoD ? 0.06 : 0.05, tessellation: 40 }, scene);
   ring.position = new Vector3(x, 0.12, z);
   ring.isPickable = false;
   const mat = new StandardMaterial(`${name}_mat`, scene);
@@ -231,11 +241,36 @@ function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scen
 }
 
 // --- Caméra et lumière ---
-function setupCamera(scene: Scene, canvas: HTMLCanvasElement, playerIsWhite: boolean): () => void {
+// --- Camera auto-fit ---------------------------------------------------------
+// On narrow (portrait) viewports the board would be clipped on the sides, so we
+// zoom the camera out to keep the whole board visible while keeping the 3D angle.
+const BASE_RADIUS = 10; // fits the board on landscape / desktop (higher = more zoomed out)
+const REF_ASPECT = 1.2; // at/above this aspect, BASE_RADIUS already fits
+
+// 3D perspective only on full-desktop widths; narrower screens use the 2D view.
+function is2DView(): boolean {
+  return window.innerWidth < 1900;
+}
+
+// Camera tilt (ArcRotateCamera "beta") for each view mode.
+function viewBetaForViewport(): number {
+  return is2DView() ? 0.01 : 0.66;
+}
+
+function fitRadius(aspect: number): number {
+  if (!aspect || !isFinite(aspect)) return BASE_RADIUS;
+  return aspect >= REF_ASPECT ? BASE_RADIUS : BASE_RADIUS * (REF_ASPECT / aspect);
+}
+
+function setupCamera(
+  scene: Scene,
+  canvas: HTMLCanvasElement,
+  playerIsWhite: boolean,
+): { camera: ArcRotateCamera; resetCamera: () => void; refit: () => void } {
   const light = new HemisphericLight("light", new Vector3(1, 1, 1), scene);
   light.intensity = 1.1;
   const startAlpha = playerIsWhite ? 3 * Math.PI / 2 : Math.PI / 2;
-  const camera = new ArcRotateCamera("cam", startAlpha, 0.66, 11, new Vector3(4.5, 0, 4.5), scene);
+  const camera = new ArcRotateCamera("cam", startAlpha, viewBetaForViewport(), BASE_RADIUS, new Vector3(4.5, 0, 4.5), scene);
   camera.wheelPrecision = 100;
   camera.panningSensibility = 0;
   camera.upperBetaLimit = Math.PI / 2;
@@ -244,15 +279,72 @@ function setupCamera(scene: Scene, canvas: HTMLCanvasElement, playerIsWhite: boo
   camera.attachControl(canvas, true);
   (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
   if (camera.inputs.attached["keyboard"]) camera.inputs.remove(camera.inputs.attached["keyboard"]);
-  return () => {
+  // The 2D view is a fixed top-down board: lock the camera there, keep it free in 3D.
+  let controlsOn = true;
+  const setControls = (on: boolean) => {
+    if (on === controlsOn) return;
+    controlsOn = on;
+    if (on) camera.attachControl(canvas, true);
+    else camera.detachControl();
+  };
+  let viewBeta = viewBetaForViewport();
+  // In 2D the babylon window is square, so frame the board tightly (BASE_RADIUS);
+  // in 3D keep the portrait-aware zoom-out that avoids clipping the board sides.
+  const modeRadius = (aspect: number): number =>
+    viewBeta === 0.01 ? BASE_RADIUS : fitRadius(aspect);
+  const animateTo = (targetBeta: number) => {
     const targetAlpha = startAlpha;
     let diff = (camera.alpha - targetAlpha) % (2 * Math.PI);
     if (diff >  Math.PI) diff -= 2 * Math.PI;
     if (diff < -Math.PI) diff += 2 * Math.PI;
-    Animation.CreateAndStartAnimation("camA", camera, "alpha",  60, 20, targetAlpha + diff, targetAlpha, Animation.ANIMATIONLOOPMODE_CONSTANT);
-    Animation.CreateAndStartAnimation("camB", camera, "beta",   60, 20, camera.beta,        0.66,        Animation.ANIMATIONLOOPMODE_CONSTANT);
-    Animation.CreateAndStartAnimation("camR", camera, "radius", 60, 20, camera.radius,      11,          Animation.ANIMATIONLOOPMODE_CONSTANT);
+    // recenter to the fitted radius so mobile portrait isn't clipped after reset
+    const targetRadius = modeRadius(canvas.clientWidth / canvas.clientHeight);
+    camera.upperRadiusLimit = Math.max(20, targetRadius);
+    Animation.CreateAndStartAnimation("camA", camera, "alpha",  60, 20, targetAlpha + diff, targetAlpha,  Animation.ANIMATIONLOOPMODE_CONSTANT);
+    Animation.CreateAndStartAnimation("camB", camera, "beta",   60, 20, camera.beta,        targetBeta,   Animation.ANIMATIONLOOPMODE_CONSTANT);
+    Animation.CreateAndStartAnimation("camR", camera, "radius", 60, 20, camera.radius,      targetRadius, Animation.ANIMATIONLOOPMODE_CONSTANT);
   };
+  const resetCamera = () => animateTo(viewBeta);
+  const applyOrtho = (aspect: number) => {
+    // Fit the whole board into the (usually square) 2D window whatever the aspect.
+    if (aspect >= 1) {
+      camera.orthoTop = 4.6;
+      camera.orthoBottom = -4.6;
+      camera.orthoLeft = -4.6 * aspect;
+      camera.orthoRight = 4.6 * aspect;
+    } else {
+      camera.orthoLeft = -4.6;
+      camera.orthoRight = 4.6;
+      camera.orthoTop = 4.6 / aspect;
+      camera.orthoBottom = -4.6 / aspect;
+    }
+  };
+
+  const refit = () => {
+    const engine = scene.getEngine();
+    const nextBeta = viewBetaForViewport();
+    if (nextBeta !== viewBeta) {
+      viewBeta = nextBeta;
+      camera.beta = nextBeta; // snap to the new mode
+    }
+    const aspect = engine.getRenderWidth() / engine.getRenderHeight();
+    if (is2DView()) {
+      // square, so the pieces stay centred.
+      camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
+      // Force a fixed 2D orientation, ignoring whatever angle the 3D view was left at.
+      camera.alpha = startAlpha;
+      camera.beta = viewBeta;
+      applyOrtho(aspect);
+      setControls(false);
+    } else {
+      camera.mode = Camera.PERSPECTIVE_CAMERA;
+      setControls(true);
+      const radius = modeRadius(aspect);
+      camera.upperRadiusLimit = Math.max(20, radius);
+      camera.radius = radius;
+    }
+  };
+  return { camera, resetCamera, refit };
 }
 
 // Gere les deux clics joueur : 1er clic = selection piece, 2eme clic = arrivee
@@ -278,10 +370,9 @@ function setupClickDispatcher(
     }
   };
 
-  const setHighlight = (root: Mesh, sq: string) => {
+  const setHighlight = (sq: string) => {
     clearHighlight();
-    const diameter = root.metadata?.type === "K" ? 0.9 : 0.75;
-    hlRing = createRing("hl_ring", sq, [1, 1, 1], scene, diameter);
+    hlRing = createRing("hl_ring", sq, [1, 1, 1], scene, 0.75);
     const tile = scene.getMeshByName(`tile_${sq[1]}_${sq.charCodeAt(0) - 96}`) as Mesh | null;
     if (tile && tile.material instanceof StandardMaterial) {
       hlTileOrigMat = tile.material;
@@ -293,18 +384,19 @@ function setupClickDispatcher(
     }
   };
 
-  return setupClickHandler(canvas, scene, (pos, isPiece) => {
+  return setupClickHandler(canvas, scene, (pos) => {
     if (!enabled.value) return;
     const file = String.fromCharCode(96 + pos[0]); // 1->a
     const rank = pos[1];
     const sq = `${file}${rank}`;
+    const isPiece = pieceMap.has(sq);
 
     if (!from) {
       if (!isPiece) return;
       const mesh = pieceMap.get(sq);
       if (mesh?.metadata?.isWhite !== playerIsWhite) return;
       from = sq;
-      if (mesh) setHighlight(mesh, sq);
+      if (mesh) setHighlight(sq);
     } else {
       if (sq === from) {
         clearHighlight();
@@ -314,7 +406,7 @@ function setupClickDispatcher(
       const clickedMesh = pieceMap.get(sq);
       const fromMesh = pieceMap.get(from);
       if (clickedMesh && fromMesh?.metadata?.isWhite === clickedMesh.metadata?.isWhite) {
-        if (isPiece) { from = sq; setHighlight(clickedMesh, sq); }
+        if (isPiece) { from = sq; setHighlight(sq); }
         return;
       }
       clearHighlight();
@@ -326,13 +418,105 @@ function setupClickDispatcher(
 
 // --- Boucle de rendu ---
 // resizeHandler gardé en référence pour pouvoir le retirer proprement
-function setupRenderLoop(engine: Engine, scene: Scene): () => void {
-  const resizeHandler = () => engine.resize();
+function setupRenderLoop(engine: Engine, scene: Scene, onResize: () => void): () => void {
+  const resizeHandler = () => {
+    engine.resize();
+    onResize();
+  };
+  const fullscreenHandler = () => requestAnimationFrame(resizeHandler);
+  onResize(); // initial fit
   engine.runRenderLoop(() => scene.render());
   window.addEventListener("resize", resizeHandler);
+  document.addEventListener("fullscreenchange", fullscreenHandler);
   return () => {
     window.removeEventListener("resize", resizeHandler);
+    document.removeEventListener("fullscreenchange", fullscreenHandler);
     try { engine.stopRenderLoop(); } catch {}
+  };
+}
+
+const pieceImg = (isWhite: boolean, type: string): string =>
+  `/pieces2d/${isWhite ? "w" : "b"}${type}.png`;
+
+function fileToX(file: number): number {
+  return 0.98 + (file - 1) * 1.0;
+}
+function rankToZ(rank: number): number {
+  const z = 1.02 + (rank - 1) * 1.0;
+  return z + (rank <= 4 ? 0 : -0.1);
+}
+
+function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
+  const managers = new Map<string, SpriteManager>();
+  const sprites = new Map<string, Sprite>();
+  let is2D = false;
+  let checkedSq: string | null = null;
+
+  const managerFor = (isWhite: boolean, type: string): SpriteManager => {
+    const key = (isWhite ? "w" : "b") + type;
+    let m = managers.get(key);
+    if (!m) {
+      m = new SpriteManager(`sm_${key}`, pieceImg(isWhite, type), 24, 100, scene);
+      m.isPickable = false;
+      managers.set(key, m);
+    }
+    return m;
+  };
+
+  const clearSprites = () => {
+    for (const s of sprites.values()) s.dispose();
+    sprites.clear();
+  };
+
+  // Rebuild the flat sprites from the current 3D piece map (no-op in 3D view).
+  const syncSprites = () => {
+    clearSprites();
+    if (is2D === false) return;
+    for (const [sq, root] of pieceMap) {
+      const meta = root.metadata as { isWhite: boolean; type: string } | undefined;
+      if (!meta) continue;
+      const s = new Sprite(`sp_${sq}`, managerFor(meta.isWhite, meta.type));
+      s.width = 0.9;
+      s.height = 0.9;
+      s.position = new Vector3(
+        fileToX(sq.charCodeAt(0) - 96),
+        0.2,
+        rankToZ(parseInt(sq[1])),
+      );
+      s.isPickable = false;
+      if (sq === checkedSq) s.color = new Color4(1, 0.4, 0.4, 1);
+      sprites.set(sq, s);
+    }
+  };
+
+  // Toggle which representation is visible: 3D meshes vs 2D sprites.
+  const setMode = (want2D: boolean) => {
+    is2D = want2D;
+    for (const root of pieceMap.values()) root.setEnabled(!want2D);
+    syncSprites();
+  };
+
+  // Remember the king in check so its sprite stays red across sprite rebuilds.
+  const setCheckedSquare = (sq: string | null) => {
+    checkedSq = sq;
+    for (const sprite of sprites.values()) sprite.color = new Color4(1, 1, 1, 1);
+    if (sq) {
+      const s = sprites.get(sq);
+      if (s) s.color = new Color4(1, 0.4, 0.4, 1);
+    }
+  };
+
+  const dispose = () => {
+    clearSprites();
+    for (const m of managers.values()) m.dispose();
+    managers.clear();
+  };
+
+  return {
+    syncSprites,
+    setMode,
+    setCheckedSquare,
+    dispose,
   };
 }
 
@@ -342,21 +526,37 @@ export type ChessInit = {
   setEnabled: (v: boolean) => void;
   resetCamera: () => void;
   promotePawn: (sq: string, pieceCode: string) => Promise<void>;
+  syncSprites: () => void;
+  setCheckedSquare: (sq: string | null) => void;
   cleanup: () => void;
 };
 
 // Boucle principale
 export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolean): Promise<ChessInit> {
   const { engine, scene } = createEngineAndScene(canvas);
-  const resetCamera = setupCamera(scene, canvas, playerIsWhite);
+  const { resetCamera, refit } = setupCamera(scene, canvas, playerIsWhite);
   createBoard(scene);
   const pieceMap = await createPieces(scene);
   if (!scene.isDisposed) await loadHouse(scene);
   if (!scene.isDisposed) await loadChessBoard(scene);
 
+  const sprites = createSpriteLayer(scene, pieceMap);
+  let currentIs2D = is2DView();
+  sprites.setMode(currentIs2D); // build sprites / hide 3D if we start in 2D
+
+  // On resize: refit the camera, and swap 3D<->2D when the width threshold is crossed.
+  const onResize = () => {
+    refit();
+    const want2D = is2DView();
+    if (want2D !== currentIs2D) {
+      currentIs2D = want2D;
+      sprites.setMode(want2D);
+    }
+  };
+
   const enabled = { value: true };
   const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled, playerIsWhite);
-  const cleanupRender = setupRenderLoop(engine, scene);
+  const cleanupRender = setupRenderLoop(engine, scene, onResize);
 
   const promotePawn = async (sq: string, pieceCode: string): Promise<void> => {
     pieceMap.get(sq)?.dispose();
@@ -364,7 +564,9 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     const { root, yOffset } = await loadPiece(sq, pieceCode, scene);
     if (scene.isDisposed) { root.dispose(); return; }
     root.position = new Vector3(sq.charCodeAt(0) - 96, yOffset, parseInt(sq[1]));
+    root.setEnabled(!currentIs2D); // keep it hidden while in the 2D view
     pieceMap.set(sq, root);
+    sprites.syncSprites();
   };
 
   return {
@@ -373,9 +575,12 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     setEnabled: (v: boolean) => { enabled.value = v; },
     resetCamera,
     promotePawn,
+    syncSprites: sprites.syncSprites,
+    setCheckedSquare: sprites.setCheckedSquare,
     cleanup: () => {
       cleanupMove();
       cleanupRender();
+      sprites.dispose();
       scene.dispose();
       engine.dispose();
     },

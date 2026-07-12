@@ -27,6 +27,7 @@ export function BotTrainingPage(): JSX.Element {
       fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
       budgetMs: 0,
       maxDepth: 5,
+      randomProb: 0,
     } satisfies WorkerRequest);
   };
 
