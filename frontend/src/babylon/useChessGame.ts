@@ -74,11 +74,11 @@ export type Difficulty = "easy" | "medium" | "hard";
 
 const DIFFICULTY: Record<
   Difficulty,
-  { maxDepth: number; maxBudgetMs: number }
+  { maxDepth: number; maxBudgetMs: number; randomProb: number }
 > = {
-  easy: { maxDepth: 2, maxBudgetMs: 0 },
-  medium: { maxDepth: 5, maxBudgetMs: 3000 },
-  hard: { maxDepth: 12, maxBudgetMs: 20000 },
+  easy: { maxDepth: 2, maxBudgetMs: 0, randomProb: 0.4 },
+  medium: { maxDepth: 5, maxBudgetMs: 3000, randomProb: 0 },
+  hard: { maxDepth: 12, maxBudgetMs: 20000, randomProb: 0 },
 };
 
 type Clock = { selfMs: number; oppMs: number; incMs: number };
@@ -318,6 +318,7 @@ export function useChessGame() {
       fen,
       budgetMs,
       maxDepth: preset.maxDepth,
+      randomProb: preset.randomProb,
     } satisfies WorkerRequest);
   };
 
@@ -380,6 +381,7 @@ export function useChessGame() {
       resetHintState();
       setBotThinking(false);
       if (!move || move.length < 4) return;
+      if (msg.random) dlog(`bot played a random move: ${move}`);
       if (gameOverRef.current || gameIdRef.current === null || !socketRef.current)
         return;
       const uci = move.slice(0, 4) + (move[4] ? move[4].toLowerCase() : "");
