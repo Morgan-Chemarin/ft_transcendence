@@ -306,6 +306,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const {
     canvasRef,
     botThinking,
+    canUndo,
+    undoMove,
     hintPending,
     cameraMoved,
     setCameraMoved,
@@ -483,6 +485,16 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
             {hintPending && (
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
+            )}
+            {canUndo && (
+              <button
+                onClick={undoMove}
+                disabled={botThinking}
+                className="bg-black/65 text-white border border-white/30 rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                ↶ Undo
+              </button>
             )}
             <button
               onClick={toggleHint}
