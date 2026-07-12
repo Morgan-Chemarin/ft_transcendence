@@ -425,11 +425,14 @@ function setupRenderLoop(engine: Engine, scene: Scene, onResize: () => void): ()
     engine.resize();
     onResize();
   };
+  const fullscreenHandler = () => requestAnimationFrame(resizeHandler);
   onResize(); // initial fit
   engine.runRenderLoop(() => scene.render());
   window.addEventListener("resize", resizeHandler);
+  document.addEventListener("fullscreenchange", fullscreenHandler);
   return () => {
     window.removeEventListener("resize", resizeHandler);
+    document.removeEventListener("fullscreenchange", fullscreenHandler);
     try { engine.stopRenderLoop(); } catch {}
   };
 }
