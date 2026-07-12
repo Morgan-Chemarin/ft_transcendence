@@ -1,6 +1,7 @@
 import {
   Engine,
   Scene,
+  Camera,
   ArcRotateCamera,
   ArcRotateCameraPointersInput,
   HemisphericLight,
@@ -237,9 +238,14 @@ function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scen
 const BASE_RADIUS = 10; // fits the board on landscape / desktop (higher = more zoomed out)
 const REF_ASPECT = 1.2; // at/above this aspect, BASE_RADIUS already fits
 
+// 3D perspective only on full-desktop widths; narrower screens use the 2D view.
+function is2DView(): boolean {
+  return window.innerWidth < 1900;
+}
+
 // Camera tilt (ArcRotateCamera "beta") for each view mode.
 function viewBetaForViewport(): number {
-  return window.innerWidth >= 1920 ? 0.66 : 0.01;
+  return is2DView() ? 0.01 : 0.66;
 }
 
 function fitRadius(aspect: number): number {
@@ -264,6 +270,14 @@ function setupCamera(
   camera.attachControl(canvas, true);
   (camera.inputs.attached["pointers"] as ArcRotateCameraPointersInput).buttons = [0];
   if (camera.inputs.attached["keyboard"]) camera.inputs.remove(camera.inputs.attached["keyboard"]);
+  // The 2D view is a fixed top-down board: lock the camera there, keep it free in 3D.
+  let controlsOn = true;
+  const setControls = (on: boolean) => {
+    if (on === controlsOn) return;
+    controlsOn = on;
+    if (on) camera.attachControl(canvas, true);
+    else camera.detachControl();
+  };
   let viewBeta = viewBetaForViewport();
   // In 2D the babylon window is square, so frame the board tightly (BASE_RADIUS);
   // in 3D keep the portrait-aware zoom-out that avoids clipping the board sides.
@@ -282,6 +296,21 @@ function setupCamera(
     Animation.CreateAndStartAnimation("camR", camera, "radius", 60, 20, camera.radius,      targetRadius, Animation.ANIMATIONLOOPMODE_CONSTANT);
   };
   const resetCamera = () => animateTo(viewBeta);
+  const applyOrtho = (aspect: number) => {
+    // Fit the whole board into the (usually square) 2D window whatever the aspect.
+    if (aspect >= 1) {
+      camera.orthoTop = 4.6;
+      camera.orthoBottom = -4.6;
+      camera.orthoLeft = -4.6 * aspect;
+      camera.orthoRight = 4.6 * aspect;
+    } else {
+      camera.orthoLeft = -4.6;
+      camera.orthoRight = 4.6;
+      camera.orthoTop = 4.6 / aspect;
+      camera.orthoBottom = -4.6 / aspect;
+    }
+  };
+
   const refit = () => {
     const engine = scene.getEngine();
     const nextBeta = viewBetaForViewport();
@@ -289,9 +318,22 @@ function setupCamera(
       viewBeta = nextBeta;
       camera.beta = nextBeta; // snap to the new mode
     }
-    const radius = modeRadius(engine.getRenderWidth() / engine.getRenderHeight());
-    camera.upperRadiusLimit = Math.max(20, radius);
-    camera.radius = radius;
+    const aspect = engine.getRenderWidth() / engine.getRenderHeight();
+    if (is2DView()) {
+      // square, so the pieces stay centred.
+      camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
+      // Force a fixed 2D orientation, ignoring whatever angle the 3D view was left at.
+      camera.alpha = startAlpha;
+      camera.beta = viewBeta;
+      applyOrtho(aspect);
+      setControls(false);
+    } else {
+      camera.mode = Camera.PERSPECTIVE_CAMERA;
+      setControls(true);
+      const radius = modeRadius(aspect);
+      camera.upperRadiusLimit = Math.max(20, radius);
+      camera.radius = radius;
+    }
   };
   return { camera, resetCamera, refit };
 }
