@@ -313,9 +313,6 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       >
         ← Retour
       </TavernButton>
-
-      <h1 className="text-xl sm:text-2xl font-semibold my-2 sm:my-4">Chess vs Bot</h1>
-
       <div
         id="babylon-window"
         className="w-full max-w-[80vh] aspect-square min-[1920px]:max-w-[1400px] min-[1920px]:aspect-auto min-[1920px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative"
