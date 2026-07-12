@@ -9,7 +9,10 @@ import {
   Vector3,
   StandardMaterial,
   Color3,
+  Color4,
   Mesh,
+  Sprite,
+  SpriteManager,
   ImportMeshAsync,
   Animation,
 } from "@babylonjs/core";
@@ -409,17 +412,102 @@ function setupClickDispatcher(
 
 // --- Boucle de rendu ---
 // resizeHandler gardé en référence pour pouvoir le retirer proprement
-function setupRenderLoop(engine: Engine, scene: Scene, refit: () => void): () => void {
+function setupRenderLoop(engine: Engine, scene: Scene, onResize: () => void): () => void {
   const resizeHandler = () => {
     engine.resize();
-    refit();
+    onResize();
   };
-  refit(); // initial fit
+  onResize(); // initial fit
   engine.runRenderLoop(() => scene.render());
   window.addEventListener("resize", resizeHandler);
   return () => {
     window.removeEventListener("resize", resizeHandler);
     try { engine.stopRenderLoop(); } catch {}
+  };
+}
+
+const pieceImg = (isWhite: boolean, type: string): string =>
+  `/pieces2d/${isWhite ? "w" : "b"}${type}.png`;
+
+function fileToX(file: number): number {
+  return 0.98 + (file - 1) * 1.0;
+}
+function rankToZ(rank: number): number {
+  const z = 1.02 + (rank - 1) * 1.0;
+  return z + (rank <= 4 ? 0 : -0.1);
+}
+
+function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
+  const managers = new Map<string, SpriteManager>();
+  const sprites = new Map<string, Sprite>();
+  let is2D = false;
+  let checkedSq: string | null = null;
+
+  const managerFor = (isWhite: boolean, type: string): SpriteManager => {
+    const key = (isWhite ? "w" : "b") + type;
+    let m = managers.get(key);
+    if (!m) {
+      m = new SpriteManager(`sm_${key}`, pieceImg(isWhite, type), 24, 100, scene);
+      m.isPickable = false;
+      managers.set(key, m);
+    }
+    return m;
+  };
+
+  const clearSprites = () => {
+    for (const s of sprites.values()) s.dispose();
+    sprites.clear();
+  };
+
+  // Rebuild the flat sprites from the current 3D piece map (no-op in 3D view).
+  const syncSprites = () => {
+    clearSprites();
+    if (is2D === false) return;
+    for (const [sq, root] of pieceMap) {
+      const meta = root.metadata as { isWhite: boolean; type: string } | undefined;
+      if (!meta) continue;
+      const s = new Sprite(`sp_${sq}`, managerFor(meta.isWhite, meta.type));
+      s.width = 0.9;
+      s.height = 0.9;
+      s.position = new Vector3(
+        fileToX(sq.charCodeAt(0) - 96),
+        0.2,
+        rankToZ(parseInt(sq[1])),
+      );
+      s.isPickable = false;
+      if (sq === checkedSq) s.color = new Color4(1, 0.4, 0.4, 1);
+      sprites.set(sq, s);
+    }
+  };
+
+  // Toggle which representation is visible: 3D meshes vs 2D sprites.
+  const setMode = (want2D: boolean) => {
+    is2D = want2D;
+    for (const root of pieceMap.values()) root.setEnabled(!want2D);
+    syncSprites();
+  };
+
+  // Remember the king in check so its sprite stays red across sprite rebuilds.
+  const setCheckedSquare = (sq: string | null) => {
+    checkedSq = sq;
+    for (const sprite of sprites.values()) sprite.color = new Color4(1, 1, 1, 1);
+    if (sq) {
+      const s = sprites.get(sq);
+      if (s) s.color = new Color4(1, 0.4, 0.4, 1);
+    }
+  };
+
+  const dispose = () => {
+    clearSprites();
+    for (const m of managers.values()) m.dispose();
+    managers.clear();
+  };
+
+  return {
+    syncSprites,
+    setMode,
+    setCheckedSquare,
+    dispose,
   };
 }
 
@@ -429,6 +517,8 @@ export type ChessInit = {
   setEnabled: (v: boolean) => void;
   resetCamera: () => void;
   promotePawn: (sq: string, pieceCode: string) => Promise<void>;
+  syncSprites: () => void;
+  setCheckedSquare: (sq: string | null) => void;
   cleanup: () => void;
 };
 
@@ -441,9 +531,23 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
   if (!scene.isDisposed) await loadHouse(scene);
   if (!scene.isDisposed) await loadChessBoard(scene);
 
+  const sprites = createSpriteLayer(scene, pieceMap);
+  let currentIs2D = is2DView();
+  sprites.setMode(currentIs2D); // build sprites / hide 3D if we start in 2D
+
+  // On resize: refit the camera, and swap 3D<->2D when the width threshold is crossed.
+  const onResize = () => {
+    refit();
+    const want2D = is2DView();
+    if (want2D !== currentIs2D) {
+      currentIs2D = want2D;
+      sprites.setMode(want2D);
+    }
+  };
+
   const enabled = { value: true };
   const cleanupMove = setupClickDispatcher(canvas, scene, pieceMap, enabled, playerIsWhite);
-  const cleanupRender = setupRenderLoop(engine, scene, refit);
+  const cleanupRender = setupRenderLoop(engine, scene, onResize);
 
   const promotePawn = async (sq: string, pieceCode: string): Promise<void> => {
     pieceMap.get(sq)?.dispose();
@@ -451,7 +555,9 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     const { root, yOffset } = await loadPiece(sq, pieceCode, scene);
     if (scene.isDisposed) { root.dispose(); return; }
     root.position = new Vector3(sq.charCodeAt(0) - 96, yOffset, parseInt(sq[1]));
+    root.setEnabled(!currentIs2D); // keep it hidden while in the 2D view
     pieceMap.set(sq, root);
+    sprites.syncSprites();
   };
 
   return {
@@ -460,9 +566,12 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     setEnabled: (v: boolean) => { enabled.value = v; },
     resetCamera,
     promotePawn,
+    syncSprites: sprites.syncSprites,
+    setCheckedSquare: sprites.setCheckedSquare,
     cleanup: () => {
       cleanupMove();
       cleanupRender();
+      sprites.dispose();
       scene.dispose();
       engine.dispose();
     },

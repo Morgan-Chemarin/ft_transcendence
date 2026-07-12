@@ -410,6 +410,7 @@ export function useChessGame() {
       void (async () => {
         if (promo) await ci.promotePawn(to, promo);
         if (ci.scene.isDisposed) return;
+        ci.syncSprites();
         handleAfterMove(fen, status);
       })();
     };
