@@ -8,6 +8,10 @@ import ChessWorker from "../webworker/chess.worker?worker";
 import type { Mesh } from "@babylonjs/core";
 import { Color3, StandardMaterial } from "@babylonjs/core";
 
+// Below this width the game runs in the flat 2D view 
+// at or above it, the 3D view
+const IN_2D = () => window.innerWidth < 1920;
+
 const DEBUG = import.meta.env.DEV;
 const stamp = () => {
   const d = new Date();
@@ -66,15 +70,16 @@ const INIT_BOARD: Record<string, string> = {
 const HINT_MAX_DEPTH = 12;
 const HINT_STEP_BUDGET_MS = 1500;
 
-export type Difficulty = "easy" | "medium" | "hard";
+export type Difficulty = "veryEasy" | "easy" | "medium" | "hard";
 
 const DIFFICULTY: Record<
   Difficulty,
-  { maxDepth: number; maxBudgetMs: number }
+  { maxDepth: number; maxBudgetMs: number; randomProb: number }
 > = {
-  easy: { maxDepth: 2, maxBudgetMs: 0 },
-  medium: { maxDepth: 5, maxBudgetMs: 3000 },
-  hard: { maxDepth: 12, maxBudgetMs: 20000 },
+  veryEasy: { maxDepth: 1, maxBudgetMs: 0, randomProb: 0.6 },
+  easy: { maxDepth: 2, maxBudgetMs: 2000, randomProb: 0.2 },
+  medium: { maxDepth: 5, maxBudgetMs: 5000, randomProb: 0 },
+  hard: { maxDepth: 10, maxBudgetMs: 15000, randomProb: 0 },
 };
 
 type Clock = { selfMs: number; oppMs: number; incMs: number };
@@ -144,7 +149,8 @@ export function useChessGame() {
   const castlingRef = useRef("KQkq");
   const enPassantRef = useRef("-");
   const hintRef = useRef<Mesh[]>([]);
-  const checkRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
+  const checkRef = useRef<Mesh | null>(null);
+  const checkTintRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
   // Latest best move streamed by the background hint search (deepest so far).
   const currentHintRef = useRef<{ from: string; to: string } | null>(null);
   const hintShownRef = useRef(false);
@@ -153,7 +159,7 @@ export function useChessGame() {
   const difficultyRef = useRef<Difficulty>("medium");
   const [botThinking, setBotThinking] = useState(false);
   const [hintPending, setHintPending] = useState(false);
-  const [hintAuto, setHintAuto] = useState(false);
+  const [hintShown, setHintShown] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{
     sq: string;
@@ -183,7 +189,7 @@ export function useChessGame() {
     clearHintHighlight();
     const { scene } = chessInitRef.current;
     hintRef.current.push(
-      createRing(`hint_ring_${from}`, from, [0.3, 0.5, 0.9], scene),
+      createRing(`hint_ring_${from}`, from, [0.3, 0.5, 0.9], scene, 0.9),
     );
     hintRef.current.push(
       createRing(`hint_ring_${to}`, to, [0.3, 0.8, 0.4], scene),
@@ -191,16 +197,29 @@ export function useChessGame() {
   };
 
   const clearCheckHighlight = () => {
-    if (!checkRef.current) return;
-    for (const { mat, emissive } of checkRef.current) mat.emissiveColor = emissive;
+    checkRef.current?.dispose();
     checkRef.current = null;
+    if (checkTintRef.current) {
+      for (const { mat, emissive } of checkTintRef.current) mat.emissiveColor = emissive;
+      checkTintRef.current = null;
+    }
   };
 
-  // Tint the king in check red (emissive) instead of adding another ring.
-  const showCheckHighlight = (kingSq: string) => {
+  // Mark the king of the given colour (the side left in check / mated) as in danger:
+  // a red ring in 2D (the 3D king is hidden there), a red tint on the piece in 3D.
+  const showCheckedKing = (isWhite: boolean) => {
     const ci = chessInitRef.current;
     if (!ci) return;
     clearCheckHighlight();
+    const kingCode = isWhite ? "K" : "k";
+    const kingSq = Object.keys(boardRef.current).find(
+      (sq) => boardRef.current[sq] === kingCode,
+    );
+    if (!kingSq) return;
+    if (IN_2D()) {
+      checkRef.current = createRing(`check_ring_${kingSq}`, kingSq, [0.9, 0, 0], ci.scene, 0.9);
+      return;
+    }
     const king = ci.pieceMap.get(kingSq);
     if (!king) return;
     const RED = new Color3(0.6, 0, 0);
@@ -214,42 +233,22 @@ export function useChessGame() {
         mat.emissiveColor = RED;
       }
     }
-    checkRef.current = saved;
+    checkTintRef.current = saved;
   };
 
-  const showCheckedKing = (isWhite: boolean) => {
-    const kingCode = isWhite ? "K" : "k";
-    const kingSq = Object.keys(boardRef.current).find(
-      (sq) => boardRef.current[sq] === kingCode,
-    );
-    if (kingSq) showCheckHighlight(kingSq);
-  };
-
-  // Player pressed Hint: show the best move known so far and let later depths
-  // override it live. If nothing has streamed yet, show a spinner until it does.
-  const requestHint = () => {
-    hintShownRef.current = true;
-    if (currentHintRef.current) {
-      dlog(
-        `Hint clicked → show ${currentHintRef.current.from}${currentHintRef.current.to} (live refine)`,
-      );
-      setHintPending(false);
-      highlightHint(currentHintRef.current.from, currentHintRef.current.to);
-    } else {
-      dlog("Hint clicked → nothing streamed yet, waiting…");
-      setHintPending(true);
-    }
-  };
-
-  const toggleHintAuto = () => {
+  const toggleHint = () => {
     const next = !hintAutoRef.current;
     hintAutoRef.current = next;
-    setHintAuto(next);
+    setHintShown(next);
     hintShownRef.current = next;
-    if (next && currentHintRef.current) {
-      setHintPending(false);
-      highlightHint(currentHintRef.current.from, currentHintRef.current.to);
-    } else if (!next) {
+    if (next) {
+      if (currentHintRef.current) {
+        setHintPending(false);
+        highlightHint(currentHintRef.current.from, currentHintRef.current.to);
+      } else {
+        setHintPending(true);
+      }
+    } else {
       clearHintHighlight();
       setHintPending(false);
     }
@@ -308,7 +307,17 @@ export function useChessGame() {
       fen,
       budgetMs,
       maxDepth: preset.maxDepth,
+      randomProb: preset.randomProb,
     } satisfies WorkerRequest);
+  };
+
+  const finishCheckmate = (result: string) => {
+    chessInitRef.current?.setEnabled(false);
+    setGameEnding(true);
+    setTimeout(() => {
+      if (chessInitRef.current && !chessInitRef.current.scene.isDisposed)
+        setGameOver(result);
+    }, 700);
   };
 
   const revealCheckmateButton = (loserIsWhite: boolean, result: string) => {
@@ -361,6 +370,7 @@ export function useChessGame() {
       resetHintState();
       setBotThinking(false);
       if (!move || move.length < 4) return;
+      if (msg.random) dlog(`bot played a random move: ${move}`);
       if (gameOverRef.current || gameIdRef.current === null || !socketRef.current)
         return;
       const uci = move.slice(0, 4) + (move[4] ? move[4].toLowerCase() : "");
@@ -381,11 +391,10 @@ export function useChessGame() {
         gameOverRef.current = true;
         endBotGame();
         const loserIsWhite = fen.split(" ")[1] === "w";
-        showCheckedKing(loserIsWhite); // keep the mated king red
-        revealCheckmateButton(
-          loserIsWhite,
-          loserIsWhite ? "Black wins!" : "White wins!",
-        );
+        const result = loserIsWhite ? "Black wins!" : "White wins!";
+        showCheckedKing(loserIsWhite);
+        if (IN_2D()) finishCheckmate(result);        // 2D: message, no animation
+        else revealCheckmateButton(loserIsWhite, result); // 3D: banner + animation
         return;
       }
       if (status === "stalemate") {
@@ -395,6 +404,7 @@ export function useChessGame() {
         return;
       }
       if (status === "check") {
+        // The side to move (per the FEN) is the one left in check.
         showCheckedKing(fen.split(" ")[1] === "w");
       }
       if (fen.split(" ")[1] === botColor) {
@@ -453,6 +463,7 @@ export function useChessGame() {
       void (async () => {
         if (promo) await ci.promotePawn(to, promo);
         if (ci.scene.isDisposed) return;
+        ci.syncSprites();
         handleAfterMove(fen, status);
       })();
     };
@@ -508,13 +519,17 @@ export function useChessGame() {
     const onDown = () => {
       dragging = true;
     };
+    // The 2D view (< 1920px) locks the camera, so never offer "Recenter" there.
+    const cameraIsFree = () => window.innerWidth >= 1920;
     const onMove = () => {
-      if (dragging) setCameraMoved(true);
+      if (dragging && cameraIsFree()) setCameraMoved(true);
     };
     const onUp = () => {
       dragging = false;
     };
-    const onWheel = () => setCameraMoved(true);
+    const onWheel = () => {
+      if (cameraIsFree()) setCameraMoved(true);
+    };
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
@@ -570,6 +585,7 @@ export function useChessGame() {
 
   const resetCamera = () => {
     chessInitRef.current?.resetCamera();
+    setCameraMoved(false);
   };
 
   return {
@@ -589,8 +605,7 @@ export function useChessGame() {
     chooseDifficulty,
     onPromotionChoose,
     resetCamera,
-    requestHint,
-    hintAuto,
-    toggleHintAuto,
+    hintShown,
+    toggleHint,
   };
 }
