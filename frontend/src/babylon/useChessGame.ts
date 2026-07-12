@@ -70,15 +70,16 @@ const INIT_BOARD: Record<string, string> = {
 const HINT_MAX_DEPTH = 12;
 const HINT_STEP_BUDGET_MS = 1500;
 
-export type Difficulty = "easy" | "medium" | "hard";
+export type Difficulty = "veryEasy" | "easy" | "medium" | "hard";
 
 const DIFFICULTY: Record<
   Difficulty,
   { maxDepth: number; maxBudgetMs: number; randomProb: number }
 > = {
-  easy: { maxDepth: 2, maxBudgetMs: 0, randomProb: 0.4 },
-  medium: { maxDepth: 5, maxBudgetMs: 3000, randomProb: 0 },
-  hard: { maxDepth: 12, maxBudgetMs: 20000, randomProb: 0 },
+  veryEasy: { maxDepth: 1, maxBudgetMs: 0, randomProb: 0.6 },
+  easy: { maxDepth: 2, maxBudgetMs: 2000, randomProb: 0.2 },
+  medium: { maxDepth: 5, maxBudgetMs: 5000, randomProb: 0 },
+  hard: { maxDepth: 10, maxBudgetMs: 15000, randomProb: 0 },
 };
 
 type Clock = { selfMs: number; oppMs: number; incMs: number };
