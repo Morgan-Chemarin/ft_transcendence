@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
 import { useChessGame, type Difficulty } from "../babylon/useChessGame";
 
@@ -305,6 +305,47 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     toggleHintAuto,
   } = useChessGame();
 
+  const windowRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) windowRef.current?.requestFullscreen();
+    else document.exitFullscreen();
+  };
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const [idle, setIdle] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) {
+      setIdle(false);
+      return;
+    }
+    let timer: number;
+    const wake = () => {
+      setIdle((prev) => (prev ? false : prev));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), 5000);
+    };
+    const events = ["pointermove", "pointerdown", "keydown", "wheel"];
+    events.forEach((e) => window.addEventListener(e, wake, { passive: true }));
+    wake();
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, wake));
+    };
+  }, [isFullscreen]);
+
+  const controlsHidden = isFullscreen && idle;
+  const fade = `transition-opacity duration-500 ${
+    controlsHidden ? "opacity-0 pointer-events-none" : "opacity-100"
+  }`;
+
   return (
     <div className="h-full bg-[#1a1a1a] text-white flex flex-col items-center p-3 sm:p-5">
       <TavernButton
@@ -315,9 +356,19 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       </TavernButton>
       <div
         id="babylon-window"
-        className="w-full max-w-[80vh] aspect-square min-[1920px]:max-w-[1400px] min-[1920px]:aspect-auto min-[1920px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative"
+        ref={windowRef}
+        className={`w-full max-w-[80vh] aspect-square min-[1920px]:max-w-[1400px] min-[1920px]:aspect-auto min-[1920px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative${
+          controlsHidden ? " cursor-none" : ""
+        }`}
       >
         <canvas id="canvas" ref={canvasRef} className="w-full h-full block touch-none" />
+
+        <TavernButton
+          onClick={toggleFullscreen}
+          className={`absolute top-3 left-3 z-30 px-4 py-1.5 text-[14px] ${fade}`}
+        >
+          {isFullscreen ? "⤢ Exit" : "⛶ Fullscreen"}
+        </TavernButton>
         <style>{`
           @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&display=swap');
           @keyframes dot-blink {
@@ -374,7 +425,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         )}
 
         {playerIsWhite !== null && !gameOver && !gameEnding && (
-          <div className="absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)]">
+          <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
             {hintPending && (
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
             )}
@@ -403,7 +454,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         )}
 
         {cameraMoved && !gameEnding && (
-          <div className="absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none">
+          <div className={`absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none ${fade}`}>
             <TavernButton
               onClick={() => {
                 resetCamera();
