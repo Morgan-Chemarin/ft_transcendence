@@ -141,10 +141,11 @@ function ChooseDifficultyBanner({
 }: {
   onChoose: (d: Difficulty) => void;
 }): JSX.Element {
-  const options: { key: Difficulty; label: string; desc: string }[] = [
-    { key: "easy", label: "Easy", desc: "depth 2" },
-    { key: "medium", label: "Medium", desc: "depth 5 · 3s" },
-    { key: "hard", label: "Hard", desc: "depth 12 · 20s" },
+  const options: { key: Difficulty; label: string }[] = [
+    { key: "veryEasy", label: "Very Easy" },
+    { key: "easy", label: "Easy" },
+    { key: "medium", label: "Medium" },
+    { key: "hard", label: "Hard" },
   ];
   return (
     <ParchmentPanel outerClassName="z-20" innerClassName="gap-5 sm:gap-10 px-6 sm:px-24 py-8 sm:py-16 max-w-[92vw]">
@@ -168,7 +169,7 @@ function ChooseDifficultyBanner({
           <button
             key={o.key}
             onClick={() => onChoose(o.key)}
-            className="group flex flex-col items-center gap-1 sm:gap-2 px-8 sm:px-12 py-4 sm:py-8 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
+            className="group flex flex-col items-center justify-center gap-1 sm:gap-2 px-8 sm:px-12 py-4 sm:py-8 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
             style={{
               fontFamily: "'Grenze Gotisch', serif",
               background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
@@ -177,12 +178,11 @@ function ChooseDifficultyBanner({
             }}
           >
             <span
-              className="text-[22px] sm:text-[32px] text-[#e2d0a4]"
+              className="text-[22px] sm:text-[32px] text-[#e2d0a4] text-center whitespace-nowrap"
               style={{ fontWeight: 700 }}
             >
               {o.label}
             </span>
-            <span className="text-[13px] sm:text-[16px] text-[#b89a68]">{o.desc}</span>
           </button>
         ))}
       </div>
@@ -300,9 +300,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     chooseDifficulty,
     onPromotionChoose,
     resetCamera,
-    requestHint,
-    hintAuto,
-    toggleHintAuto,
+    hintShown,
+    toggleHint,
   } = useChessGame();
 
   const windowRef = useRef<HTMLDivElement>(null);
@@ -430,26 +429,16 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
             )}
             <button
-              onClick={toggleHintAuto}
+              onClick={toggleHint}
               className={`rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border ${
-                hintAuto
+                hintShown
                   ? "bg-[#3b82f6]/80 text-white border-[#3b82f6]"
                   : "bg-black/65 text-white/80 border-white/30"
               }`}
               style={{ fontFamily: "'Exo 2', sans-serif" }}
             >
-              Live hint: {hintAuto ? "ON" : "OFF"}
+              {hintShown ? "Hide hint" : "Show hint"}
             </button>
-            {!hintAuto && (
-              <button
-                onClick={requestHint}
-                disabled={botThinking}
-                className="bg-black/65 text-white border border-white/30 rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{ fontFamily: "'Exo 2', sans-serif" }}
-              >
-                Hint
-              </button>
-            )}
           </div>
         )}
 

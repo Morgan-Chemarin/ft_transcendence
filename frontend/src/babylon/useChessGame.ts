@@ -70,15 +70,16 @@ const INIT_BOARD: Record<string, string> = {
 const HINT_MAX_DEPTH = 12;
 const HINT_STEP_BUDGET_MS = 1500;
 
-export type Difficulty = "easy" | "medium" | "hard";
+export type Difficulty = "veryEasy" | "easy" | "medium" | "hard";
 
 const DIFFICULTY: Record<
   Difficulty,
-  { maxDepth: number; maxBudgetMs: number }
+  { maxDepth: number; maxBudgetMs: number; randomProb: number }
 > = {
-  easy: { maxDepth: 2, maxBudgetMs: 0 },
-  medium: { maxDepth: 5, maxBudgetMs: 3000 },
-  hard: { maxDepth: 12, maxBudgetMs: 20000 },
+  veryEasy: { maxDepth: 1, maxBudgetMs: 0, randomProb: 0.6 },
+  easy: { maxDepth: 2, maxBudgetMs: 2000, randomProb: 0.2 },
+  medium: { maxDepth: 5, maxBudgetMs: 5000, randomProb: 0 },
+  hard: { maxDepth: 10, maxBudgetMs: 15000, randomProb: 0 },
 };
 
 type Clock = { selfMs: number; oppMs: number; incMs: number };
@@ -158,7 +159,7 @@ export function useChessGame() {
   const difficultyRef = useRef<Difficulty>("medium");
   const [botThinking, setBotThinking] = useState(false);
   const [hintPending, setHintPending] = useState(false);
-  const [hintAuto, setHintAuto] = useState(false);
+  const [hintShown, setHintShown] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{
     sq: string;
@@ -188,7 +189,7 @@ export function useChessGame() {
     clearHintHighlight();
     const { scene } = chessInitRef.current;
     hintRef.current.push(
-      createRing(`hint_ring_${from}`, from, [0.3, 0.5, 0.9], scene),
+      createRing(`hint_ring_${from}`, from, [0.3, 0.5, 0.9], scene, 0.9),
     );
     hintRef.current.push(
       createRing(`hint_ring_${to}`, to, [0.3, 0.8, 0.4], scene),
@@ -235,31 +236,19 @@ export function useChessGame() {
     checkTintRef.current = saved;
   };
 
-  // Player pressed Hint: show the best move known so far and let later depths
-  // override it live. If nothing has streamed yet, show a spinner until it does.
-  const requestHint = () => {
-    hintShownRef.current = true;
-    if (currentHintRef.current) {
-      dlog(
-        `Hint clicked → show ${currentHintRef.current.from}${currentHintRef.current.to} (live refine)`,
-      );
-      setHintPending(false);
-      highlightHint(currentHintRef.current.from, currentHintRef.current.to);
-    } else {
-      dlog("Hint clicked → nothing streamed yet, waiting…");
-      setHintPending(true);
-    }
-  };
-
-  const toggleHintAuto = () => {
+  const toggleHint = () => {
     const next = !hintAutoRef.current;
     hintAutoRef.current = next;
-    setHintAuto(next);
+    setHintShown(next);
     hintShownRef.current = next;
-    if (next && currentHintRef.current) {
-      setHintPending(false);
-      highlightHint(currentHintRef.current.from, currentHintRef.current.to);
-    } else if (!next) {
+    if (next) {
+      if (currentHintRef.current) {
+        setHintPending(false);
+        highlightHint(currentHintRef.current.from, currentHintRef.current.to);
+      } else {
+        setHintPending(true);
+      }
+    } else {
       clearHintHighlight();
       setHintPending(false);
     }
@@ -318,6 +307,7 @@ export function useChessGame() {
       fen,
       budgetMs,
       maxDepth: preset.maxDepth,
+      randomProb: preset.randomProb,
     } satisfies WorkerRequest);
   };
 
@@ -380,6 +370,7 @@ export function useChessGame() {
       resetHintState();
       setBotThinking(false);
       if (!move || move.length < 4) return;
+      if (msg.random) dlog(`bot played a random move: ${move}`);
       if (gameOverRef.current || gameIdRef.current === null || !socketRef.current)
         return;
       const uci = move.slice(0, 4) + (move[4] ? move[4].toLowerCase() : "");
@@ -614,8 +605,7 @@ export function useChessGame() {
     chooseDifficulty,
     onPromotionChoose,
     resetCamera,
-    requestHint,
-    hintAuto,
-    toggleHintAuto,
+    hintShown,
+    toggleHint,
   };
 }
