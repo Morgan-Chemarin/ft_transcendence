@@ -8,6 +8,7 @@ export class GameService {
   private readonly logger = new Logger(GameService.name);
 
   constructor(private prisma: PrismaService) {}
+  private disconnectionTimers = new Map<number, NodeJS.Timeout>();
 
   async createMatch(requesterId: number, receiverId: number) {
     return await this.prisma.$transaction(async (tx) => {
@@ -71,22 +72,25 @@ export class GameService {
     return true;
   }
 
-  async handlePlayerDisconnection(userId: number) {
+  cancelDisconnectTimer(userID: number): void {
+    if (this.disconnectionTimers.has(userID))
+    {
+      clearTimeout(this.disconnectionTimers.get(userID)!);
+      this.disconnectionTimers.delete(userID);
+      this.logger.log(`[WS] Disconnection timer cancelled for the user. ${userID}`);
+    }
+  }
+
+  async handlePlayerDisconnection(userId: number, onForfeit: (res: { gameId: number, winnerId: number, loserId: number }) => void) {
     const game = await this.prisma.game.findFirst({
       where: {
         result: 'ONGOING',
         OR: [{ whiteId: userId }, { blackId: userId }],
       },
-      select: {
-        id: true,
-        whiteId: true,
-        blackId: true
-      },
     });
 
-    if (!game) {
+    if (!game)
       return null;
-    }
 
     const now = new Date();
     const isWhite = game.whiteId === userId;
@@ -100,22 +104,34 @@ export class GameService {
           : { blackDisconnectedAt: null }),
       },
       data: {
-        ...(isWhite
-          ? { whiteDisconnectedAt: now }
-          : { blackDisconnectedAt: now }),
+        ...(isWhite ? { whiteDisconnectedAt: now } : { blackDiconnectedAt: now }),
       },
     });
 
-    if (updateResult.count === 0) {
-      return null;
-    }
+    this.cancelDisconnectTimer(userId);
+    const timer = setTimeout(async () => {
+      this.disconnectionTimers.delete(userId);
 
-    this.logger.log(`Player disconnected gameId=${game.id} userId=${userId}`);
+      const winnerId = isWhite ? game.blackId : game.whiteId;
+      const resultColor = isWhite ? 'black_win' : 'white_win';
 
-    return {
-      gameId: game.id,
-      disconnectedPlayerId: userId,
-    };
+      const forfeitUpdate = await this.prisma.game.updateMany({
+        where: { id: game.id, result: 'ongoing' },
+        data: { result: resultColor },
+      });
+      if (forfeitUpdate.count > 0) {
+        await this.prisma.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
+
+        this.logger.log(`[WS] Forfeit confirmed for game id=${game.id}`);
+        onForfeit({ gameId: game.id, winnerId, loserId: userId });
+      }
+    }, 30000);
+
+    this.disconnectionTimers.set(userId, timer);
+    return { gameId: game.id };
   }
 
   /*
@@ -190,6 +206,43 @@ export class GameService {
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
 
+    const now = new Date();
+    const isWhiteTurn = game.activeColor === 'WHITE';
+    const elapsedMs = now.getTime() - game.turnStartedAt.getTime();
+
+    let newWhiteTime = game.whiteTimeMs;
+    let newBlackTime = game.blackTimeMs;
+
+    if (isWhiteTurn)
+      newWhiteTime -= elapsedMs;
+    else
+      newBlackTime -= elapsedMs;
+
+    if (isWhiteTurn && newWhiteTime <= 0)
+    {
+      await this.prisma.game.update({
+        where: { id: gameId },
+        data: { result: 'black_win', whiteTimeMs: 0 },
+      });
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return { status: 'timeout', winnerId: game.blackId };
+    }
+    else if (!isWhiteTurn && newBlackTime <= 0)
+    {
+      await this.prisma.game.update({
+        where: { id: gameId },
+        data: { result: 'white_win', blackTimeMs: 0 },
+      });
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return { status: 'timeout', winnerId: game.whiteId };
+    }
+
     const currentFEN = game.fen[game.fen.length - 1];
     const gameState = FENToGameState(currentFEN);
     const moveAction = UCIToMove(uciMove);
@@ -212,11 +265,111 @@ export class GameService {
         fen: { push: response.fen },
         moves: { push: response.uci },
         result: newResult,
+        whiteTimeMs: newWhiteTime,
+        blackTimeMs: newBlackTime,
+        turnStartedAt: now,
+        activeColor: isWhiteTurn ? 'BLACK' : 'WHITE',
       },
     });
+
+    if (newResult !== 'ongoing') {
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+    }
+
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
-    return response;
+    return { ...response, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime };
+  }
+
+  async claimTimeout(gameId: number, claimerId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    if (!game)
+      throw new BadRequestException('Game not found');
+    if (game.result !== 'ongoing')
+      throw new BadRequestException('Game is over.');
+    if (claimerId !== game.whiteId && claimerId !== game.blackId)
+      throw new BadRequestException();
+    const now = new Date();
+    const isWhiteTurn = game.activeColor === 'WHITE';
+    const elapsedMs = now.getTime() - game.turnStartedAt.getTime();
+
+    if (isWhiteTurn && game.whiteTimeMs - elapsedMs <= 0) {
+      await this.prisma.game.update({
+        where: { id: gameId },
+        data: { result: 'black_win', whiteTimeMs: 0 },
+      });
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return { success: true };
+    } 
+    
+    if (!isWhiteTurn && game.blackTimeMs - elapsedMs <= 0) {
+      await this.prisma.game.update({
+        where: { id: gameId },
+        data: { result: 'white_win', blackTimeMs: 0 },
+      });
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return { success: true };
+    }
+
+    throw new BadRequestException("Opponent's time is not exhausted yet.");
+  }
+
+  async resignGame(gameId: number, resigningUserId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    
+    if (!game)
+      throw new BadRequestException('Game not found');
+    if (game.result !== 'ongoing')
+      throw new BadRequestException('Game is already over');
+
+    if (resigningUserId !== game.whiteId && resigningUserId !== game.blackId)
+      throw new BadRequestException('You are not a player in this game');
+
+    const resultColor = resigningUserId === game.whiteId ? 'black_win' : 'white_win';
+    const winnerId = resigningUserId === game.whiteId ? game.blackId : game.whiteId;
+
+    await this.prisma.game.update({
+      where: { id: gameId },
+      data: { result: resultColor },
+    });
+    await this.prisma.user.updateMany({
+      where: { id: { in: [game.whiteId, game.blackId] } },
+      data: { activity: 'AVAILABLE' },
+    });
+
+    this.logger.log(`[WS] Player ${resigningUserId} resigned gameId=${gameId}`);
+    return { winnerId };
+  }
+
+  async acceptDraw(gameId: number, acceptingUserId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    
+    if (!game)
+      throw new BadRequestException('Game not found');
+    if (game.result !== 'ongoing')
+      throw new BadRequestException('Game is already over');
+
+    if (acceptingUserId !== game.whiteId && acceptingUserId !== game.blackId)
+      throw new BadRequestException('You are not a player in this game');
+    await this.prisma.game.update({
+      where: { id: gameId },
+      data: { result: 'draw' },
+    });
+    await this.prisma.user.updateMany({
+      where: { id: { in: [game.whiteId, game.blackId] } },
+      data: { activity: 'AVAILABLE' },
+    });
+    this.logger.log(`[WS] Players agreed to a draw for gameId=${gameId}`);
+    return { success: true };
   }
 }
