@@ -8,6 +8,7 @@ export class GameService {
   private readonly logger = new Logger(GameService.name);
 
   constructor(private prisma: PrismaService) {}
+  private disconnectionTimers = new Map<number, NodeJS.Timeout>();
 
   async createMatch(requesterId: number, receiverId: number) {
     return await this.prisma.$transaction(async (tx) => {
@@ -71,22 +72,25 @@ export class GameService {
     return true;
   }
 
-  async handlePlayerDisconnection(userId: number) {
+  cancelDisconnectTimer(userID: number): void {
+    if (this.disconnectionTimers.has(userID))
+    {
+      clearTimeout(this.disconnectionTimers.get(userID)!);
+      this.disconnectionTimers.delete(userID);
+      this.logger.log(`[WS] Disconnection timer cancelled for the user. ${userID}`);
+    }
+  }
+
+  async handlePlayerDisconnection(userId: number, onForfeit: (res: { gameId: number, winnerId: number, loserId: number }) => void) {
     const game = await this.prisma.game.findFirst({
       where: {
         result: 'ONGOING',
         OR: [{ whiteId: userId }, { blackId: userId }],
       },
-      select: {
-        id: true,
-        whiteId: true,
-        blackId: true
-      },
     });
 
-    if (!game) {
+    if (!game)
       return null;
-    }
 
     const now = new Date();
     const isWhite = game.whiteId === userId;
@@ -100,22 +104,34 @@ export class GameService {
           : { blackDisconnectedAt: null }),
       },
       data: {
-        ...(isWhite
-          ? { whiteDisconnectedAt: now }
-          : { blackDisconnectedAt: now }),
+        ...(isWhite ? { whiteDisconnectedAt: now } : { blackDiconnectedAt: now }),
       },
     });
 
-    if (updateResult.count === 0) {
-      return null;
-    }
+    this.cancelDisconnectTimer(userId);
+    const timer = setTimeout(async () => {
+      this.disconnectionTimers.delete(userId);
 
-    this.logger.log(`Player disconnected gameId=${game.id} userId=${userId}`);
+      const winnerId = isWhite ? game.blackId : game.whiteId;
+      const resultColor = isWhite ? 'black_win' : 'white_win';
 
-    return {
-      gameId: game.id,
-      disconnectedPlayerId: userId,
-    };
+      const forfeitUpdate = await this.prisma.game.updateMany({
+        where: { id: game.id, result: 'ongoing' },
+        data: { result: resultColor },
+      });
+      if (forfeitUpdate.count > 0) {
+        await this.prisma.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
+
+        this.logger.log(`[WS] Forfeit confirmed for game id=${game.id}`);
+        onForfeit({ gameId: game.id, winnerId, loserId: userId });
+      }
+    }, 30000);
+
+    this.disconnectionTimers.set(userId, timer);
+    return { gameId: game.id };
   }
 
   /*
@@ -214,6 +230,14 @@ export class GameService {
         result: newResult,
       },
     });
+
+    if (newResult !== 'ongoing') {
+      await this.prisma.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+    }
+
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
