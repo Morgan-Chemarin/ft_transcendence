@@ -127,13 +127,13 @@ model VerificationToken {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// enum GameResult {
-//   ONGOING
-//   WHITE_WIN
-//   BLACK_WIN
-//   DRAW
-//   CANCELED
-// }
+// A cancelled game is deleted (deleteMany), never stored, so no CANCELED value here
+enum GameResult {
+  ONGOING
+  WHITE_WIN
+  BLACK_WIN
+  DRAW
+}
 
 enum Color {
   WHITE
@@ -160,12 +160,7 @@ model Game {
   blackId Int
   black   User @relation("BlackPlayer", fields: [blackId], references: [id])
 
-  // i deliberately didnt put any "?" here so we must set this field to :
-  // "ongoing" | "white_win" | "black_win" | "draw" | "canceled"
-  result String
-  // result GameResult @default(ONGOING)
-
-  //we could use prisma enum as for the validation token earlier
+  result GameResult @default(ONGOING)
 
   // each fen represent a board (pieces, castles, enpassant, ply, turns etc ...) so we can have a full game history collectionning the fen
   fen   String[]

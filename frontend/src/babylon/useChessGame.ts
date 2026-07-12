@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { useSocket } from "../context/SocketContext";
 import { initChess, applyMove, createRing } from "./chessScene";
 import { triggerCheckmate } from "./checkmateScene";
 import type { ChessInit } from "./chessScene";
 import type { WorkerRequest, WorkerResponse } from "../webworker/types";
 import ChessWorker from "../webworker/chess.worker?worker";
 import type { Mesh } from "@babylonjs/core";
+import { Color3, StandardMaterial } from "@babylonjs/core";
+
+// Below this width the game runs in the flat 2D view 
+// at or above it, the 3D view
+const IN_2D = () => window.innerWidth < 1920;
 
 const DEBUG = import.meta.env.DEV;
 const stamp = () => {
@@ -61,27 +67,19 @@ const INIT_BOARD: Record<string, string> = {
   h8: "r",
 };
 
-const CASTLING_REMOVE: Record<string, string> = {
-  e1: "KQ",
-  e8: "kq",
-  h1: "K",
-  a1: "Q",
-  h8: "k",
-  a8: "q",
-};
-
 const HINT_MAX_DEPTH = 12;
 const HINT_STEP_BUDGET_MS = 1500;
 
-export type Difficulty = "easy" | "medium" | "hard";
+export type Difficulty = "veryEasy" | "easy" | "medium" | "hard";
 
 const DIFFICULTY: Record<
   Difficulty,
-  { maxDepth: number; maxBudgetMs: number }
+  { maxDepth: number; maxBudgetMs: number; randomProb: number }
 > = {
-  easy: { maxDepth: 2, maxBudgetMs: 0 },
-  medium: { maxDepth: 5, maxBudgetMs: 3000 },
-  hard: { maxDepth: 12, maxBudgetMs: 20000 },
+  veryEasy: { maxDepth: 1, maxBudgetMs: 0, randomProb: 0.6 },
+  easy: { maxDepth: 2, maxBudgetMs: 2000, randomProb: 0.2 },
+  medium: { maxDepth: 5, maxBudgetMs: 5000, randomProb: 0 },
+  hard: { maxDepth: 10, maxBudgetMs: 15000, randomProb: 0 },
 };
 
 type Clock = { selfMs: number; oppMs: number; incMs: number };
@@ -97,29 +95,6 @@ function computeBudgetMs(clock: Clock | null, maxBudgetMs: number): number {
   const budget = clock.selfMs / MOVES_TO_GO + clock.incMs * 0.8;
   const clamped = Math.max(200, Math.min(budget, clock.selfMs * 0.5));
   return maxBudgetMs > 0 ? Math.min(clamped, maxBudgetMs) : clamped;
-}
-
-function checkKings(board: Record<string, string>): string | null {
-  const pieces = Object.values(board);
-  if (!pieces.includes("K")) return "Black wins!";
-  if (!pieces.includes("k")) return "White wins!";
-  return null;
-}
-
-function removeCastlingRights(current: string, from: string): string {
-  const toRemove = CASTLING_REMOVE[from] ?? "";
-  return (
-    current
-      .split("")
-      .filter((c) => !toRemove.includes(c))
-      .join("") || "-"
-  );
-}
-
-function getEnPassant(piece: string, from: string, to: string): string {
-  if (piece === "P" && from[1] === "2" && to[1] === "4") return `${from[0]}3`;
-  if (piece === "p" && from[1] === "7" && to[1] === "5") return `${from[0]}6`;
-  return "-";
 }
 
 function boardToFen(
@@ -152,6 +127,19 @@ function boardToFen(
 }
 
 export function useChessGame() {
+  // Backend is the arbiter: moves are validated server-side over the socket,
+  // and only applied on the board when `board_update` confirms them.
+  const { socket } = useSocket();
+  const socketRef = useRef(socket);
+  useEffect(() => {
+    socketRef.current = socket;
+  }, [socket]);
+  // Id of the TEMPORARY backend game (deleted when the game ends / we leave).
+  const gameIdRef = useRef<number | null>(null);
+  const gameOverRef = useRef(false);
+  // A pawn promotion picked by the player is resolved before sending the move.
+  const pendingPromoRef = useRef<{ from: string; to: string } | null>(null);
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const workerRef = useRef<InstanceType<typeof ChessWorker> | null>(null);
   const chessInitRef = useRef<ChessInit | null>(null);
@@ -161,6 +149,8 @@ export function useChessGame() {
   const castlingRef = useRef("KQkq");
   const enPassantRef = useRef("-");
   const hintRef = useRef<Mesh[]>([]);
+  const checkRef = useRef<Mesh | null>(null);
+  const checkTintRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
   // Latest best move streamed by the background hint search (deepest so far).
   const currentHintRef = useRef<{ from: string; to: string } | null>(null);
   const hintShownRef = useRef(false);
@@ -169,7 +159,7 @@ export function useChessGame() {
   const difficultyRef = useRef<Difficulty>("medium");
   const [botThinking, setBotThinking] = useState(false);
   const [hintPending, setHintPending] = useState(false);
-  const [hintAuto, setHintAuto] = useState(false);
+  const [hintShown, setHintShown] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{
     sq: string;
@@ -199,38 +189,66 @@ export function useChessGame() {
     clearHintHighlight();
     const { scene } = chessInitRef.current;
     hintRef.current.push(
-      createRing(`hint_ring_${from}`, from, [0.3, 0.5, 0.9], scene),
+      createRing(`hint_ring_${from}`, from, [0.3, 0.5, 0.9], scene, 0.9),
     );
     hintRef.current.push(
       createRing(`hint_ring_${to}`, to, [0.3, 0.8, 0.4], scene),
     );
   };
 
-  // Player pressed Hint: show the best move known so far and let later depths
-  // override it live. If nothing has streamed yet, show a spinner until it does.
-  const requestHint = () => {
-    hintShownRef.current = true;
-    if (currentHintRef.current) {
-      dlog(
-        `Hint clicked → show ${currentHintRef.current.from}${currentHintRef.current.to} (live refine)`,
-      );
-      setHintPending(false);
-      highlightHint(currentHintRef.current.from, currentHintRef.current.to);
-    } else {
-      dlog("Hint clicked → nothing streamed yet, waiting…");
-      setHintPending(true);
+  const clearCheckHighlight = () => {
+    checkRef.current?.dispose();
+    checkRef.current = null;
+    if (checkTintRef.current) {
+      for (const { mat, emissive } of checkTintRef.current) mat.emissiveColor = emissive;
+      checkTintRef.current = null;
     }
   };
 
-  const toggleHintAuto = () => {
+  // Mark the king of the given colour (the side left in check / mated) as in danger:
+  // a red ring in 2D (the 3D king is hidden there), a red tint on the piece in 3D.
+  const showCheckedKing = (isWhite: boolean) => {
+    const ci = chessInitRef.current;
+    if (!ci) return;
+    clearCheckHighlight();
+    const kingCode = isWhite ? "K" : "k";
+    const kingSq = Object.keys(boardRef.current).find(
+      (sq) => boardRef.current[sq] === kingCode,
+    );
+    if (!kingSq) return;
+    if (IN_2D()) {
+      checkRef.current = createRing(`check_ring_${kingSq}`, kingSq, [0.9, 0, 0], ci.scene, 0.9);
+      return;
+    }
+    const king = ci.pieceMap.get(kingSq);
+    if (!king) return;
+    const RED = new Color3(0.6, 0, 0);
+    const saved: { mat: StandardMaterial; emissive: Color3 }[] = [];
+    const seen = new Set<StandardMaterial>();
+    for (const m of [king, ...king.getChildMeshes(false)]) {
+      const mat = m.material;
+      if (mat instanceof StandardMaterial && !seen.has(mat)) {
+        seen.add(mat);
+        saved.push({ mat, emissive: mat.emissiveColor.clone() });
+        mat.emissiveColor = RED;
+      }
+    }
+    checkTintRef.current = saved;
+  };
+
+  const toggleHint = () => {
     const next = !hintAutoRef.current;
     hintAutoRef.current = next;
-    setHintAuto(next);
+    setHintShown(next);
     hintShownRef.current = next;
-    if (next && currentHintRef.current) {
-      setHintPending(false);
-      highlightHint(currentHintRef.current.from, currentHintRef.current.to);
-    } else if (!next) {
+    if (next) {
+      if (currentHintRef.current) {
+        setHintPending(false);
+        highlightHint(currentHintRef.current.from, currentHintRef.current.to);
+      } else {
+        setHintPending(true);
+      }
+    } else {
       clearHintHighlight();
       setHintPending(false);
     }
@@ -289,7 +307,17 @@ export function useChessGame() {
       fen,
       budgetMs,
       maxDepth: preset.maxDepth,
+      randomProb: preset.randomProb,
     } satisfies WorkerRequest);
+  };
+
+  const finishCheckmate = (result: string) => {
+    chessInitRef.current?.setEnabled(false);
+    setGameEnding(true);
+    setTimeout(() => {
+      if (chessInitRef.current && !chessInitRef.current.scene.isDisposed)
+        setGameOver(result);
+    }, 700);
   };
 
   const revealCheckmateButton = (loserIsWhite: boolean, result: string) => {
@@ -316,6 +344,7 @@ export function useChessGame() {
     if (playerIsWhite === null) return;
     const isWhite = playerIsWhite;
     const botColor = isWhite ? "b" : "w";
+    gameOverRef.current = false;
     workerRef.current = new ChessWorker();
 
     workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
@@ -335,127 +364,153 @@ export function useChessGame() {
         return;
       }
 
-      // msg.type === "move": the bot's move is ready.
+      // msg.type === "move": the bot's move is ready. Send it to the backend for
+      // validation + persistence; it is applied when board_update comes back.
       const move = msg.move;
       resetHintState();
       setBotThinking(false);
-      chessInitRef.current?.setEnabled(true);
-      if (!move || move.length < 4 || !chessInitRef.current) return;
-      const from = move.slice(0, 2);
-      const to = move.slice(2, 4);
-      const botPlaysBlack = isWhite;
-      const promo = move[4]
-        ? botPlaysBlack
-          ? move[4].toLowerCase()
-          : move[4].toUpperCase()
-        : undefined;
+      if (!move || move.length < 4) return;
+      if (msg.random) dlog(`bot played a random move: ${move}`);
+      if (gameOverRef.current || gameIdRef.current === null || !socketRef.current)
+        return;
+      const uci = move.slice(0, 4) + (move[4] ? move[4].toLowerCase() : "");
+      socketRef.current.emit("move.play", { gameId: gameIdRef.current, uci });
+    };
+
+    const endBotGame = () => {
+      if (gameIdRef.current !== null) {
+        socketRef.current?.emit("game.end", { gameId: gameIdRef.current });
+        gameIdRef.current = null;
+      }
+    };
+
+    // --- Decide what happens once a move has been applied ---
+    const handleAfterMove = (fen: string, status: string) => {
+      clearCheckHighlight();
+      if (status === "mate") {
+        gameOverRef.current = true;
+        endBotGame();
+        const loserIsWhite = fen.split(" ")[1] === "w";
+        const result = loserIsWhite ? "Black wins!" : "White wins!";
+        showCheckedKing(loserIsWhite);
+        if (IN_2D()) finishCheckmate(result);        // 2D: message, no animation
+        else revealCheckmateButton(loserIsWhite, result); // 3D: banner + animation
+        return;
+      }
+      if (status === "stalemate") {
+        gameOverRef.current = true;
+        endBotGame();
+        setGameOver("Draw!");
+        return;
+      }
+      if (status === "check") {
+        // The side to move (per the FEN) is the one left in check.
+        showCheckedKing(fen.split(" ")[1] === "w");
+      }
+      if (fen.split(" ")[1] === botColor) {
+        requestBotMove(botColor); // we just played -> bot answers
+      } else {
+        chessInitRef.current?.setEnabled(true); // bot just played -> your turn
+        sendHintRequest();
+      }
+    };
+
+    // --- Apply a move the backend has just confirmed (source of truth) ---
+    const applyConfirmedMove = (uci: string, fen: string, status: string) => {
+      const ci = chessInitRef.current;
+      if (!ci) return;
+      resetHintState();
+      const from = uci.slice(0, 2);
+      const to = uci.slice(2, 4);
+      const promoLetter = uci.length > 4 ? uci[4] : undefined;
       const piece = boardRef.current[from];
-      if (!piece || botPlaysBlack !== (piece === piece.toLowerCase())) return;
-      const isCapture = !!boardRef.current[to];
+      if (!piece) return;
+      const promo = promoLetter
+        ? piece === piece.toUpperCase()
+          ? promoLetter.toUpperCase()
+          : promoLetter.toLowerCase()
+        : undefined;
 
       const isEnPassant =
-        piece?.toUpperCase() === "P" &&
-        from[0] !== to[0] &&
-        !boardRef.current[to] &&
-        to === enPassantRef.current;
-      halfmoveRef.current =
-        piece?.toUpperCase() === "P" || isCapture ? 0 : halfmoveRef.current + 1;
-      if (isWhite) fullmoveRef.current += 1;
-      castlingRef.current = removeCastlingRights(castlingRef.current, from);
-      if (isCapture)
-        castlingRef.current = removeCastlingRights(castlingRef.current, to);
-      enPassantRef.current = getEnPassant(piece, from, to);
-
+        piece.toUpperCase() === "P" && from[0] !== to[0] && !boardRef.current[to];
       if (isEnPassant) {
         const capturedSq = `${to[0]}${from[1]}`;
         delete boardRef.current[capturedSq];
-        chessInitRef.current.pieceMap.get(capturedSq)?.dispose();
-        chessInitRef.current.pieceMap.delete(capturedSq);
+        ci.pieceMap.get(capturedSq)?.dispose();
+        ci.pieceMap.delete(capturedSq);
       }
 
       boardRef.current[to] = promo ?? piece;
       delete boardRef.current[from];
-      const ci = chessInitRef.current;
       applyMove(from, to, ci.pieceMap, ci.scene);
 
-      (async () => {
+      const castle = CASTLE_ROOK[`${from}${to}`];
+      if (castle) {
+        boardRef.current[castle.to] = boardRef.current[castle.from];
+        delete boardRef.current[castle.from];
+        applyMove(castle.from, castle.to, ci.pieceMap, ci.scene);
+      }
+
+      // Re-sync clocks / castling / en passant from the authoritative FEN.
+      const parts = fen.split(" ");
+      if (parts.length === 6) {
+        castlingRef.current = parts[2];
+        enPassantRef.current = parts[3];
+        halfmoveRef.current = parseInt(parts[4], 10) || 0;
+        fullmoveRef.current = parseInt(parts[5], 10) || 1;
+      }
+
+      void (async () => {
         if (promo) await ci.promotePawn(to, promo);
         if (ci.scene.isDisposed) return;
-
-        const castle = CASTLE_ROOK[`${from}${to}`];
-        if (castle) {
-          boardRef.current[castle.to] = boardRef.current[castle.from];
-          delete boardRef.current[castle.from];
-          applyMove(castle.from, castle.to, ci.pieceMap, ci.scene);
-        }
-
-        const result = checkKings(boardRef.current);
-        if (result) {
-          revealCheckmateButton(result.startsWith("Black"), result);
-        } else {
-          sendHintRequest();
-        }
+        ci.syncSprites();
+        handleAfterMove(fen, status);
       })();
     };
 
+    // Player clicked a destination: only send the attempt; the piece is not moved
+    // until board_update confirms it is legal.
     const onChessMove = (e: Event) => {
-      resetHintState();
+      if (gameOverRef.current) return;
       const { from, to } = (e as CustomEvent<{ from: string; to: string }>)
         .detail;
       const piece = boardRef.current[from];
-      const isCapture = !!boardRef.current[to];
-      const isEnPassant =
-        piece?.toUpperCase() === "P" &&
-        from[0] !== to[0] &&
-        !boardRef.current[to] &&
-        to === enPassantRef.current;
-      halfmoveRef.current =
-        piece?.toUpperCase() === "P" || isCapture ? 0 : halfmoveRef.current + 1;
-      if (!isWhite) fullmoveRef.current += 1;
-      castlingRef.current = removeCastlingRights(castlingRef.current, from);
-      if (isCapture)
-        castlingRef.current = removeCastlingRights(castlingRef.current, to);
-      enPassantRef.current = getEnPassant(piece, from, to);
-
-      if (isEnPassant && chessInitRef.current) {
-        const capturedSq = `${to[0]}${from[1]}`;
-        delete boardRef.current[capturedSq];
-        chessInitRef.current.pieceMap.get(capturedSq)?.dispose();
-        chessInitRef.current.pieceMap.delete(capturedSq);
-      }
-
-      boardRef.current[to] = piece;
-      delete boardRef.current[from];
-
-      const castle = CASTLE_ROOK[`${from}${to}`];
-      if (castle && chessInitRef.current) {
-        boardRef.current[castle.to] = boardRef.current[castle.from];
-        delete boardRef.current[castle.from];
-        applyMove(
-          castle.from,
-          castle.to,
-          chessInitRef.current.pieceMap,
-          chessInitRef.current.scene,
-        );
-      }
+      if (!piece || gameIdRef.current === null || !socketRef.current) return;
 
       const isPromotion =
         (piece === "P" && to[1] === "8") || (piece === "p" && to[1] === "1");
-      if (isPromotion && chessInitRef.current) {
-        chessInitRef.current.setEnabled(false);
+      if (isPromotion) {
+        pendingPromoRef.current = { from, to };
+        chessInitRef.current?.setEnabled(false);
         setPromotionPending({ sq: to, isWhite: piece === "P" });
         return;
       }
 
-      const playerResult = checkKings(boardRef.current);
-      if (playerResult) {
-        revealCheckmateButton(playerResult.startsWith("Black"), playerResult);
-        return;
-      }
-
-      requestBotMove(botColor);
+      chessInitRef.current?.setEnabled(false); // lock input until confirmed
+      socketRef.current.emit("move.play", {
+        gameId: gameIdRef.current,
+        uci: `${from}${to}`,
+      });
     };
     window.addEventListener("chess-move", onChessMove as EventListener);
+
+    // --- Backend events (arbiter) ---
+    const onBoardUpdate = (r: { fen: string; uci: string; status: string }) => {
+      applyConfirmedMove(r.uci, r.fen, r.status);
+    };
+    const onMoveRejected = (r: { reason: string }) => {
+      dlog(`move rejected: ${r.reason}`);
+      setBotThinking(false);
+      if (!gameOverRef.current) chessInitRef.current?.setEnabled(true);
+    };
+    const onGameCreated = (r: { gameId: number }) => {
+      gameIdRef.current = r.gameId;
+      if (isWhite) sendHintRequest();
+      else requestBotMove("w");
+    };
+    socketRef.current?.on("board_update", onBoardUpdate);
+    socketRef.current?.on("move_rejected", onMoveRejected);
+    socketRef.current?.on("game_created", onGameCreated);
 
     if (!canvasRef.current) return;
     let cancelled = false;
@@ -464,13 +519,17 @@ export function useChessGame() {
     const onDown = () => {
       dragging = true;
     };
+    // The 2D view (< 1920px) locks the camera, so never offer "Recenter" there.
+    const cameraIsFree = () => window.innerWidth >= 1920;
     const onMove = () => {
-      if (dragging) setCameraMoved(true);
+      if (dragging && cameraIsFree()) setCameraMoved(true);
     };
     const onUp = () => {
       dragging = false;
     };
-    const onWheel = () => setCameraMoved(true);
+    const onWheel = () => {
+      if (cameraIsFree()) setCameraMoved(true);
+    };
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
@@ -480,14 +539,11 @@ export function useChessGame() {
       const init = await initChess(canvas, isWhite);
       if (cancelled) {
         init.cleanup();
-      } else {
-        chessInitRef.current = init;
-        if (isWhite) {
-          sendHintRequest();
-        } else {
-          requestBotMove(botColor);
-        }
+        return;
       }
+      chessInitRef.current = init;
+      // Create the temporary backend game; onGameCreated then starts play.
+      socketRef.current?.emit("game.create");
     })();
 
     return () => {
@@ -497,26 +553,39 @@ export function useChessGame() {
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("wheel", onWheel);
       clearHintHighlight();
+      clearCheckHighlight();
       chessInitRef.current?.cleanup();
       chessInitRef.current = null;
       window.removeEventListener("chess-move", onChessMove as EventListener);
+      socketRef.current?.off("board_update", onBoardUpdate);
+      socketRef.current?.off("move_rejected", onMoveRejected);
+      socketRef.current?.off("game_created", onGameCreated);
+      // Delete the temporary game if it is still running when we leave.
+      if (gameIdRef.current !== null && !gameOverRef.current) {
+        socketRef.current?.emit("game.end", { gameId: gameIdRef.current });
+        gameIdRef.current = null;
+      }
       workerRef.current?.terminate();
       workerRef.current = null;
     };
   }, [playerIsWhite]);
 
   const onPromotionChoose = (pieceCode: string) => {
-    if (!promotionPending) return;
-    const { sq } = promotionPending;
-    boardRef.current[sq] = pieceCode;
+    const pend = pendingPromoRef.current;
+    if (!pend || gameIdRef.current === null || !socketRef.current) return;
     setPromotionPending(null);
-    chessInitRef.current?.promotePawn(sq, pieceCode);
-    const botColor = playerIsWhite ? "b" : "w";
-    requestBotMove(botColor);
+    pendingPromoRef.current = null;
+    resetHintState();
+    // Send the promotion move; it is applied on board_update like any other.
+    socketRef.current.emit("move.play", {
+      gameId: gameIdRef.current,
+      uci: `${pend.from}${pend.to}${pieceCode.toLowerCase()}`,
+    });
   };
 
   const resetCamera = () => {
     chessInitRef.current?.resetCamera();
+    setCameraMoved(false);
   };
 
   return {
@@ -536,8 +605,7 @@ export function useChessGame() {
     chooseDifficulty,
     onPromotionChoose,
     resetCamera,
-    requestHint,
-    hintAuto,
-    toggleHintAuto,
+    hintShown,
+    toggleHint,
   };
 }

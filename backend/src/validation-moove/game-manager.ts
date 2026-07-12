@@ -1,4 +1,4 @@
-import { GameState, MoveAction, MoveResponse, Color, PieceType, Position } from './types';
+import { GameState, MoveAction, MoveResponse, Color, PieceType, Position, Board } from './types';
 import { moveToUCI, gameSateToFen } from './utils';
 import { isValidMove, isSquareAttacked } from './validation';
 import { executeMove } from './execute';
@@ -29,12 +29,43 @@ function isCurrentKingInCheck(gameState: GameState): boolean {
 }
 
 /*
+	This function checks whether neither player has the pieces necessary to deliver checkmate, if so, the game ends. The standard cases are:
+		- King vs. King
+		- King + Bishop vs. King
+		- King + Knight vs. King
+*/
+
+function hasInsufficientMaterial(board: Board): boolean {
+	const pieces: PieceType[] = [];
+	
+	for (let r = 0; r < 8; r++)
+	{
+		for (let c = 0; c < 8; c++) {
+			const piece = board[r][c];
+			if (piece)
+			{
+				if (piece.type === PieceType.PAWN || piece.type === PieceType.ROOK || piece.type === PieceType.QUEEN)
+					return false;
+				if (piece.type !== PieceType.KING)
+					pieces.push(piece.type);
+			}
+		}
+	}
+
+	if (pieces.length === 0)
+		return true;
+	if (pieces.length === 1 && (pieces[0] === PieceType.BISHOP || pieces[0] === PieceType.KNIGHT))
+		return true;
+	return false;
+}
+
+/*
 	It virtually tests all possible moves for the player's pieces to determine whether at
 	least one legal move exists. By cross-referencing this result with the King's safety status,
 	it diagnoses the game state (valid, check, checkmate, or stalemate)
 */
 
-export function evaluateGameStatus(gameState: GameState): 'valid' | 'invalid' | 'check' | 'mate' | 'stalemate' {
+export function evaluateGameStatus(gameState: GameState): 'valid' | 'invalid' | 'check' | 'mate' | 'stalemate' | 'draw' {
 	let hasValidMoves = false;
 
 	for (let r1 = 0; r1 < 8; r1++)
@@ -72,6 +103,8 @@ export function evaluateGameStatus(gameState: GameState): 'valid' | 'invalid' | 
 			break;
 	}
 
+	if (gameState.halfMoveClock >= 100 || hasInsufficientMaterial(gameState.board))
+		return 'draw';
 	const inCheck = isCurrentKingInCheck(gameState);
 
 	if (hasValidMoves)
@@ -80,7 +113,7 @@ export function evaluateGameStatus(gameState: GameState): 'valid' | 'invalid' | 
 		return inCheck ? 'mate' : 'stalemate';
 }
 
-export function processMove(gameSate: GameState, move: MoveAction): MoveResponse {
+export function processMove(gameSate: GameState, move: MoveAction, fenHistory: string[] = []): MoveResponse {
 	const uci = moveToUCI(move);
 
 	if (!isValidMove(gameSate, move))
@@ -93,8 +126,18 @@ export function processMove(gameSate: GameState, move: MoveAction): MoveResponse
 	}
 
 	const newGameState = executeMove(gameSate, move);
-	const status = evaluateGameStatus(newGameState);
+	let status = evaluateGameStatus(newGameState);
 	const newFEN = gameSateToFen(newGameState);
+	const getPosition = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+	const newPosition = getPosition(newFEN);
+	let repetition = 1;
+	for (const oldfen of fenHistory)
+	{
+		if (getPosition(oldfen) === newPosition)
+			repetition++;
+	}
+	if (repetition >= 3)
+		status = 'draw';
 
 	return {fen: newFEN, uci: uci, status: status};
 }

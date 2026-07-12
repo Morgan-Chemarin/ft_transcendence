@@ -49,7 +49,7 @@ export interface GameState
 export interface MoveResponse {
 	fen: string;
 	uci: string;
-	status: 'valid' | 'invalid' | 'check' | 'mate' | 'stalemate';
+	status: 'valid' | 'invalid' | 'check' | 'mate' | 'stalemate' | 'draw';
 }
 
 export type Board = (Piece | null)[][];
