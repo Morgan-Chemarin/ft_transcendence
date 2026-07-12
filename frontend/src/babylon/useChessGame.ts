@@ -158,7 +158,7 @@ export function useChessGame() {
   const difficultyRef = useRef<Difficulty>("medium");
   const [botThinking, setBotThinking] = useState(false);
   const [hintPending, setHintPending] = useState(false);
-  const [hintAuto, setHintAuto] = useState(false);
+  const [hintShown, setHintShown] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
   const [promotionPending, setPromotionPending] = useState<{
     sq: string;
@@ -235,31 +235,19 @@ export function useChessGame() {
     checkTintRef.current = saved;
   };
 
-  // Player pressed Hint: show the best move known so far and let later depths
-  // override it live. If nothing has streamed yet, show a spinner until it does.
-  const requestHint = () => {
-    hintShownRef.current = true;
-    if (currentHintRef.current) {
-      dlog(
-        `Hint clicked → show ${currentHintRef.current.from}${currentHintRef.current.to} (live refine)`,
-      );
-      setHintPending(false);
-      highlightHint(currentHintRef.current.from, currentHintRef.current.to);
-    } else {
-      dlog("Hint clicked → nothing streamed yet, waiting…");
-      setHintPending(true);
-    }
-  };
-
-  const toggleHintAuto = () => {
+  const toggleHint = () => {
     const next = !hintAutoRef.current;
     hintAutoRef.current = next;
-    setHintAuto(next);
+    setHintShown(next);
     hintShownRef.current = next;
-    if (next && currentHintRef.current) {
-      setHintPending(false);
-      highlightHint(currentHintRef.current.from, currentHintRef.current.to);
-    } else if (!next) {
+    if (next) {
+      if (currentHintRef.current) {
+        setHintPending(false);
+        highlightHint(currentHintRef.current.from, currentHintRef.current.to);
+      } else {
+        setHintPending(true);
+      }
+    } else {
       clearHintHighlight();
       setHintPending(false);
     }
@@ -616,8 +604,7 @@ export function useChessGame() {
     chooseDifficulty,
     onPromotionChoose,
     resetCamera,
-    requestHint,
-    hintAuto,
-    toggleHintAuto,
+    hintShown,
+    toggleHint,
   };
 }
