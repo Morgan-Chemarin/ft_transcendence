@@ -467,13 +467,17 @@ export function useChessGame() {
     const onDown = () => {
       dragging = true;
     };
+    // The 2D view (< 1920px) locks the camera, so never offer "Recenter" there.
+    const cameraIsFree = () => window.innerWidth >= 1920;
     const onMove = () => {
-      if (dragging) setCameraMoved(true);
+      if (dragging && cameraIsFree()) setCameraMoved(true);
     };
     const onUp = () => {
       dragging = false;
     };
-    const onWheel = () => setCameraMoved(true);
+    const onWheel = () => {
+      if (cameraIsFree()) setCameraMoved(true);
+    };
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
