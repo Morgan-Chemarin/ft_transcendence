@@ -66,7 +66,7 @@ export class ConnectionGateway
       const activeGame = await this.prisma.game.findFirst({
         where: {
           OR: [{ whiteId: userId }, {blackId: userId}],
-          result: 'ongoing',
+          result: 'ONGOING',
         },
       });
       if (activeGame)
