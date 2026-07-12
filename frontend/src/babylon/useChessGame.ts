@@ -6,6 +6,11 @@ import type { ChessInit } from "./chessScene";
 import type { WorkerRequest, WorkerResponse } from "../webworker/types";
 import ChessWorker from "../webworker/chess.worker?worker";
 import type { Mesh } from "@babylonjs/core";
+import { Color3, StandardMaterial } from "@babylonjs/core";
+
+// Below this width the game runs in the flat 2D view 
+// at or above it, the 3D view
+const IN_2D = () => window.innerWidth < 1920;
 
 const DEBUG = import.meta.env.DEV;
 const stamp = () => {
@@ -143,6 +148,8 @@ export function useChessGame() {
   const castlingRef = useRef("KQkq");
   const enPassantRef = useRef("-");
   const hintRef = useRef<Mesh[]>([]);
+  const checkRef = useRef<Mesh | null>(null);
+  const checkTintRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
   // Latest best move streamed by the background hint search (deepest so far).
   const currentHintRef = useRef<{ from: string; to: string } | null>(null);
   const hintShownRef = useRef(false);
@@ -186,6 +193,46 @@ export function useChessGame() {
     hintRef.current.push(
       createRing(`hint_ring_${to}`, to, [0.3, 0.8, 0.4], scene),
     );
+  };
+
+  const clearCheckHighlight = () => {
+    checkRef.current?.dispose();
+    checkRef.current = null;
+    if (checkTintRef.current) {
+      for (const { mat, emissive } of checkTintRef.current) mat.emissiveColor = emissive;
+      checkTintRef.current = null;
+    }
+  };
+
+  // Mark the king of the given colour (the side left in check / mated) as in danger:
+  // a red ring in 2D (the 3D king is hidden there), a red tint on the piece in 3D.
+  const showCheckedKing = (isWhite: boolean) => {
+    const ci = chessInitRef.current;
+    if (!ci) return;
+    clearCheckHighlight();
+    const kingCode = isWhite ? "K" : "k";
+    const kingSq = Object.keys(boardRef.current).find(
+      (sq) => boardRef.current[sq] === kingCode,
+    );
+    if (!kingSq) return;
+    if (IN_2D()) {
+      checkRef.current = createRing(`check_ring_${kingSq}`, kingSq, [0.9, 0, 0], ci.scene, 0.9);
+      return;
+    }
+    const king = ci.pieceMap.get(kingSq);
+    if (!king) return;
+    const RED = new Color3(0.6, 0, 0);
+    const saved: { mat: StandardMaterial; emissive: Color3 }[] = [];
+    const seen = new Set<StandardMaterial>();
+    for (const m of [king, ...king.getChildMeshes(false)]) {
+      const mat = m.material;
+      if (mat instanceof StandardMaterial && !seen.has(mat)) {
+        seen.add(mat);
+        saved.push({ mat, emissive: mat.emissiveColor.clone() });
+        mat.emissiveColor = RED;
+      }
+    }
+    checkTintRef.current = saved;
   };
 
   // Player pressed Hint: show the best move known so far and let later depths
@@ -274,6 +321,15 @@ export function useChessGame() {
     } satisfies WorkerRequest);
   };
 
+  const finishCheckmate = (result: string) => {
+    chessInitRef.current?.setEnabled(false);
+    setGameEnding(true);
+    setTimeout(() => {
+      if (chessInitRef.current && !chessInitRef.current.scene.isDisposed)
+        setGameOver(result);
+    }, 700);
+  };
+
   const revealCheckmateButton = (loserIsWhite: boolean, result: string) => {
     chessInitRef.current?.setEnabled(false);
     setGameEnding(true);
@@ -339,14 +395,15 @@ export function useChessGame() {
 
     // --- Decide what happens once a move has been applied ---
     const handleAfterMove = (fen: string, status: string) => {
+      clearCheckHighlight();
       if (status === "mate") {
         gameOverRef.current = true;
         endBotGame();
         const loserIsWhite = fen.split(" ")[1] === "w";
-        revealCheckmateButton(
-          loserIsWhite,
-          loserIsWhite ? "Black wins!" : "White wins!",
-        );
+        const result = loserIsWhite ? "Black wins!" : "White wins!";
+        showCheckedKing(loserIsWhite);
+        if (IN_2D()) finishCheckmate(result);        // 2D: message, no animation
+        else revealCheckmateButton(loserIsWhite, result); // 3D: banner + animation
         return;
       }
       if (status === "stalemate") {
@@ -354,6 +411,10 @@ export function useChessGame() {
         endBotGame();
         setGameOver("Draw!");
         return;
+      }
+      if (status === "check") {
+        // The side to move (per the FEN) is the one left in check.
+        showCheckedKing(fen.split(" ")[1] === "w");
       }
       if (fen.split(" ")[1] === botColor) {
         requestBotMove(botColor); // we just played -> bot answers
@@ -501,6 +562,7 @@ export function useChessGame() {
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("wheel", onWheel);
       clearHintHighlight();
+      clearCheckHighlight();
       chessInitRef.current?.cleanup();
       chessInitRef.current = null;
       window.removeEventListener("chess-move", onChessMove as EventListener);
