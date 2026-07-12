@@ -80,7 +80,11 @@ export class ConnectionGateway
           fen: currentFEN,
           moves: activeGame.moves,
           whiteId: activeGame.whiteId,
-          blackId: activeGame.blackId
+          blackId: activeGame.blackId,
+          whiteTimeMs: activeGame.whiteTimeMs,
+          blackTimeMs: activeGame.blackTimeMs,
+          turnStartedAt: activeGame.turnStartedAt,
+          activeColor: activeGame.activeColor,
         });
         client.broadcast.to(roomId).emit('opponent_reconnected', { userId: userId });
       }
@@ -111,7 +115,6 @@ export class ConnectionGateway
     this.logger.log(`[WS] Disconnected userId=${userId} socketId=${client.id}`);
 
     try {
-      await this.gameService.deleteUserBotGames(userId);
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: { activity: true },
