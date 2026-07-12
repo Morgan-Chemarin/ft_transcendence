@@ -49,7 +49,7 @@ build:
 
 # start the dev stack (Vite hot-reload + prebuilt wasm) and apply Prisma migrations
 dev:
-	$(COMPOSE_DEV) up --build -d
+	$(COMPOSE_DEV) up --build -d --remove-orphans --wait
 
 # stop the dev stack, keeps volumes (db + wasm) intact
 dev-down:
