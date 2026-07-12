@@ -119,9 +119,15 @@ async function createPieces(scene: Scene): Promise<Map<string, Mesh>> {
 }
 
 export function createRing(name: string, sq: string, rgb: [number, number, number], scene: Scene, diameter = 0.75): Mesh {
-  const x = sq.charCodeAt(0) - 96;
-  const z = parseInt(sq[1]);
-  const ring = MeshBuilder.CreateTorus(name, { diameter, thickness: 0.05, tessellation: 40 }, scene);
+  const file = sq.charCodeAt(0) - 96;
+  const rank = parseInt(sq[1]);
+  // In 2D the flat sprites cover the small 3D rings, so enlarge them and place
+  // them on the sprite's board mapping so the ring encircles the piece.
+  const twoD = is2DView();
+  const x = twoD ? fileToX(file) : file;
+  const z = twoD ? rankToZ(rank) : rank;
+  const d = twoD && diameter < 0.9 ? diameter * 1.2 : diameter;
+  const ring = MeshBuilder.CreateTorus(name, { diameter: d, thickness: twoD ? 0.06 : 0.05, tessellation: 40 }, scene);
   ring.position = new Vector3(x, 0.12, z);
   ring.isPickable = false;
   const mat = new StandardMaterial(`${name}_mat`, scene);
