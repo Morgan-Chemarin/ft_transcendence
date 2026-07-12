@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { GameResult } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
-import { processMove } from '../../validation-moove/game-manager';
+import { processMove, evaluateGameStatus } from '../../validation-moove/game-manager';
 
 @Injectable()
 export class GameService {
@@ -415,5 +415,38 @@ export class GameService {
     });
     this.logger.log(`[WS] Players agreed to a draw for gameId=${gameId}`);
     return { success: true };
+  }
+
+  // Takeback (bot games only): pop the last (player, bot) pair of plies and
+  // rewind the board to the previous position. The backend stays the arbiter.
+  async undoMove(gameId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+
+    if (!game) throw new BadRequestException('Game not found');
+    // Takeback is a single-player convenience: only for bot games.
+    if (game.whiteId !== game.blackId)
+      throw new BadRequestException('Takeback is only available against the bot');
+    if (game.result !== 'ONGOING')
+      throw new BadRequestException('Game is over.');
+    // Need the initial FEN + at least 2 plies to take back a (player, bot) pair.
+    if (game.fen.length < 3) throw new BadRequestException('Nothing to take back');
+
+    const fen = game.fen.slice(0, -2);
+    const moves = game.moves.slice(0, -2);
+    const currentFEN = fen[fen.length - 1];
+    const status = evaluateGameStatus(FENToGameState(currentFEN));
+
+    await this.prisma.game.update({
+      where: { id: gameId },
+      data: {
+        fen: { set: fen },
+        moves: { set: moves },
+        result: 'ONGOING',
+      },
+    });
+    this.logger.log(
+      `Takeback in gameId=${gameId}, back to ply ${moves.length} (status=${status})`,
+    );
+    return { gameId, fen: currentFEN, status };
   }
 }
