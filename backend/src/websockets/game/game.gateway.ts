@@ -257,6 +257,28 @@ export class GameGateway {
       client.emit('move_rejected', { reason: error.message });
     }
   }
+
+  // Takeback: undo the player's last move (and the bot's reply) in a bot game.
+  @SubscribeMessage('move.undo')
+  async handleUndo(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number | string },
+  ) {
+    try {
+      const gameId =
+        typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+
+      const response = await this.gameService.undoMove(gameId);
+
+      this.server.to(`game_${gameId}`).emit('board_rewind', response);
+    } catch (error) {
+      this.logger.warn(
+        `[WS] Undo failed by userId=${client.data?.userId} in gameId=${data.gameId}: ${error.message}`,
+      );
+      client.emit('move_rejected', { reason: error.message });
+    }
+  }
+
   @SubscribeMessage('decline_game')
   async handleDecline(
     @ConnectedSocket() client: Socket,
