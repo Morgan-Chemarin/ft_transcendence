@@ -379,11 +379,12 @@ function setupClickDispatcher(
     }
   };
 
-  return setupClickHandler(canvas, scene, (pos, isPiece) => {
+  return setupClickHandler(canvas, scene, (pos) => {
     if (!enabled.value) return;
     const file = String.fromCharCode(96 + pos[0]); // 1->a
     const rank = pos[1];
     const sq = `${file}${rank}`;
+    const isPiece = pieceMap.has(sq);
 
     if (!from) {
       if (!isPiece) return;
