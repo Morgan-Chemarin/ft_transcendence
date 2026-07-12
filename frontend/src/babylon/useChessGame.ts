@@ -428,6 +428,7 @@ export function useChessGame() {
     const applyConfirmedMove = (uci: string, fen: string, status: string) => {
       const ci = chessInitRef.current;
       if (!ci) return;
+      resetHintState();
       const from = uci.slice(0, 2);
       const to = uci.slice(2, 4);
       const promoLetter = uci.length > 4 ? uci[4] : undefined;
@@ -494,7 +495,6 @@ export function useChessGame() {
         return;
       }
 
-      resetHintState();
       chessInitRef.current?.setEnabled(false); // lock input until confirmed
       socketRef.current.emit("move.play", {
         gameId: gameIdRef.current,
