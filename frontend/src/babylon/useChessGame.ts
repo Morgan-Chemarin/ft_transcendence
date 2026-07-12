@@ -8,6 +8,10 @@ import ChessWorker from "../webworker/chess.worker?worker";
 import type { Mesh } from "@babylonjs/core";
 import { Color3, StandardMaterial } from "@babylonjs/core";
 
+// Below this width the game runs in the flat 2D view 
+// at or above it, the 3D view
+const IN_2D = () => window.innerWidth < 1920;
+
 const DEBUG = import.meta.env.DEV;
 const stamp = () => {
   const d = new Date();
@@ -144,7 +148,8 @@ export function useChessGame() {
   const castlingRef = useRef("KQkq");
   const enPassantRef = useRef("-");
   const hintRef = useRef<Mesh[]>([]);
-  const checkRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
+  const checkRef = useRef<Mesh | null>(null);
+  const checkTintRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
   // Latest best move streamed by the background hint search (deepest so far).
   const currentHintRef = useRef<{ from: string; to: string } | null>(null);
   const hintShownRef = useRef(false);
@@ -191,16 +196,29 @@ export function useChessGame() {
   };
 
   const clearCheckHighlight = () => {
-    if (!checkRef.current) return;
-    for (const { mat, emissive } of checkRef.current) mat.emissiveColor = emissive;
+    checkRef.current?.dispose();
     checkRef.current = null;
+    if (checkTintRef.current) {
+      for (const { mat, emissive } of checkTintRef.current) mat.emissiveColor = emissive;
+      checkTintRef.current = null;
+    }
   };
 
-  // Tint the king in check red (emissive) instead of adding another ring.
-  const showCheckHighlight = (kingSq: string) => {
+  // Mark the king of the given colour (the side left in check / mated) as in danger:
+  // a red ring in 2D (the 3D king is hidden there), a red tint on the piece in 3D.
+  const showCheckedKing = (isWhite: boolean) => {
     const ci = chessInitRef.current;
     if (!ci) return;
     clearCheckHighlight();
+    const kingCode = isWhite ? "K" : "k";
+    const kingSq = Object.keys(boardRef.current).find(
+      (sq) => boardRef.current[sq] === kingCode,
+    );
+    if (!kingSq) return;
+    if (IN_2D()) {
+      checkRef.current = createRing(`check_ring_${kingSq}`, kingSq, [0.9, 0, 0], ci.scene, 0.9);
+      return;
+    }
     const king = ci.pieceMap.get(kingSq);
     if (!king) return;
     const RED = new Color3(0.6, 0, 0);
@@ -214,15 +232,7 @@ export function useChessGame() {
         mat.emissiveColor = RED;
       }
     }
-    checkRef.current = saved;
-  };
-
-  const showCheckedKing = (isWhite: boolean) => {
-    const kingCode = isWhite ? "K" : "k";
-    const kingSq = Object.keys(boardRef.current).find(
-      (sq) => boardRef.current[sq] === kingCode,
-    );
-    if (kingSq) showCheckHighlight(kingSq);
+    checkTintRef.current = saved;
   };
 
   // Player pressed Hint: show the best move known so far and let later depths
@@ -311,6 +321,15 @@ export function useChessGame() {
     } satisfies WorkerRequest);
   };
 
+  const finishCheckmate = (result: string) => {
+    chessInitRef.current?.setEnabled(false);
+    setGameEnding(true);
+    setTimeout(() => {
+      if (chessInitRef.current && !chessInitRef.current.scene.isDisposed)
+        setGameOver(result);
+    }, 700);
+  };
+
   const revealCheckmateButton = (loserIsWhite: boolean, result: string) => {
     chessInitRef.current?.setEnabled(false);
     setGameEnding(true);
@@ -381,11 +400,10 @@ export function useChessGame() {
         gameOverRef.current = true;
         endBotGame();
         const loserIsWhite = fen.split(" ")[1] === "w";
-        showCheckedKing(loserIsWhite); // keep the mated king red
-        revealCheckmateButton(
-          loserIsWhite,
-          loserIsWhite ? "Black wins!" : "White wins!",
-        );
+        const result = loserIsWhite ? "Black wins!" : "White wins!";
+        showCheckedKing(loserIsWhite);
+        if (IN_2D()) finishCheckmate(result);        // 2D: message, no animation
+        else revealCheckmateButton(loserIsWhite, result); // 3D: banner + animation
         return;
       }
       if (status === "stalemate") {
@@ -395,6 +413,7 @@ export function useChessGame() {
         return;
       }
       if (status === "check") {
+        // The side to move (per the FEN) is the one left in check.
         showCheckedKing(fen.split(" ")[1] === "w");
       }
       if (fen.split(" ")[1] === botColor) {
@@ -453,6 +472,7 @@ export function useChessGame() {
       void (async () => {
         if (promo) await ci.promotePawn(to, promo);
         if (ci.scene.isDisposed) return;
+        ci.syncSprites();
         handleAfterMove(fen, status);
       })();
     };
@@ -508,13 +528,17 @@ export function useChessGame() {
     const onDown = () => {
       dragging = true;
     };
+    // The 2D view (< 1920px) locks the camera, so never offer "Recenter" there.
+    const cameraIsFree = () => window.innerWidth >= 1920;
     const onMove = () => {
-      if (dragging) setCameraMoved(true);
+      if (dragging && cameraIsFree()) setCameraMoved(true);
     };
     const onUp = () => {
       dragging = false;
     };
-    const onWheel = () => setCameraMoved(true);
+    const onWheel = () => {
+      if (cameraIsFree()) setCameraMoved(true);
+    };
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
@@ -570,6 +594,7 @@ export function useChessGame() {
 
   const resetCamera = () => {
     chessInitRef.current?.resetCamera();
+    setCameraMoved(false);
   };
 
   return {
