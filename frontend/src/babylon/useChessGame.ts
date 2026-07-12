@@ -188,7 +188,7 @@ export function useChessGame() {
     clearHintHighlight();
     const { scene } = chessInitRef.current;
     hintRef.current.push(
-      createRing(`hint_ring_${from}`, from, [0.3, 0.5, 0.9], scene),
+      createRing(`hint_ring_${from}`, from, [0.3, 0.5, 0.9], scene, 0.9),
     );
     hintRef.current.push(
       createRing(`hint_ring_${to}`, to, [0.3, 0.8, 0.4], scene),

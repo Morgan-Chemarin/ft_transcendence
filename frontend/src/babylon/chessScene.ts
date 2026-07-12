@@ -126,7 +126,7 @@ export function createRing(name: string, sq: string, rgb: [number, number, numbe
   const twoD = is2DView();
   const x = twoD ? fileToX(file) : file;
   const z = twoD ? rankToZ(rank) : rank;
-  const d = twoD && diameter < 0.9 ? diameter * 1.2 : diameter;
+  const d = twoD ? diameter * 1.1 : diameter;
   const ring = MeshBuilder.CreateTorus(name, { diameter: d, thickness: twoD ? 0.06 : 0.05, tessellation: 40 }, scene);
   ring.position = new Vector3(x, 0.12, z);
   ring.isPickable = false;
@@ -370,11 +370,9 @@ function setupClickDispatcher(
     }
   };
 
-  const setHighlight = (root: Mesh, sq: string) => {
+  const setHighlight = (sq: string) => {
     clearHighlight();
-    const diameter = root.metadata?.type === "K" ? 0.9 : 0.75;
-    hlRing = createRing("hl_ring", sq, [1, 1, 1], scene, diameter);
-    hlRing.renderingGroupId = 1;
+    hlRing = createRing("hl_ring", sq, [1, 1, 1], scene, 0.75);
     const tile = scene.getMeshByName(`tile_${sq[1]}_${sq.charCodeAt(0) - 96}`) as Mesh | null;
     if (tile && tile.material instanceof StandardMaterial) {
       hlTileOrigMat = tile.material;
@@ -398,7 +396,7 @@ function setupClickDispatcher(
       const mesh = pieceMap.get(sq);
       if (mesh?.metadata?.isWhite !== playerIsWhite) return;
       from = sq;
-      if (mesh) setHighlight(mesh, sq);
+      if (mesh) setHighlight(sq);
     } else {
       if (sq === from) {
         clearHighlight();
@@ -408,7 +406,7 @@ function setupClickDispatcher(
       const clickedMesh = pieceMap.get(sq);
       const fromMesh = pieceMap.get(from);
       if (clickedMesh && fromMesh?.metadata?.isWhite === clickedMesh.metadata?.isWhite) {
-        if (isPiece) { from = sq; setHighlight(clickedMesh, sq); }
+        if (isPiece) { from = sq; setHighlight(sq); }
         return;
       }
       clearHighlight();
