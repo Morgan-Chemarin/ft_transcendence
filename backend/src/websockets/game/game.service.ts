@@ -34,7 +34,7 @@ export class GameService {
         data: {
           whiteId: requesterId,
           blackId: receiverId,
-          result: 'ONGOING',
+          result: 'ongoing',
           fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
           moves: [],
           initialTimeSecs: 600, // 10 minutes
@@ -57,7 +57,7 @@ export class GameService {
     // try to delete ONLY IF game is ongoing
     // Usage of 'Many' allows us to to this
     const deleted = await this.prisma.game.deleteMany({
-      where: { id: gameId, result: 'ONGOING' },
+      where: { id: gameId, result: 'ongoing' },
     });
 
     // Case where other user updated db faster
@@ -84,7 +84,7 @@ export class GameService {
   async handlePlayerDisconnection(userId: number, onForfeit: (res: { gameId: number, winnerId: number, loserId: number }) => void) {
     const game = await this.prisma.game.findFirst({
       where: {
-        result: 'ONGOING',
+        result: 'ongoing',
         OR: [{ whiteId: userId }, { blackId: userId }],
       },
     });
@@ -95,14 +95,8 @@ export class GameService {
     const now = new Date();
     const isWhite = game.whiteId === userId;
 
-    const updateResult = await this.prisma.game.updateMany({
-      where: {
-        id: game.id,
-        result: 'ONGOING',
-        ...(isWhite // Here we use spread operator to handle who dced in the request where
-          ? { whiteDisconnectedAt: null }
-          : { blackDisconnectedAt: null }),
-      },
+    await this.prisma.game.updateMany({
+      where: { id: game.id, result: 'ongoing' },
       data: {
         ...(isWhite ? { whiteDisconnectedAt: now } : { blackDiconnectedAt: now }),
       },
@@ -135,63 +129,6 @@ export class GameService {
   }
 
   /*
-    TEMPORARY bot game: same shape as a real game, but both sides are the same
-    user (there is no bot account). It is meant to be deleted with deleteBotGame
-    when the game ends or the player leaves. Stores a FULL initial FEN so that
-    FENToGameState can parse it on the very first move.
-  */
-  async createBotGame(userId: number) {
-    const game = await this.prisma.game.create({
-      data: {
-        whiteId: userId,
-        blackId: userId,
-        result: 'ONGOING',
-        fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
-        moves: [],
-        initialTimeSecs: 0,
-        whiteTimeMs: 0,
-        blackTimeMs: 0,
-        activeColor: 'WHITE',
-        turnStartedAt: new Date(),
-      },
-    });
-
-    this.logger.log(`Bot game created gameId=${game.id} user=${userId}`);
-    return game;
-  }
-  /*
-    Deletes a temporary bot game (and its FEN/moves history, which are columns
-    of the row). Guarded so it only ever removes bot games (whiteId === blackId),
-    never a real PvP match.
-  */
-  async deleteBotGame(gameId: number) {
-    const game = await this.prisma.game.findUnique({
-      where: { id: gameId },
-      select: { whiteId: true, blackId: true },
-    });
-
-    if (!game || game.whiteId !== game.blackId) {
-      return false;
-    }
-
-    await this.prisma.game.delete({ where: { id: gameId } });
-    this.logger.log(`Bot game deleted gameId=${gameId}`);
-    return true;
-  }
-  async deleteUserBotGames(userId: number) {
-    const result = await this.prisma.game.deleteMany({
-      where: { whiteId: userId, blackId: userId },
-    });
-
-    if (result.count > 0) {
-      this.logger.log(
-        `Deleted ${result.count} orphaned bot game(s) for userId=${userId}`,
-      );
-    }
-    return result.count;
-  }
-
-  /*
   It acts as the ultimate arbiter by linking your chess engine to Prisma,
   it validates the legality of the move, determines whether the game has ended (checkmate/stalemate),
   and archives the complete history (FEN and UCI) in the database.
@@ -203,7 +140,7 @@ export class GameService {
     });
 
     if (!game) throw new BadRequestException('Game not found');
-    if (game.result !== 'ONGOING')
+    if (game.result !== 'ongoing')
       throw new BadRequestException('Game is over.');
 
     const now = new Date();
@@ -252,11 +189,11 @@ export class GameService {
       throw new BadRequestException('ilegal move');
     }
 
-    let newResult: 'ONGOING' | 'WHITE_WIN' | 'BLACK_WIN' | 'DRAW' = 'ONGOING';
+    let newResult = 'ongoing';
     if (response.status === 'mate') {
-      newResult = gameState.turn === 'w' ? 'WHITE_WIN' : 'BLACK_WIN';
+      newResult = gameState.turn === 'w' ? 'white_win' : 'black_win';
     } else if (response.status === 'stalemate') {
-      newResult = 'DRAW';
+      newResult = 'draw';
     }
 
     await this.prisma.game.update({
