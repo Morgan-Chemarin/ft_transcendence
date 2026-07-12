@@ -374,6 +374,7 @@ function setupClickDispatcher(
     clearHighlight();
     const diameter = root.metadata?.type === "K" ? 0.9 : 0.75;
     hlRing = createRing("hl_ring", sq, [1, 1, 1], scene, diameter);
+    hlRing.renderingGroupId = 1;
     const tile = scene.getMeshByName(`tile_${sq[1]}_${sq.charCodeAt(0) - 96}`) as Mesh | null;
     if (tile && tile.material instanceof StandardMaterial) {
       hlTileOrigMat = tile.material;
