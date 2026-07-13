@@ -143,6 +143,23 @@ export class GameGateway {
     client.leave(`game_${gameId}`);
   }
 
+  // Client (re)joining a PvP game asks for the live state (handles F5): re-join
+  // the room, cancel any pending disconnect forfeit, and echo game_reconnected.
+  @SubscribeMessage('game.sync')
+  async handleGameSync(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number | string },
+  ) {
+    const gameId =
+      typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+    const userId = Number(client.data.userId);
+    const state = await this.gameService.getReconnectState(gameId, userId);
+    if (!state) return;
+    this.gameService.cancelDisconnectTimer(userId);
+    client.join(`game_${gameId}`);
+    client.emit('game_reconnected', state);
+  }
+
   @SubscribeMessage('move.play')
   async handleMove(
     @ConnectedSocket() client: Socket,
