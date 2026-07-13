@@ -126,9 +126,14 @@ function boardToFen(
   return `${fen} ${turn} ${castling} ${enPassant} ${halfmove} ${fullmove}`;
 }
 
-export function useChessGame() {
+export type GameConfig =
+  | { mode: "bot" }
+  | { mode: "pvp"; gameId: number; playerIsWhite: boolean };
+
+export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // Backend is the arbiter: moves are validated server-side over the socket,
   // and only applied on the board when `board_update` confirms them.
+  const isPvp = config.mode === "pvp";
   const { socket } = useSocket();
   const socketRef = useRef(socket);
   useEffect(() => {
@@ -171,7 +176,8 @@ export function useChessGame() {
     result: string;
   } | null>(null);
   const [gameEnding, setGameEnding] = useState(false);
-  const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(null);
+  const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(
+    config.mode === "pvp" ? config.playerIsWhite : null,);
   const [difficulty, setDifficultyState] = useState<Difficulty | null>(null);
 
   const chooseDifficulty = (d: Difficulty) => {
@@ -345,9 +351,9 @@ export function useChessGame() {
     const isWhite = playerIsWhite;
     const botColor = isWhite ? "b" : "w";
     gameOverRef.current = false;
-    workerRef.current = new ChessWorker();
+    workerRef.current = isPvp ? null : new ChessWorker();
 
-    workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
+    if (workerRef.current) workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
       const msg = e.data;
 
       if (msg.type === "hint") {
@@ -378,7 +384,7 @@ export function useChessGame() {
     };
 
     const endBotGame = () => {
-      if (gameIdRef.current !== null) {
+      if (!isPvp && gameIdRef.current !== null) {
         socketRef.current?.emit("game.end", { gameId: gameIdRef.current });
         gameIdRef.current = null;
       }
@@ -397,7 +403,7 @@ export function useChessGame() {
         else revealCheckmateButton(loserIsWhite, result); // 3D: banner + animation
         return;
       }
-      if (status === "stalemate") {
+      if (status === "stalemate" || status === "draw") {
         gameOverRef.current = true;
         endBotGame();
         setGameOver("Draw!");
@@ -406,6 +412,11 @@ export function useChessGame() {
       if (status === "check") {
         // The side to move (per the FEN) is the one left in check.
         showCheckedKing(fen.split(" ")[1] === "w");
+      }
+      if (isPvp) {
+        // opponent's move will arrive as another broadcast board_update.
+        chessInitRef.current?.setEnabled(fen.split(" ")[1] === (isWhite ? "w" : "b"));
+        return;
       }
       if (fen.split(" ")[1] === botColor) {
         requestBotMove(botColor); // we just played -> bot answers
@@ -508,9 +519,21 @@ export function useChessGame() {
       if (isWhite) sendHintRequest();
       else requestBotMove("w");
     };
+    // Online-only: the backend ends the game (opponent disconnected, etc.).
+    const onGameOver = (r: { reason?: string }) => {
+      if (gameOverRef.current) return;
+      gameOverRef.current = true;
+      chessInitRef.current?.setEnabled(false);
+      setGameOver(
+        r?.reason === "opponent_disconnected"
+          ? "Opponent left — you win!"
+          : "Game over",
+      );
+    };
     socketRef.current?.on("board_update", onBoardUpdate);
     socketRef.current?.on("move_rejected", onMoveRejected);
-    socketRef.current?.on("game_created", onGameCreated);
+    if (isPvp) socketRef.current?.on("game_over", onGameOver);
+    else socketRef.current?.on("game_created", onGameCreated);
 
     if (!canvasRef.current) return;
     let cancelled = false;
@@ -535,19 +558,26 @@ export function useChessGame() {
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("wheel", onWheel);
 
-    (async () => {
+    const startId = requestAnimationFrame(async () => {
       const init = await initChess(canvas, isWhite);
       if (cancelled) {
         init.cleanup();
         return;
       }
       chessInitRef.current = init;
-      // Create the temporary backend game; onGameCreated then starts play.
-      socketRef.current?.emit("game.create");
-    })();
+      if (config.mode === "pvp") {
+        // Game already exists: join it by id. White has the first move.
+        gameIdRef.current = config.gameId;
+        init.setEnabled(isWhite);
+      } else {
+        // Create the temporary backend game; onGameCreated then starts play.
+        socketRef.current?.emit("game.create");
+      }
+    });
 
     return () => {
       cancelled = true;
+      cancelAnimationFrame(startId);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
@@ -560,8 +590,9 @@ export function useChessGame() {
       socketRef.current?.off("board_update", onBoardUpdate);
       socketRef.current?.off("move_rejected", onMoveRejected);
       socketRef.current?.off("game_created", onGameCreated);
-      // Delete the temporary game if it is still running when we leave.
-      if (gameIdRef.current !== null && !gameOverRef.current) {
+      socketRef.current?.off("game_over", onGameOver);
+      // Delete the temporary BOT game if it is still running when we leave.
+      if (!isPvp && gameIdRef.current !== null && !gameOverRef.current) {
         socketRef.current?.emit("game.end", { gameId: gameIdRef.current });
         gameIdRef.current = null;
       }
