@@ -69,6 +69,7 @@ const INIT_BOARD: Record<string, string> = {
 
 const HINT_MAX_DEPTH = 12;
 const HINT_STEP_BUDGET_MS = 1500;
+const BOT_MIN_THINK_MS = 1200;
 
 export type Difficulty = "veryEasy" | "easy" | "medium" | "hard";
 
@@ -184,6 +185,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   const hintAutoRef = useRef(false);
   const hintIdRef = useRef(0);
   const difficultyRef = useRef<Difficulty>("medium");
+  const botMoveStartRef = useRef(0);
   const [botThinking, setBotThinking] = useState(false);
   const [hintPending, setHintPending] = useState(false);
   const [hintShown, setHintShown] = useState(false);
@@ -325,6 +327,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     );
     const preset = DIFFICULTY[difficultyRef.current];
     const budgetMs = computeBudgetMs(currentClock(), preset.maxBudgetMs);
+    botMoveStartRef.current = Date.now();
     setBotThinking(true);
     chessInitRef.current?.setEnabled(false);
     dlog(
@@ -399,13 +402,20 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       // validation + persistence; it is applied when board_update comes back.
       const move = msg.move;
       resetHintState();
-      setBotThinking(false);
-      if (!move || move.length < 4) return;
-      if (msg.random) dlog(`bot played a random move: ${move}`);
-      if (gameOverRef.current || gameIdRef.current === null || !socketRef.current)
+      if (!move || move.length < 4) {
+        setBotThinking(false);
         return;
+      }
+      if (msg.random) dlog(`bot played a random move: ${move}`);
       const uci = move.slice(0, 4) + (move[4] ? move[4].toLowerCase() : "");
-      socketRef.current.emit("move.play", { gameId: gameIdRef.current, uci });
+      // Keep a minimum "thinking" time so the bot never plays instantly.
+      const wait = Math.max(0, BOT_MIN_THINK_MS - (Date.now() - botMoveStartRef.current));
+      window.setTimeout(() => {
+        setBotThinking(false);
+        if (gameOverRef.current || gameIdRef.current === null || !socketRef.current)
+          return;
+        socketRef.current.emit("move.play", { gameId: gameIdRef.current, uci });
+      }, wait);
     };
 
     const endBotGame = () => {
