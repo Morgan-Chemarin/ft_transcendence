@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useLocation, useParams } from "react-router-dom";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
-import { useChessGame, type Difficulty } from "../babylon/useChessGame";
+import { useChessGame, type Difficulty, type GameConfig } from "../babylon/useChessGame";
+import { useAuth } from "../context/AuthContext";
 
 function TavernButton({
   children,
@@ -283,6 +285,15 @@ function CheckmateBanner({
 }
 
 export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
+  const { gameId } = useParams();
+  const { user } = useAuth();
+  const { whiteId } = (useLocation().state ?? {}) as { whiteId?: number };
+  const pvpConfig: GameConfig | null =
+    gameId !== undefined && whiteId !== undefined && user
+      ? { mode: "pvp", gameId: Number(gameId), playerIsWhite: whiteId === user.id }
+      : null;
+  const isPvp = pvpConfig !== null;
+
   const {
     canvasRef,
     botThinking,
@@ -302,7 +313,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     resetCamera,
     hintShown,
     toggleHint,
-  } = useChessGame();
+  } = useChessGame(pvpConfig ?? { mode: "bot" });
 
   const windowRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -383,13 +394,14 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           }
         `}</style>
 
-        {difficulty === null ? (
-          <ChooseDifficultyBanner onChoose={chooseDifficulty} />
-        ) : (
-          playerIsWhite === null && (
-            <ChooseSideBanner onChoose={setPlayerIsWhite} />
-          )
-        )}
+        {!isPvp &&
+          (difficulty === null ? (
+            <ChooseDifficultyBanner onChoose={chooseDifficulty} />
+          ) : (
+            playerIsWhite === null && (
+              <ChooseSideBanner onChoose={setPlayerIsWhite} />
+            )
+          ))}
 
         {checkmatePending && !gameOver && (
           <CheckmateBanner onContinue={playCheckmate} />
@@ -423,7 +435,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           </div>
         )}
 
-        {playerIsWhite !== null && !gameOver && !gameEnding && (
+        {!isPvp && playerIsWhite !== null && !gameOver && !gameEnding && (
           <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
             {hintPending && (
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
