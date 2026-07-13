@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { unlink } from 'fs/promises';
 import path from 'path';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { MailService } from 'src/mail/mail.service';
 
 // service for GDPR : we provide GET (export, art. 15/20) and DELETE (art. 17).
 // Rectification (art. 16 / PATCH /users/me) is served by UsersService.updateProfile.
@@ -12,7 +13,10 @@ const DEFAULT_AVATAR = 'default_avatar.png';
 
 @Injectable()
 export class GdprService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mail: MailService,
+  ) {}
 
   //helper to get user or 404
   private async getUserOr404(id: number) {
@@ -49,6 +53,10 @@ export class GdprService {
     });
     if (!user) throw new NotFoundException(`User ${id} not found`);
 
+    if (user.email) {
+      await this.mail.sendDataExportEmail(user.email);
+    }
+
     return {
       exportedAt: new Date().toISOString(),
       user,
@@ -65,6 +73,8 @@ export class GdprService {
     if (user.anonymized) {
       return { status: 'already_anonymized', id };
     }
+
+    const email = user.email;
 
     //random name, not derived from the id anymore : still unique but leaks nothing about the account
     const anonUsername = `deleted_${randomUUID()}`;
@@ -110,6 +120,10 @@ export class GdprService {
       } catch (err) {
         console.error('Failed to delete avatar on anonymisation:', err);
       }
+    }
+
+    if (email) {
+      await this.mail.sendAccountDeletedEmail(email);
     }
 
     return { status: 'anonymized', id };
