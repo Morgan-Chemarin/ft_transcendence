@@ -126,6 +126,22 @@ function boardToFen(
   return `${fen} ${turn} ${castling} ${enPassant} ${halfmove} ${fullmove}`;
 }
 
+// Parse a FEN placement field into the { square: pieceCode } map boardRef uses.
+function fenToBoard(fen: string): Record<string, string> {
+  const board: Record<string, string> = {};
+  const rows = fen.split(" ")[0].split("/");
+  const files = "abcdefgh";
+  for (let r = 0; r < 8; r++) {
+    const rank = 8 - r;
+    let file = 0;
+    for (const ch of rows[r]) {
+      if (ch >= "1" && ch <= "9") file += parseInt(ch, 10);
+      else board[`${files[file++]}${rank}`] = ch;
+    }
+  }
+  return board;
+}
+
 export type GameConfig =
   | { mode: "bot" }
   | { mode: "pvp"; gameId: number; playerIsWhite: boolean };
@@ -144,6 +160,12 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   const gameOverRef = useRef(false);
   // A pawn promotion picked by the player is resolved before sending the move.
   const pendingPromoRef = useRef<{ from: string; to: string } | null>(null);
+  // A reconnect payload that arrived before the scene finished loading (F5);
+  const pendingReconnectRef = useRef<{
+    gameId: number;
+    fen: string;
+    moves?: string[];
+  } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const workerRef = useRef<InstanceType<typeof ChessWorker> | null>(null);
@@ -348,6 +370,9 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
 
   useEffect(() => {
     if (playerIsWhite === null) return;
+    // On a reload (F5) the socket is created after this component mounts.
+    if (!socket) return;
+    socketRef.current = socket;
     const isWhite = playerIsWhite;
     const botColor = isWhite ? "b" : "w";
     gameOverRef.current = false;
@@ -519,21 +544,63 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       if (isWhite) sendHintRequest();
       else requestBotMove("w");
     };
-    // Online-only: the backend ends the game (opponent disconnected, etc.).
+    // Online-only: the backend ends the game (resign, timeout, forfeit…).
     const onGameOver = (r: { reason?: string }) => {
       if (gameOverRef.current) return;
       gameOverRef.current = true;
       chessInitRef.current?.setEnabled(false);
-      setGameOver(
-        r?.reason === "opponent_disconnected"
+      const msg =
+        r?.reason === "opponent_disconnected_timeout"
           ? "Opponent left — you win!"
-          : "Game over",
-      );
+          : r?.reason === "resign"
+            ? "Game over — resignation"
+            : r?.reason === "timeout"
+              ? "Game over — time out"
+              : r?.reason === "draw"
+                ? "Draw agreed"
+                : "Game over";
+      setGameOver(msg);
+    };
+    // F5 / reload: the backend re-sends the live game state so we can rebuild the
+    // board to the current position instead of restarting from scratch.
+    type ReconnectData = { gameId: number; fen: string; moves?: string[] };
+    const applyReconnect = (r: ReconnectData) => {
+      const ci = chessInitRef.current;
+      if (!ci || ci.scene.isDisposed) return;
+      gameIdRef.current = r.gameId;
+      gameOverRef.current = false;
+      const parts = r.fen.split(" ");
+      const myTurn = parts[1] === (isWhite ? "w" : "b");
+      if (!r.moves || r.moves.length === 0) {
+        ci.setEnabled(myTurn);
+        return;
+      }
+      boardRef.current = fenToBoard(r.fen);
+      if (parts.length >= 6) {
+        castlingRef.current = parts[2];
+        enPassantRef.current = parts[3];
+        halfmoveRef.current = parseInt(parts[4], 10) || 0;
+        fullmoveRef.current = parseInt(parts[5], 10) || 1;
+      }
+      void ci.rebuildFromBoard(boardRef.current).then(() => {
+        if (!ci.scene.isDisposed) ci.setEnabled(myTurn);
+      });
+    };
+    const onGameReconnected = (r: ReconnectData) => {
+      if (!chessInitRef.current || chessInitRef.current.scene.isDisposed) {
+        pendingReconnectRef.current = r;
+        return;
+      }
+      applyReconnect(r);
     };
     socketRef.current?.on("board_update", onBoardUpdate);
     socketRef.current?.on("move_rejected", onMoveRejected);
-    if (isPvp) socketRef.current?.on("game_over", onGameOver);
-    else socketRef.current?.on("game_created", onGameCreated);
+    if (isPvp) {
+      socketRef.current?.on("game_over", onGameOver);
+      socketRef.current?.on("game_reconnected", onGameReconnected);
+    } else {
+      socketRef.current?.on("game_created", onGameCreated);
+    }
 
     if (!canvasRef.current) return;
     let cancelled = false;
@@ -569,6 +636,14 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         // Game already exists: join it by id. White has the first move.
         gameIdRef.current = config.gameId;
         init.setEnabled(isWhite);
+        if (pendingReconnectRef.current) {
+          // A reconnect payload arrived while the scene was still loading (F5).
+          applyReconnect(pendingReconnectRef.current);
+          pendingReconnectRef.current = null;
+        } else {
+          // Otherwise ask the backend for the live state (deterministic sync).
+          socketRef.current?.emit("game.sync", { gameId: config.gameId });
+        }
       } else {
         // Create the temporary backend game; onGameCreated then starts play.
         socketRef.current?.emit("game.create");
@@ -591,6 +666,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.off("move_rejected", onMoveRejected);
       socketRef.current?.off("game_created", onGameCreated);
       socketRef.current?.off("game_over", onGameOver);
+      socketRef.current?.off("game_reconnected", onGameReconnected);
       // Delete the temporary BOT game if it is still running when we leave.
       if (!isPvp && gameIdRef.current !== null && !gameOverRef.current) {
         socketRef.current?.emit("game.end", { gameId: gameIdRef.current });
@@ -599,7 +675,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       workerRef.current?.terminate();
       workerRef.current = null;
     };
-  }, [playerIsWhite]);
+  }, [playerIsWhite, socket]);
 
   const onPromotionChoose = (pieceCode: string) => {
     const pend = pendingPromoRef.current;
