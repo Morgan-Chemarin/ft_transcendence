@@ -98,7 +98,7 @@ export class GameService {
     await this.prisma.game.updateMany({
       where: { id: game.id, result: 'ONGOING' },
       data: {
-        ...(isWhite ? { whiteDisconnectedAt: now } : { blackDiconnectedAt: now }),
+        ...(isWhite ? { whiteDisconnectedAt: now } : { blackDisconnectedAt: now }),
       },
     });
 
@@ -185,6 +185,24 @@ export class GameService {
     return result.count;
   }
 
+  async getReconnectState(gameId: number, userId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    if (!game || game.result !== 'ONGOING') return null;
+    if (game.whiteId === game.blackId) return null;
+    if (game.whiteId !== userId && game.blackId !== userId) return null;
+    return {
+      gameId: game.id,
+      fen: game.fen[game.fen.length - 1],
+      moves: game.moves,
+      whiteId: game.whiteId,
+      blackId: game.blackId,
+      whiteTimeMs: game.whiteTimeMs,
+      blackTimeMs: game.blackTimeMs,
+      turnStartedAt: game.turnStartedAt,
+      activeColor: game.activeColor,
+    };
+  }
+
   /*
   It acts as the ultimate arbiter by linking your chess engine to Prisma,
   it validates the legality of the move, determines whether the game has ended (checkmate/stalemate),
@@ -246,7 +264,7 @@ export class GameService {
       throw new BadRequestException('ilegal move');
     }
 
-    let newResult = 'ONGOING';
+    let newResult: 'ONGOING' | 'WHITE_WIN' | 'BLACK_WIN' | 'DRAW' = 'ONGOING';
     if (response.status === 'mate') {
       newResult = gameState.turn === 'w' ? 'WHITE_WIN' : 'BLACK_WIN';
     } else if (response.status === 'stalemate' || response.status === 'draw') {
