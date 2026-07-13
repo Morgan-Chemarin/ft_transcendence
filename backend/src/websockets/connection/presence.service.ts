@@ -2,24 +2,39 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class PresenceService {
-  // Creer la map de (userID - WebSocket ID)
-  private connectedUsers: Map<number, string> = new Map();
+	private connectedUsers: Map<number, Set<string>> = new Map();
 
-  // Quand un user se connecte
-  addUser(userId: number, socketId: string) {
-    this.connectedUsers.set(userId, socketId);
-  }
+	addUser(userId: number, socketId: string)
+	{
+		if (!this.connectedUsers.has(userId))
+			this.connectedUsers.set(userId, new Set());
+		this.connectedUsers.get(userId)!.add(socketId);
+	}
 
-  removeUser(userId: number) {
-    this.connectedUsers.delete(userId);
-  }
+	removeUser(userId: number, socketId: string): boolean
+	{
+		const userSockets = this.connectedUsers.get(userId);
+		if (!userSockets)
+			return true;
 
-  getSocketId(userId: number): string | undefined {
-    return this.connectedUsers.get(userId);
-  }
+		userSockets.delete(socketId);
 
-  // Pour savoir si un user est pret a jouer
-  isOnline(userId: number): boolean {
-    return this.connectedUsers.has(userId);
-  }
+		if (userSockets.size === 0)
+		{
+			this.connectedUsers.delete(userId);
+				return true;
+		}
+			return false;
+	}
+
+	getSocketIds(userId: number): string[]
+	{
+		const userSockets = this.connectedUsers.get(userId);
+		return userSockets ? Array.from(userSockets) : [];
+	}
+
+	// Pour savoir si un user est pret a jouer
+	isOnline(userId: number): boolean {
+		return this.connectedUsers.has(userId);
+	}
 }
