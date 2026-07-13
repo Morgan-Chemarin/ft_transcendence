@@ -25,7 +25,11 @@ export type Message = {
   status: MessageStatus;
 };
 
-export function ChatSection(): JSX.Element {
+type ChatSectionProps = {
+  forcedFriendId?: number | null;
+};
+
+export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +44,13 @@ export function ChatSection(): JSX.Element {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
 
+  // 
+  useEffect(() => {
+    if (forcedFriendId) {
+      setSelectedFriendId(forcedFriendId);
+    }
+  }, [forcedFriendId]);
+
   // pour afficher les conversations
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +63,7 @@ export function ChatSection(): JSX.Element {
         const data = await listConversations();
         if (cancelled) return;
         setConversations(data);
-        if (data.length > 0) {
+        if (data.length > 0 && !forcedFriendId) {
           setSelectedFriendId(data[0].friendId);
         }
       } catch (e) {
@@ -70,7 +81,7 @@ export function ChatSection(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [forcedFriendId]);
 
   // pour lister les messages d'une discussion
   useEffect(() => {

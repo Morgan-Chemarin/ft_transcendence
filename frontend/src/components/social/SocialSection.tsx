@@ -18,7 +18,11 @@ type IncomingInvite = {
   fromUserId: number;
 };
 
-export function SocialSection(): JSX.Element {
+type SocialSectionProps = {
+  onOpenChat?: (friendId: number) => void;
+};
+
+export function SocialSection({ onOpenChat }: SocialSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
   const navigate = useNavigate();
@@ -189,6 +193,7 @@ export function SocialSection(): JSX.Element {
         error={error}
         onInvite={handleInvite}
         invitingFriendId={invitingFriendId}
+        onOpenChat={onOpenChat}
         incomingInvite={incomingInvite}
         onAcceptInvite={handleAcceptInvite}
       />

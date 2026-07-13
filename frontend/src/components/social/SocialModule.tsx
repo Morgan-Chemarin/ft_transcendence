@@ -6,6 +6,12 @@ type SocialTab = "friends" | "chats" | "requests";
 
 export function SocialModule(): JSX.Element {
   const [activeTab, setActiveTab] = useState<SocialTab>("friends");
+  const [chatTargetFriendId, setChatTargetFriendId] = useState<number | null>(null);
+
+  const handleOpenChat = (friendId: number) => {
+    setChatTargetFriendId(friendId);
+    setActiveTab("chats");
+  };
 
   return (
     <section>
@@ -34,8 +40,8 @@ export function SocialModule(): JSX.Element {
         </button>
       </div>
 
-      {activeTab === "friends" && <SocialSection />}
-      {activeTab === "chats" && <ChatSection />}
+      {activeTab === "friends" && <SocialSection onOpenChat={handleOpenChat} />}
+      {activeTab === "chats" && <ChatSection forcedFriendId={chatTargetFriendId} />}
       {activeTab === "requests" && <h1>Test</h1>}
 
     </section>
