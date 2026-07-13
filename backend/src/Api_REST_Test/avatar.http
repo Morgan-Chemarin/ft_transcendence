@@ -4,8 +4,10 @@
 
 @baseUrl        = http://localhost:3000
 @contentType    = Content-Type: application/json
-@testEmail      = syj@syj.com
-@testPassword   = password
+@testEmail      = test@test.com
+@testPassword   = Test1234!qqqqqqqqqq
+@accessToken = {{login.response.body.accessToken}}
+@userId = {{login.response.body.id}}
 
 ### ── LOGIN ───────────────────────────────────────────────
 # @name login
@@ -16,6 +18,11 @@ POST {{baseUrl}}/auth/login
   "email": "{{testEmail}}",
   "password": "{{testPassword}}"
 }
+
+
+### ── GET AVATAR ────────────────────────────────────────
+GET {{baseUrl}}/users/{{userId}}/avatar
+Authorization: Bearer {{accessToken}}
 
 ### ── UPLOAD AVATAR ───────────────────────────────────────
 POST http://localhost:3000/users/avatar
