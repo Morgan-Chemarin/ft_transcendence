@@ -30,6 +30,10 @@ export class GdprService {
       select: {
         username: true,
         email: true,
+        emailVerified: true,
+        googleId: true,
+        avatarUrl: true,
+        status: true,
         anonymized: true,
         createdAt: true,
         gamesAsWhite: {
@@ -38,6 +42,8 @@ export class GdprService {
         gamesAsBlack: {
           select: { id: true, result: true, createdAt: true, whiteId: true },
         },
+        friendsSent: { select: { receiverId: true, status: true } },
+        friendsReceived: { select: { requesterId: true, status: true } },
         // if we add personal data (messages, stats...), extend this select
       },
     });
@@ -77,6 +83,13 @@ export class GdprService {
           status: 'OFFLINE',
           anonymized: true,
         },
+      }),
+      this.prisma.game.updateMany({
+        where: {
+          status: 'FINISHED',
+          OR: [{ whiteId: id }, { blackId: id }],
+        },
+        data: { moves: [], fen: [] },
       }),
       //we shutdown all active sessions -> the confirmation might be done by mail ?
       this.prisma.refreshToken.deleteMany({ where: { userId: id } }),
