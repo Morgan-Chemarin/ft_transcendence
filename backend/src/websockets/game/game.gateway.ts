@@ -113,10 +113,40 @@ export class GameGateway {
       client.emit('error', error.message);
     }
   }
+
+  // Create a TEMPORARY bot game and join its room so board_update reaches us.
+  @SubscribeMessage('game.create')
+  async handleCreateBotGame(@ConnectedSocket() client: Socket) {
+    try {
+      const userId = Number(client.data.userId);
+      const game = await this.gameService.createBotGame(userId);
+      client.join(`game_${game.id}`);
+      client.emit('game_created', { gameId: game.id, fen: game.fen[0] });
+    } catch (error) {
+      this.logger.error(
+        `[WS] Failed to create bot game for userId=${client.data?.userId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      client.emit('error', error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  // Delete the temporary bot game (end of game or player leaving the page).
+  @SubscribeMessage('game.end')
+  async handleEndBotGame(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number | string },
+  ) {
+    const gameId =
+      typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+    await this.gameService.deleteBotGame(gameId);
+    client.leave(`game_${gameId}`);
+  }
+
   @SubscribeMessage('move.play')
   async handleMove(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { gameId: number; uci: string }) 
+    @MessageBody() data: { gameId: number; uci: string })
   {
     try
     {
