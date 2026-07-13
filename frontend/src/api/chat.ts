@@ -54,22 +54,24 @@ let mockMessagesByFriendId: Record<number, Message[]> = {
   ],
 };
 
+// laffichage initial des amis, conversation et historique de discussion avec REST
 export async function listConversations(): Promise<Conversation[]> {
   await wait(250);
   return [...mockConversations].sort((a, b) => {
-    const aTime = a.lastAt ? Date.parse(a.lastAt) : 0;
-    const bTime = b.lastAt ? Date.parse(b.lastAt) : 0;
-    return bTime - aTime;
+	const aTime = a.lastAt ? Date.parse(a.lastAt) : 0;
+	const bTime = b.lastAt ? Date.parse(b.lastAt) : 0;
+	return bTime - aTime;
   });
 }
 
 export async function listMessages(friendId: number): Promise<Message[]> {
   await wait(200);
   return [...(mockMessagesByFriendId[friendId] ?? [])].sort(
-    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+	(a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
   );
 }
 
+// sendMessage et reception en WS
 export async function sendMessage(
   friendId: number,
   content: string,
