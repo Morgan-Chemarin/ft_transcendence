@@ -144,7 +144,7 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
   }
 
   return (
-    <section className="w-full max-w-3xl mt-10 rounded-xl border border-white/10 bg-white/5 p-4">
+    <section className="w-full max-w-3xl rounded-xl border border-white/10 bg-white/5 p-4">
       <h2 className="text-xl font-semibold mb-3">Chat</h2>
 
       {loading && <p className="text-gray-400">Chargement du chat...</p>}

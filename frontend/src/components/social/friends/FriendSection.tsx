@@ -171,7 +171,7 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
   // decline invite when route is up
 
   return (
-    <div className="w-full max-w-md mt-10">
+    <div className="w-full max-w-md">
       {message && <p className="text-indigo-300 mb-2">{message}</p>}
 
       {view === "friends" && (
