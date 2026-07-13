@@ -40,9 +40,17 @@ export function SocialModule(): JSX.Element {
         </button>
       </div>
 
-      {activeTab === "friends" && <SocialSection onOpenChat={handleOpenChat} />}
-      {activeTab === "chats" && <ChatSection forcedFriendId={chatTargetFriendId} />}
-      {activeTab === "requests" && <h1>Test</h1>}
+      {activeTab === "friends" && 
+	  	<SocialSection view="friends" onOpenChat={handleOpenChat}/>
+	  }
+
+      {activeTab === "chats" &&
+	    <ChatSection forcedFriendId={chatTargetFriendId}/>
+	  }
+
+      {activeTab === "requests" &&
+	    <SocialSection view="requests" />
+	  }
 
     </section>
   );

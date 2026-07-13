@@ -18,11 +18,14 @@ type IncomingInvite = {
   fromUserId: number;
 };
 
+type SocialSectionView = "friends" | "requests";
+
 type SocialSectionProps = {
   onOpenChat?: (friendId: number) => void;
+  view?: SocialSectionView;
 };
 
-export function SocialSection({ onOpenChat }: SocialSectionProps): JSX.Element {
+export function SocialSection({ onOpenChat, view = "friends" }: SocialSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
   const navigate = useNavigate();
@@ -169,34 +172,42 @@ export function SocialSection({ onOpenChat }: SocialSectionProps): JSX.Element {
 
   return (
     <div className="w-full max-w-md mt-10">
-      <h2 className="text-xl font-semibold mb-3">Amis</h2>
-
       {message && <p className="text-indigo-300 mb-2">{message}</p>}
 
-      <AddFriendForm
-        receiverId={receiverId}
-        onReceiverIdChange={setReceiverId}
-        onSubmit={onSendRequest}
-        disabled={loading}
-      />
+      {view === "friends" && (
+        <>
+          <h2 className="text-xl font-semibold mb-3">Amis</h2>
 
-      <h3 className="text-lg font-medium mb-2">Demandes en attente</h3>
-      <PendingRequestsList
-        pending={pending}
-        onAccept={onAccept}
-        loading={loading}
-      />
+          <AddFriendForm
+            receiverId={receiverId}
+            onReceiverIdChange={setReceiverId}
+            onSubmit={onSendRequest}
+            disabled={loading}
+          />
 
-      <FriendsList
-        friends={friends}
-        loading={loading}
-        error={error}
-        onInvite={handleInvite}
-        invitingFriendId={invitingFriendId}
-        onOpenChat={onOpenChat}
-        incomingInvite={incomingInvite}
-        onAcceptInvite={handleAcceptInvite}
-      />
+          <FriendsList
+            friends={friends}
+            loading={loading}
+            error={error}
+            onInvite={handleInvite}
+            invitingFriendId={invitingFriendId}
+            onOpenChat={onOpenChat}
+            incomingInvite={incomingInvite}
+            onAcceptInvite={handleAcceptInvite}
+          />
+        </>
+      )}
+
+      {view === "requests" && (
+        <>
+          <h2 className="text-xl font-semibold mb-3">Demandes en attente</h2>
+          <PendingRequestsList
+            pending={pending}
+            onAccept={onAccept}
+            loading={loading}
+          />
+        </>
+      )}
     </div>
   );
 }
