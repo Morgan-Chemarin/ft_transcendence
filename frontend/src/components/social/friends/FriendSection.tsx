@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "../../context/AuthContext";
-import { useSocket } from "../../context/SocketContext";
+import { useAuth } from "../../../context/AuthContext";
+import { useSocket } from "../../../context/SocketContext";
 import {
   getFriends,
   type Friend,
@@ -8,7 +8,7 @@ import {
   type PendingFriendRequest,
   sendFriendRequest,
   acceptFriendRequest,
-} from "../../api/friends";
+} from "../../../api/friends";
 import { AddFriendForm } from "./AddFriendForm";
 import { PendingRequestsList } from "./PendingRequestsList";
 import { FriendsList } from "./FriendsList";
@@ -18,14 +18,14 @@ type IncomingInvite = {
   fromUserId: number;
 };
 
-type SocialSectionView = "friends" | "requests";
+type FriendSectionView = "friends" | "requests";
 
-type SocialSectionProps = {
+type FriendSectionProps = {
   onOpenChat?: (friendId: number) => void;
-  view?: SocialSectionView;
+  view?: FriendSectionView;
 };
 
-export function SocialSection({ onOpenChat, view = "friends" }: SocialSectionProps): JSX.Element {
+export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
   const navigate = useNavigate();

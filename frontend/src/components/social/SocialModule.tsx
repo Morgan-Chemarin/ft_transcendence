@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { SocialSection } from "./SocialSection";
+import { FriendSection } from "./friends/FriendSection";
 import { ChatSection } from "./chat/ChatSection";
 
 type SocialTab = "friends" | "chats" | "requests";
@@ -41,7 +41,7 @@ export function SocialModule(): JSX.Element {
       </div>
 
       {activeTab === "friends" && 
-	  	<SocialSection view="friends" onOpenChat={handleOpenChat}/>
+	  	<FriendSection view="friends" onOpenChat={handleOpenChat}/>
 	  }
 
       {activeTab === "chats" &&
@@ -49,7 +49,7 @@ export function SocialModule(): JSX.Element {
 	  }
 
       {activeTab === "requests" &&
-	    <SocialSection view="requests" />
+	    <FriendSection view="requests" />
 	  }
 
     </section>
