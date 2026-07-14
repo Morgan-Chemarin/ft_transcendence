@@ -146,7 +146,7 @@ function fenToBoard(fen: string): Record<string, string> {
 
 export type GameConfig =
   | { mode: "bot" }
-  | { mode: "pvp"; gameId: number; playerIsWhite: boolean; myUserId: number };
+  | { mode: "pvp"; gameId: number; playerIsWhite: boolean | null; myUserId: number };
 
 export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // Backend is the arbiter: moves are validated server-side over the socket,
@@ -231,6 +231,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     if (drawOutTimerRef.current) window.clearTimeout(drawOutTimerRef.current);
     drawOutTimerRef.current = null;
   };
+  const [gameUnavailable, setGameUnavailable] = useState(false);
 
   const chooseDifficulty = (d: Difficulty) => {
     difficultyRef.current = d;
@@ -399,6 +400,37 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     ).then(() => setGameOver(result));
   };
 
+  useEffect(() => {
+    if (config.mode !== "pvp" || playerIsWhite !== null || !socket) return;
+    const myId = config.myUserId;
+    const gid = config.gameId;
+    const onReconnect = (r: {
+      gameId: number;
+      fen: string;
+      moves?: string[];
+      whiteId: number;
+    }) => {
+      // Ignore a reconnect that is not for the game in our URL.
+      if (r.gameId !== gid) return;
+      // Buffer the position so the main effect applies it once the scene is ready.
+      pendingReconnectRef.current = {
+        gameId: r.gameId,
+        fen: r.fen,
+        moves: r.moves,
+      };
+      setPlayerIsWhite(r.whiteId === myId);
+    };
+    const onUnavailable = (r: { gameId: number }) => {
+      if (r.gameId === gid) setGameUnavailable(true);
+    };
+    socket.on("game_reconnected", onReconnect);
+    socket.on("game_unavailable", onUnavailable);
+    socket.emit("game.sync", { gameId: gid });
+    return () => {
+      socket.off("game_reconnected", onReconnect);
+      socket.off("game_unavailable", onUnavailable);
+    };
+  }, [isPvp, playerIsWhite, socket]);
   useEffect(() => {
     if (playerIsWhite === null) return;
     // On a reload (F5) the socket is created after this component mounts.
@@ -679,6 +711,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.on("draw_declined", onDrawDeclined);
       socketRef.current?.on("opponent_disconnected", onOpponentDisconnected);
       socketRef.current?.on("opponent_reconnected", onOpponentReconnected);
+      if (config.mode === "pvp")
+        socketRef.current?.emit("game.sync", { gameId: config.gameId });
     } else {
       socketRef.current?.on("game_created", onGameCreated);
     }
@@ -718,12 +752,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         gameIdRef.current = config.gameId;
         init.setEnabled(isWhite);
         if (pendingReconnectRef.current) {
-          // A reconnect payload arrived while the scene was still loading (F5).
+          // A reconnect payload arrived while the scene was still loading (F5 /
+          // fast sync). game.sync was already emitted above.
           applyReconnect(pendingReconnectRef.current);
           pendingReconnectRef.current = null;
-        } else {
-          // Otherwise ask the backend for the live state (deterministic sync).
-          socketRef.current?.emit("game.sync", { gameId: config.gameId });
         }
       } else {
         // Create the temporary backend game; onGameCreated then starts play.
@@ -834,5 +866,6 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     drawOfferSent,
     notice,
     oppDisconnect,
+    gameUnavailable,
   };
 }

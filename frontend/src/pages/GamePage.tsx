@@ -288,12 +288,15 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const { gameId } = useParams();
   const { user } = useAuth();
   const { whiteId } = (useLocation().state ?? {}) as { whiteId?: number };
+  // A gameId in the URL always means PvP. whiteId (our color) may be missing when
+  // the URL is opened directly or the router state was lost on back-navigation; in
+  // that case we pass null and the hook resolves our side from the backend.
   const pvpConfig: GameConfig | null =
-    gameId !== undefined && whiteId !== undefined && user
+    gameId !== undefined && user
       ? {
           mode: "pvp",
           gameId: Number(gameId),
-          playerIsWhite: whiteId === user.id,
+          playerIsWhite: whiteId !== undefined ? whiteId === user.id : null,
           myUserId: user.id,
         }
       : null;
