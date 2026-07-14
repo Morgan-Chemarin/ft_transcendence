@@ -20,6 +20,9 @@ export const useGameClock = () => {
 	const [whiteTime, setWhiteTime] = useState<number>(0);
  	const [blackTime, setBlackTime] = useState<number>(0);
 	const [activeColor, setActiveColor] = useState<'w' | 'b' | null>(null);
+  
+	const gameStateRef = useRef<GameState | null>(null);
+	const timeoutClaimedRef = useRef<boolean>(false);
 
 	useEffect(() => {
 		const socket = window.socket;
@@ -28,5 +31,15 @@ export const useGameClock = () => {
 			console.warn("Global socket not found in window.socket");
 			return;
 		}
-	}
+
+	const handleSync = (data: GameState) => {
+		gameStateRef.current = data;
+		setWhiteTime(data.whiteTimeMs);
+		setBlackTime(data.blackTimeMs);
+		setActiveColor(data.activeColor);
+		if (data.whiteTimeMs > 0 && data.blackTimeMs > 0)
+		{
+			timeoutClaimedRef.current = false;
+		}
+	};
 };
