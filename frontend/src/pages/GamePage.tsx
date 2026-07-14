@@ -290,7 +290,12 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const { whiteId } = (useLocation().state ?? {}) as { whiteId?: number };
   const pvpConfig: GameConfig | null =
     gameId !== undefined && whiteId !== undefined && user
-      ? { mode: "pvp", gameId: Number(gameId), playerIsWhite: whiteId === user.id }
+      ? {
+          mode: "pvp",
+          gameId: Number(gameId),
+          playerIsWhite: whiteId === user.id,
+          myUserId: user.id,
+        }
       : null;
   const isPvp = pvpConfig !== null;
 
