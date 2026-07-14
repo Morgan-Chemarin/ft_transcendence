@@ -59,4 +59,32 @@ export const useGameClock = () => {
 			return;
 
 		const elapsed = Date.now() - state.turnStartedAt;
+
+		if (state.activeColor === 'w')
+		{
+			const remaining = Math.max(0, state.whiteTimeMs - elapsed);
+			setWhiteTime(remaining);
+			if (remaining === 0 && !timeoutClaimedRef.current)
+			{
+				timeoutClaimedRef.current = true;
+				window.socket?.emit("claim_timeout", { gameId: state.gameId });
+			}
+		}
+		else if (state.activeColor === 'b')
+		{
+			const remaining = Math.max(0, state.blackTimeMs - elapsed);
+			setBlackTime(remaining);
+
+			if (remaining === 0 && !timeoutClaimedRef.current)
+			{
+				timeoutClaimedRef.current = true;
+				window.socket?.emit("claim_timeout", { gameId: state.gameId });
+			}
+		}
+	}, 50);
+
+	return () => clearInterval(interval);
+	}, []);
+
+	return { whiteTime, blackTime, activeColor };
 };
