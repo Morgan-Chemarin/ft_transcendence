@@ -1,8 +1,28 @@
 # GDPR module — what's done, how it works, what's next
 
 This is the single source of truth for the GDPR module (`backend/src/gdpr/`). It
-covers the **GDPR Minor** requirement of the subject — let a user access, rectify
-and erase their personal data — plus a plan for going further.
+covers the **GDPR Minor** requirement of the subject — plus a plan for going further.
+
+---
+
+## 0. Subject conformance
+
+The GDPR minor lives under **IV.8 "Data and Analytics"** (1 pt) — *not* Cybersecurity,
+where everyone looks for it. Its exact wording and where we stand:
+
+| Subject bullet | Where | Status |
+|---|---|---|
+| Allow users to request their data | `GET /users/me/gdpr` → `exportData` | ✅ |
+| Data deletion **with confirmation** | `DELETE /users/me` → `anonymize` (+ confirm step) | ⚠️ deletion + confirmation **email** done; **front confirm modal** still TODO (front team) |
+| Export user data in a **readable format** | JSON export | ✅ |
+| **Confirmation emails** for data operations | `MailService` on export / delete | ✅ |
+
+The **confirmation-email** bullet is now met: `exportData` and `anonymize` each send a
+best-effort mail via `MailService` (see §2 "Confirmation emails"). The only remaining
+gap is a **front-end confirmation modal** on delete (a back-end confirmation token is
+overkill for the minor — see §4.E). Everything past these bullets (rectification,
+anonymisation, replay strip, the re-identification dossier) is *beyond* what the minor
+asks — it's our own rigour, not a subject requirement.
 
 ---
 
@@ -129,10 +149,14 @@ await this.prisma.$transaction([
       username: anonUsername,
       email: null,
       passwordHash: null,
-      avatarUrl: null,
-      status: 'offline',
+      avatarUrl: 'default_avatar.png',
+      status: 'OFFLINE',
       anonymized: true,
     },
+  }),
+  this.prisma.game.updateMany({                                        // strip the replay
+    where: { status: 'FINISHED', OR: [{ whiteId: id }, { blackId: id }] },
+    data: { moves: [], fen: [] },
   }),
   this.prisma.refreshToken.deleteMany({ where: { userId: id } }),      // kill sessions
   this.prisma.verificationToken.deleteMany({ where: { userId: id } }), // mail/reset tokens
@@ -164,28 +188,107 @@ Things to notice:
   filesystem isn't transactional, and the DB is already the source of truth.
 - **Idempotent.** A double-click or retry on an already-anonymised user returns a
   status, not a 500.
-- **Games survive.** `whiteId`/`blackId` are untouched, so opponents' stats stay
-  correct — the anonymised player just shows under a neutral name.
+- **Games survive, the replay doesn't.** `whiteId`/`blackId`, `result` and dates are
+  untouched, so opponents' stats stay correct — the anonymised player just shows under
+  a neutral name. But `moves`/`fen` are emptied (`FINISHED` games only, so a live game
+  is never corrupted): we keep the opponent's record, we drop the leaving player's
+  behavioural fingerprint. The rationale is in the re-identification section below.
 
-### Does keeping the `id` respect the GDPR?
+### Confirmation emails (subject bullet 4)
 
-Short answer: the `id` itself isn't the issue — what matters is
-*re-identifiability* (Recital 26: "means reasonably likely to be used"). Once every
-direct identifier on the row is gone and **no retained system maps `id → identity`**
-(no stale backup/log), a bare integer is just an opaque key, i.e. anonymous data.
+Both data operations send a confirmation mail through `MailService` (injected into
+`GdprService` via `MailModule`):
 
-The honest caveat: the `Game` rows stay linked to the `id` (timestamps, opponent id,
-`fen`/`moves`), which is *indirect* linkability — an opponent who knows when they
-played could tie a game back to the id. So strictly this is **strong
-pseudonymisation** for the game data, not perfect anonymity. We accept it under
-**legitimate interest**: keeping the games is necessary to preserve *other players'*
-game integrity. The stance to state plainly (e.g. at defence): "we anonymise the
-account, keep the games for the opponents' integrity, and the `id` is only a
-technical key with no mapping kept elsewhere."
+- `exportData` → *"Your data export is ready"*, sent to the account's email.
+- `anonymize` → *"Your account has been deleted"*.
 
-A stricter posture (out of scope for now) would additionally detach the games
-(`whiteId`/`blackId` nullable + `onDelete: SetNull`), or purge `fen`/`moves`, or do a
-real delete.
+Three invariants make this safe:
+
+- **After commit, best-effort.** The mail is sent *after* the anonymise transaction (and
+  the avatar unlink). `MailService.send` swallows its own failures, so a mail outage can
+  never roll back the erasure or 500 the request.
+- **Email captured before the transaction.** `anonymize` nulls `email`, so we read
+  `user.email` into a local **before** the `$transaction` and mail that captured value.
+  A `null` email (e.g. an already-anonymised or OAuth-only account) simply skips the send.
+- **No PII in the logs.** `send()` logs only the subject and transport, never the
+  recipient or a token — this is the invariant from the defensibility dossier (block 4).
+
+**Transport — MailDev in dev/eval, Resend behind a flag.** `MailService.send` picks its
+transport from `MAIL_TRANSPORT`:
+
+- `maildev` (default): a local SMTP container (`maildev` service in
+  `docker-compose.dev.yml`, web UI on `localhost:1080`) reached over nodemailer at
+  `MAIL_HOST:MAIL_PORT` (`maildev:1025`). It accepts **any** recipient with no domain,
+  key or internet — so the evaluator watches the mail land live in the browser.
+- `resend`: the HTTP API, kept for a possible prod. Note the shared sender
+  `onboarding@resend.dev` only delivers to the **account owner's** verified address;
+  arbitrary recipients need a verified domain. That sandbox limit is exactly why dev/eval
+  runs on MailDev, and why the old `to: TEST_EMAIL` workaround is gone — we now mail the
+  real recipient.
+
+The same `send()` also serves the auth verification / password-reset mails, so the whole
+app shares one transport switch.
+
+### Does keeping the `id` respect the GDPR? — the defensibility dossier
+
+"Anonymous" (out of GDPR scope) doesn't mean "re-identification is impossible", it
+means "re-identification is **not reasonably likely**, given the means, cost and time"
+(**Recital 26**). A stable pseudonym like our `id` is still personal data, so the bar
+we actually clear is: *reasonable* measures against *each* re-identification vector,
+the retained data justified, the residual risk stated. Four blocks.
+
+**1. Technical measures in place (the "reasonable means" of Recital 26)**
+
+| Re-identification vector | Measure | Status |
+|---|---|---|
+| Direct identifiers (email, hash, username) | nulled + `deleted_<uuid>` not derived from the id | done |
+| Sessions / tokens | `refreshToken` + `verificationToken` deleted | done |
+| Social graph | `friendship` deleted | done |
+| Behavioural fingerprint (stylometry) | `moves`/`fen` emptied on the user's `FINISHED` games | done |
+| Avatar file | `unlink` on disk | done |
+| **Opponent + timestamp linkage** | **not exposed in the UI** — game history is `me`-only | by design |
+
+**2. What we retain, and the exact legal basis**
+
+- `Game` rows (`result`, dates, timings, opponent FK): kept under **Art. 17(3)** —
+  necessary to preserve a **third party's** data (the opponent's match history);
+  erasing them would violate *their* rights. Legitimate interest, documented.
+- The `id` as FK: a **technical pseudonym**, never exposed, and **no retained system
+  maps `id → identity`** (see the invariants below — this is a claim we must keep true).
+
+**3. Residual risk, stated plainly**
+
+The one vector we *cannot* fully close is opponent + timestamp linkage: at DB-admin
+level, someone could cross-reference "played X on date D" to infer who the anonymised
+id was. We assess this as **not reasonably likely** (Recital 26) because (i) it is
+never exposed in the app, (ii) it needs privileged DB access **plus** external
+knowledge, and (iii) the identifying knowledge is the *opponent's own* — irreducible,
+and one the GDPR does **not** require us to erase (Art. 17(3) balances against the
+rights of others). Deleting the games to close it would destroy a third party's data,
+which is exactly what the regulation forbids here.
+
+**4. Invariants — the defence holds only while these stay true**
+
+- ⚠️ **Never serve the match-history list of an *anonymised* user (`anonymized = true`).**
+  That list would enumerate all their real opponents + timestamps in one place, letting
+  third parties re-identify them — that is vector #1 becoming exploitable. Every *other*
+  user's history may name opponents freely (an anonymised opponent already shows as
+  `deleted_<uuid>`, and a normal opponent's identity is legitimately public). `me`-only
+  satisfies this for free (an anonymised user can't log in, so their `me` history is never
+  fetched); a public `GET /:username/games` just has to return empty/404 when the target
+  is anonymised.
+- ⚠️ **No log or backup may keep `id ↔ email/username`.** The `mail.service.ts` debug
+  logs that printed recipient + token are **removed** — `send()` now logs only subject +
+  transport (verified: the real email appears **0** times in the backend app logs after a
+  full register → export → delete run). Still to document: pre-deletion **backups** retain
+  data until rotation (out of scope for the school project, but a DPO will ask).
+- The stance to state at defence: *"we anonymise the account, strip the replay, keep
+  the game results for the opponents' integrity, and the `id` is a technical key with
+  no mapping kept elsewhere."*
+
+A stricter posture still (not chosen — marginal gain, more invasive) would reassign
+`whiteId`/`blackId` to a shared "deleted" sentinel and hard-delete the `User` row, to
+also break the id-correlation vector. It would **not** close vector #1 either.
 
 ### Schema support (no migration needed)
 
@@ -214,11 +317,15 @@ curl -X DELETE -H "Authorization: Bearer $TOKEN" http://localhost:3000/users/me
 # → { "status": "anonymized", "id": <id> }
 
 # 4) re-GET → username "deleted_<uuid>" (NOT deleted_user_<id>), email null,
-#    avatarUrl null, status "offline", anonymized true; refresh + verification
-#    tokens and friendships gone; the avatar file removed from uploads/ ;
-#    and the user's games are STILL there
+#    avatarUrl "default_avatar.png", status "OFFLINE", anonymized true; refresh +
+#    verification tokens and friendships gone; the avatar file removed from uploads/ ;
+#    the user's games are STILL there, but their moves/fen arrays are now empty
 
-# 5) idempotence → re-DELETE → { "status": "already_anonymized", id }
+# 5) idempotence → re-DELETE with the SAME (now stale) token → 401
+#    The JWT guard rejects an anonymised user ("User no longer exists or is anonymized")
+#    BEFORE the handler runs, so over HTTP you get a 401, not { already_anonymized }.
+#    The `already_anonymized` branch is the SERVICE-level guarantee (anonymize() called
+#    twice on the same id) — reachable in unit/e2e tests, shadowed by the guard live.
 
 # 6) no token → 401
 curl -X DELETE http://localhost:3000/users/me
@@ -226,7 +333,15 @@ curl -X DELETE http://localhost:3000/users/me
 
 What to assert every run: the export **never** contains `passwordHash`; a bad id
 is a 404 not a 500; an invalid body is a 400; and after a DELETE the games survive
-while every personal field, related token, friendship and the avatar file are gone.
+(with `moves`/`fen` emptied) while every personal field, related token, friendship
+and the avatar file are gone.
+
+**Confirmation emails.** With `MAIL_TRANSPORT=maildev` (the dev default), each `GET`
+export and each `DELETE` also drops a mail — open **http://localhost:1080** to see
+*"Your data export is ready"* / *"Your account has been deleted"*, sent to the real
+address. Assert too that the mail goes to the **actual user**, not `TEST_EMAIL`, and that
+the backend logs never print the recipient or a token (`docker logs backend | grep <email>`
+must be empty).
 
 ### e2e tests (planned)
 
@@ -235,9 +350,10 @@ that matter:
 
 1. `GET` returns data and never exposes `passwordHash`.
 2. `PATCH` rejects a malformed email (400) and a duplicate (409).
-3. `DELETE` anonymises the row (random `deleted_<uuid>` name, `email` / `avatarUrl`
-   nulled, `status` offline, `anonymized = true`), wipes refresh + verification
-   tokens and friendships, removes the avatar file, and **keeps** the linked games.
+3. `DELETE` anonymises the row (random `deleted_<uuid>` name, `email` nulled,
+   `avatarUrl` reset to `default_avatar.png`, `status` OFFLINE, `anonymized = true`),
+   wipes refresh + verification tokens and friendships, removes the avatar file,
+   **keeps** the linked games but with `moves`/`fen` emptied on `FINISHED` ones.
 4. `DELETE` on an already-anonymised user is idempotent (no 500).
 5. `GET`/`DELETE` without a token → 401.
 
@@ -248,10 +364,10 @@ preserves game integrity.
 
 ## 4. What's next — to discuss
 
-What we have satisfies the *Minor* requirement cleanly. The open question is how
-far we want to push toward a genuinely professional, "fully GDPR-aligned" posture.
-Four directions, roughly in order of effort/value — **let's decide together which
-ones are in scope** for the project vs. nice-to-have.
+**E is required to fully claim the minor** (two subject bullets, see §0); A–D are the
+"push further" nice-to-haves. The open question for A–D is how far we go toward a
+genuinely professional, "fully GDPR-aligned" posture — **let's decide together which
+are in scope** vs. nice-to-have.
 
 ### A. Cookie consent
 
@@ -301,6 +417,21 @@ The "pro" posture, and the part most teams skip:
 - **Make the export reflect reality** — every time we add a personal field
   anywhere, it must appear in the `select` of `exportData`. Worth a checklist or a
   test so the export never silently goes stale.
+
+### E. Confirmation + confirmation emails (required by the subject — §0)
+
+Unlike A–D, these two are literally in the IV.8 minor, so they're needed to claim the
+point cleanly.
+
+- **Confirmation emails for data operations.** ✅ **Done.** `MailService` is wired into
+  `exportData` and `anonymize` (mail after commit, best-effort, email captured before the
+  tx, no PII in logs). Transport is MailDev in dev/eval, Resend behind `MAIL_TRANSPORT`
+  for prod. Full mechanics in §2 "Confirmation emails"; verified end-to-end
+  (register → export → delete, mails observed in MailDev).
+- **Deletion confirmation.** ⚠️ **Front only, still TODO.** `DELETE /users/me` anonymises
+  on the first call. Minimum viable: a front confirm modal (e.g. type the username to
+  confirm) — owned by the front team (Momo). The backend can stay one-shot; a short-lived
+  server-side confirmation token is possible but overkill for the minor.
 
 ---
 

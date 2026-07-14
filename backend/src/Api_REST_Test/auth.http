@@ -2,7 +2,7 @@
 ###  AUTH API — REST Client Tests
 ### ═══════════════════════════════════════════════════════════
 
-@baseUrl        = http://localhost:3000
+@baseUrl        = https://localhost
 @contentType    = Content-Type: application/json
 @testEmail      = syjjj@syj.com
 @testPassword   = passwordpassword

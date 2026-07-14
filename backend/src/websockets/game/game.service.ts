@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { GameResult } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
 import { processMove } from '../../validation-moove/game-manager';
@@ -162,9 +163,15 @@ export class GameService {
       select: { whiteId: true, blackId: true },
     });
 
-    if (!game || game.whiteId !== game.blackId) {
-      return false;
-    }
+      const forfeitUpdate = await this.prisma.game.updateMany({
+        where: { id: game.id, result: 'ONGOING' },
+        data: { result: resultColor },
+      });
+      if (forfeitUpdate.count > 0) {
+        await this.prisma.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
 
     await this.prisma.game.delete({ where: { id: gameId } });
     this.logger.log(`Bot game deleted gameId=${gameId}`);
@@ -177,12 +184,8 @@ export class GameService {
       where: { whiteId: userId, blackId: userId },
     });
 
-    if (result.count > 0) {
-      this.logger.log(
-        `Deleted ${result.count} orphaned bot game(s) for userId=${userId}`,
-      );
-    }
-    return result.count;
+    this.disconnectionTimers.set(userId, timer);
+    return { gameId: game.id };
   }
 
   async getReconnectState(gameId: number, userId: number) {
@@ -264,7 +267,7 @@ export class GameService {
       throw new BadRequestException('ilegal move');
     }
 
-    let newResult: 'ONGOING' | 'WHITE_WIN' | 'BLACK_WIN' | 'DRAW' = 'ONGOING';
+    let newResult: GameResult = 'ONGOING';
     if (response.status === 'mate') {
       newResult = gameState.turn === 'w' ? 'WHITE_WIN' : 'BLACK_WIN';
     } else if (response.status === 'stalemate' || response.status === 'draw') {

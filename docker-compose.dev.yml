@@ -32,6 +32,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     networks:
       - transcendence
     # dev values mapped onto the names the app reads (see .env for _PROD/_DEV)
@@ -41,6 +47,16 @@ services:
       GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL_DEV}
     # mem_limit: 2g # After a crash at prisma generate on dev-front, adding this line solved the problem
     # memswap_limit: 2g
+
+  maildev:
+    container_name: maildev
+    image: maildev/maildev
+    restart: unless-stopped
+    ports:
+      - "1080:1080"
+      - "1025:1025"
+    networks:
+      - transcendence
 
   # debug DB, use make check-db
   studio:

@@ -94,9 +94,21 @@ function PrivateLayout({
 }
 
 export function App(): JSX.Element {
-  const { authed, user, logout, login: setAuthUser } = useAuth();
+  const { authed, user, logout, login: setAuthUser, refreshSession } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get("oauth") !== "success") return;
+    (async () => {
+      try {
+        await refreshSession();
+        navigate("/dashboard", { replace: true });
+      } catch {
+        navigate("/login", { replace: true });
+      }
+    })();
+  }, [searchParams, refreshSession, navigate]);
 
   const handleLogout = async () => {
     try {
