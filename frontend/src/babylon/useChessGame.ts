@@ -145,7 +145,7 @@ function fenToBoard(fen: string): Record<string, string> {
 
 export type GameConfig =
   | { mode: "bot" }
-  | { mode: "pvp"; gameId: number; playerIsWhite: boolean };
+  | { mode: "pvp"; gameId: number; playerIsWhite: boolean; myUserId: number };
 
 export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // Backend is the arbiter: moves are validated server-side over the socket,
@@ -203,6 +203,17 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(
     config.mode === "pvp" ? config.playerIsWhite : null,);
   const [difficulty, setDifficultyState] = useState<Difficulty | null>(null);
+  // PvP: an incoming draw offer from the opponent (show accept/decline), and
+  // whether we have a draw offer of our own pending. `notice` is a transient
+  const [incomingDrawOffer, setIncomingDrawOffer] = useState(false);
+  const [drawOfferSent, setDrawOfferSent] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
+  const flashNotice = (msg: string) => {
+    setNotice(msg);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3000);
+  };
 
   const chooseDifficulty = (d: Difficulty) => {
     difficultyRef.current = d;
@@ -378,6 +389,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     socketRef.current = socket;
     const isWhite = playerIsWhite;
     const botColor = isWhite ? "b" : "w";
+    const myUserId = config.mode === "pvp" ? config.myUserId : -1;
     gameOverRef.current = false;
     workerRef.current = isPvp ? null : new ChessWorker();
 
@@ -555,21 +567,31 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       else requestBotMove("w");
     };
     // Online-only: the backend ends the game (resign, timeout, forfeit…).
-    const onGameOver = (r: { reason?: string }) => {
+    const onGameOver = (r: { reason?: string; winnerId?: number | null }) => {
       if (gameOverRef.current) return;
       gameOverRef.current = true;
       chessInitRef.current?.setEnabled(false);
-      const msg =
-        r?.reason === "opponent_disconnected_timeout"
-          ? "Opponent left — you win!"
-          : r?.reason === "resign"
-            ? "Game over — resignation"
-            : r?.reason === "timeout"
-              ? "Game over — time out"
-              : r?.reason === "draw"
-                ? "Draw agreed"
-                : "Game over";
+      setIncomingDrawOffer(false);
+      setDrawOfferSent(false);
+      const iWon = r?.winnerId != null && r.winnerId === myUserId;
+      let msg: string;
+      if (r?.reason === "draw") msg = "Draw!";
+      else if (r?.reason === "opponent_disconnected_timeout")
+        msg = "Opponent left — you win!";
+      else if (r?.reason === "resign")
+        msg = iWon ? "Opponent resigned — you win!" : "You resigned";
+      else if (r?.reason === "timeout")
+        msg = iWon ? "You win on time!" : "You lost on time";
+      else msg = "Game over";
       setGameOver(msg);
+    };
+    // PvP draw negotiation.
+    const onDrawOffered = () => {
+      if (!gameOverRef.current) setIncomingDrawOffer(true);
+    };
+    const onDrawDeclined = () => {
+      setDrawOfferSent(false);
+      flashNotice("Draw declined");
     };
     // F5 / reload: the backend re-sends the live game state so we can rebuild the
     // board to the current position instead of restarting from scratch.
@@ -608,6 +630,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     if (isPvp) {
       socketRef.current?.on("game_over", onGameOver);
       socketRef.current?.on("game_reconnected", onGameReconnected);
+      socketRef.current?.on("draw_offered", onDrawOffered);
+      socketRef.current?.on("draw_declined", onDrawDeclined);
     } else {
       socketRef.current?.on("game_created", onGameCreated);
     }
@@ -677,6 +701,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.off("game_created", onGameCreated);
       socketRef.current?.off("game_over", onGameOver);
       socketRef.current?.off("game_reconnected", onGameReconnected);
+      socketRef.current?.off("draw_offered", onDrawOffered);
+      socketRef.current?.off("draw_declined", onDrawDeclined);
       // Delete the temporary BOT game if it is still running when we leave.
       if (!isPvp && gameIdRef.current !== null && !gameOverRef.current) {
         socketRef.current?.emit("game.end", { gameId: gameIdRef.current });
@@ -705,6 +731,24 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     setCameraMoved(false);
   };
 
+  // --- PvP actions (no-ops outside a live online game) ---
+  const resign = () => {
+    if (!isPvp || gameOverRef.current || gameIdRef.current === null) return;
+    socketRef.current?.emit("resign_game", { gameId: gameIdRef.current });
+  };
+  const offerDraw = () => {
+    if (!isPvp || gameOverRef.current || gameIdRef.current === null) return;
+    socketRef.current?.emit("offer_draw", { gameId: gameIdRef.current });
+    setDrawOfferSent(true);
+  };
+  const respondDraw = (accept: boolean) => {
+    if (gameIdRef.current === null) return;
+    setIncomingDrawOffer(false);
+    socketRef.current?.emit(accept ? "accept_draw" : "decline_draw", {
+      gameId: gameIdRef.current,
+    });
+  };
+
   return {
     canvasRef,
     botThinking,
@@ -724,5 +768,12 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     resetCamera,
     hintShown,
     toggleHint,
+    isPvp,
+    resign,
+    offerDraw,
+    respondDraw,
+    incomingDrawOffer,
+    drawOfferSent,
+    notice,
   };
 }
