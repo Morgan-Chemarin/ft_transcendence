@@ -324,6 +324,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     incomingDrawOffer,
     drawOfferSent,
     notice,
+    oppDisconnect,
   } = useChessGame(pvpConfig ?? { mode: "bot" });
 
   const windowRef = useRef<HTMLDivElement>(null);
@@ -541,6 +542,24 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               >
                 Decline
               </button>
+            </div>
+          </div>
+        )}
+
+        {}
+        {oppDisconnect !== null && !gameOver && (
+          <div className="absolute top-16 left-0 right-0 flex justify-center z-20 pointer-events-none">
+            <div
+              className="flex items-center gap-3 px-5 py-3 rounded-lg border border-[#3a1010] text-[#f4d9c9]"
+              style={{
+                fontFamily: "'Grenze Gotisch', serif",
+                background: "linear-gradient(#7a3320, #4a1c11)",
+                boxShadow: "inset 0 1px 0 rgba(255,180,150,0.25), 0 4px 12px rgba(0,0,0,0.5)",
+              }}
+            >
+              <span className="text-[15px]">
+                Opponent disconnected — forfeits in {oppDisconnect}s
+              </span>
             </div>
           </div>
         )}

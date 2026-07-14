@@ -214,6 +214,12 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3000);
   };
+  const [oppDisconnect, setOppDisconnect] = useState<number | null>(null);
+  const oppTimerRef = useRef<number | null>(null);
+  const clearOppTimer = () => {
+    if (oppTimerRef.current) window.clearInterval(oppTimerRef.current);
+    oppTimerRef.current = null;
+  };
 
   const chooseDifficulty = (d: Difficulty) => {
     difficultyRef.current = d;
@@ -571,6 +577,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       if (gameOverRef.current) return;
       gameOverRef.current = true;
       chessInitRef.current?.setEnabled(false);
+      clearOppTimer();
+      setOppDisconnect(null);
       setIncomingDrawOffer(false);
       setDrawOfferSent(false);
       const iWon = r?.winnerId != null && r.winnerId === myUserId;
@@ -592,6 +600,24 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onDrawDeclined = () => {
       setDrawOfferSent(false);
       flashNotice("Draw declined");
+    };
+    // PvP: opponent lost their connection — start a visible grace countdown.
+    // If it hits 0 the backend forfeits them and sends game_over.
+    const onOpponentDisconnected = (r: { timeout?: number }) => {
+      if (gameOverRef.current) return;
+      clearOppTimer();
+      let remaining = r?.timeout ?? 30;
+      setOppDisconnect(remaining);
+      oppTimerRef.current = window.setInterval(() => {
+        remaining -= 1;
+        setOppDisconnect(remaining > 0 ? remaining : 0);
+        if (remaining <= 0) clearOppTimer();
+      }, 1000);
+    };
+    const onOpponentReconnected = () => {
+      clearOppTimer();
+      setOppDisconnect(null);
+      flashNotice("Opponent reconnected");
     };
     // F5 / reload: the backend re-sends the live game state so we can rebuild the
     // board to the current position instead of restarting from scratch.
@@ -632,6 +658,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.on("game_reconnected", onGameReconnected);
       socketRef.current?.on("draw_offered", onDrawOffered);
       socketRef.current?.on("draw_declined", onDrawDeclined);
+      socketRef.current?.on("opponent_disconnected", onOpponentDisconnected);
+      socketRef.current?.on("opponent_reconnected", onOpponentReconnected);
     } else {
       socketRef.current?.on("game_created", onGameCreated);
     }
@@ -703,6 +731,9 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.off("game_reconnected", onGameReconnected);
       socketRef.current?.off("draw_offered", onDrawOffered);
       socketRef.current?.off("draw_declined", onDrawDeclined);
+      socketRef.current?.off("opponent_disconnected", onOpponentDisconnected);
+      socketRef.current?.off("opponent_reconnected", onOpponentReconnected);
+      clearOppTimer();
       // Delete the temporary BOT game if it is still running when we leave.
       if (!isPvp && gameIdRef.current !== null && !gameOverRef.current) {
         socketRef.current?.emit("game.end", { gameId: gameIdRef.current });
@@ -775,5 +806,6 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     incomingDrawOffer,
     drawOfferSent,
     notice,
+    oppDisconnect,
   };
 }
