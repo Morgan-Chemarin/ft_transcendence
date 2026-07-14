@@ -56,6 +56,7 @@ export class MailService {
           html,
         });
         this.logger.log(`[${rid}] Sent (SMTP ID: ${info.messageId})`);
+        this.logger.debug(token); // TODO: del debug
       }
     } catch (error) {
       this.logger.error(
