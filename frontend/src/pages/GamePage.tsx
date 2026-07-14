@@ -318,10 +318,17 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     resetCamera,
     hintShown,
     toggleHint,
+    resign,
+    offerDraw,
+    respondDraw,
+    incomingDrawOffer,
+    drawOfferSent,
+    notice,
   } = useChessGame(pvpConfig ?? { mode: "bot" });
 
   const windowRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) windowRef.current?.requestFullscreen();
