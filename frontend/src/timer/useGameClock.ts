@@ -51,4 +51,12 @@ export const useGameClock = () => {
 		socket.off('game_reconnected', handleSync);
 	};
 	}, []);
+
+	useEffect(() => {
+		const interval = setInterval(() => {
+		const state = gameStateRef.current;
+		if (!state || !state.turnStartedAt)
+			return;
+
+		const elapsed = Date.now() - state.turnStartedAt;
 };
