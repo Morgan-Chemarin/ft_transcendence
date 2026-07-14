@@ -11,6 +11,7 @@ type FriendsListProps = {
 
   onInvite?: (friendId: number) => void;
   invitingFriendId?: number | null;
+  onOpenChat?: (friendId: number) => void;
 
   incomingInvite?: IncomingInvite | null;
   onAcceptInvite?: (fromUserId: number) => void;
@@ -22,6 +23,7 @@ export function FriendsList({
   error = null,
   onInvite,
   invitingFriendId = null,
+  onOpenChat,
   incomingInvite = null,
   onAcceptInvite,
 }: FriendsListProps): JSX.Element {
@@ -78,14 +80,24 @@ export function FriendsList({
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={isOffline || isInviting}
-                  onClick={() => onInvite?.(friend.id)}
-                  className="rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
-                >
-                  {isInviting ? "Invitation..." : "Proposer un match"}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenChat?.(friend.id)}
+                    className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+                  >
+                    Chat
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isOffline || isInviting}
+                    onClick={() => onInvite?.(friend.id)}
+                    className="rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+                  >
+                    {isInviting ? "Invitation..." : "Proposer un match"}
+                  </button>
+                </div>
               </li>
             );
           })}
