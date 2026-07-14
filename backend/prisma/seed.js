@@ -1,4 +1,4 @@
-// Seeds a ready-to-use, already-verified test account so developers can log in
+// Seeds ready-to-use, already-verified test accounts so developers can log in
 // right after `make dev`, without going through the email-verification flow.
 // Idempotent (upsert on the unique email), so it is safe to run on every boot.
 //
@@ -13,30 +13,44 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 
-const TEST_USER = {
-  username: 'test',
-  email: 'test@test.com',
-  password: 'Test1234!qqqqqqqqqq',
-};
+const TEST_USERS = [
+  {
+    username: 'test',
+    email: 'test@test.com',
+    password: 'Test1234!qqqqqqqqqq',
+  },
+  {
+    username: 'test2',
+    email: 'test2@test.com',
+    password: 'Test1234!qqqqqqqqqq',
+  },
+  {
+    username: 'test3',
+    email: 'test3@test.com',
+    password: 'Test1234!qqqqqqqqqq',
+  },
+];
 
 async function main() {
-  const passwordHash = await bcrypt.hash(TEST_USER.password, 12);
+  const passwordHash = await bcrypt.hash(TEST_USERS[0].password, 12);
 
-  const user = await prisma.user.upsert({
-    where: { email: TEST_USER.email },
+  for (const user of TEST_USERS) {
+    const created = await prisma.user.upsert({
+      where: { email: user.email },
     // Re-assert the dev-friendly state in case a previous run changed it.
-    update: { passwordHash, emailVerified: true, anonymized: false },
-    create: {
-      username: TEST_USER.username,
-      email: TEST_USER.email,
-      passwordHash,
-      emailVerified: true,
-    },
-  });
+      update: { passwordHash, emailVerified: true, anonymized: false },
+      create: {
+        username: user.username,
+        email: user.email,
+        passwordHash,
+        emailVerified: true,
+      },
+    });
 
-  console.log(
-    `Seed OK: test user #${user.id} — login with ${TEST_USER.email} / ${TEST_USER.password}`,
-  );
+    console.log(
+      `Seed OK: test user #${created.id} — login with ${user.email} / ${user.password}`,
+    );
+  }
 }
 
 main()
