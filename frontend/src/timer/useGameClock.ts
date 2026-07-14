@@ -42,4 +42,13 @@ export const useGameClock = () => {
 			timeoutClaimedRef.current = false;
 		}
 	};
+
+	socket.on('board_update', handleSync);
+	socket.on('game_reconnected', handleSync);
+
+	return () => {
+		socket.off('board_update', handleSync);
+		socket.off('game_reconnected', handleSync);
+	};
+	}, []);
 };
