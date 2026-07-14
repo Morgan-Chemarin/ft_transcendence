@@ -10,7 +10,7 @@ import { Color3, StandardMaterial } from "@babylonjs/core";
 
 // Below this width the game runs in the flat 2D view 
 // at or above it, the 3D view
-const IN_2D = () => window.innerWidth < 1920;
+const IN_2D = () => window.innerWidth < 1900;
 
 const DEBUG = import.meta.env.DEV;
 const stamp = () => {
@@ -644,7 +644,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       dragging = true;
     };
     // The 2D view (< 1920px) locks the camera, so never offer "Recenter" there.
-    const cameraIsFree = () => window.innerWidth >= 1920;
+    const cameraIsFree = () => window.innerWidth >= 1900;
     const onMove = () => {
       if (dragging && cameraIsFree()) setCameraMoved(true);
     };
