@@ -96,7 +96,8 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
       console.log("[WS] game_start reçu, gameId:", data.gameId);
       setInvitingFriendId(null);
       setIncomingInvite(null);
-      navigate(`/game/${data.gameId}`);
+      // Pass whiteId so the game page knows which side we play.
+      navigate(`/game/${data.gameId}`, { state: { whiteId: data.whiteId } });
     });
 
     socket.on("error", (error: any) => {

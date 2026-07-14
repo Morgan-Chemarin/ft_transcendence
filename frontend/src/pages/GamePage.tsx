@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useLocation, useParams } from "react-router-dom";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
-import { useChessGame, type Difficulty } from "../babylon/useChessGame";
+import { useChessGame, type Difficulty, type GameConfig } from "../babylon/useChessGame";
+import { useAuth } from "../context/AuthContext";
 
 function TavernButton({
   children,
@@ -283,6 +285,20 @@ function CheckmateBanner({
 }
 
 export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
+  const { gameId } = useParams();
+  const { user } = useAuth();
+  const { whiteId } = (useLocation().state ?? {}) as { whiteId?: number };
+  const pvpConfig: GameConfig | null =
+    gameId !== undefined && whiteId !== undefined && user
+      ? {
+          mode: "pvp",
+          gameId: Number(gameId),
+          playerIsWhite: whiteId === user.id,
+          myUserId: user.id,
+        }
+      : null;
+  const isPvp = pvpConfig !== null;
+
   const {
     canvasRef,
     botThinking,
@@ -302,10 +318,17 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     resetCamera,
     hintShown,
     toggleHint,
-  } = useChessGame();
+    resign,
+    offerDraw,
+    respondDraw,
+    incomingDrawOffer,
+    drawOfferSent,
+    notice,
+  } = useChessGame(pvpConfig ?? { mode: "bot" });
 
   const windowRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) windowRef.current?.requestFullscreen();
@@ -383,13 +406,14 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           }
         `}</style>
 
-        {difficulty === null ? (
-          <ChooseDifficultyBanner onChoose={chooseDifficulty} />
-        ) : (
-          playerIsWhite === null && (
-            <ChooseSideBanner onChoose={setPlayerIsWhite} />
-          )
-        )}
+        {!isPvp &&
+          (difficulty === null ? (
+            <ChooseDifficultyBanner onChoose={chooseDifficulty} />
+          ) : (
+            playerIsWhite === null && (
+              <ChooseSideBanner onChoose={setPlayerIsWhite} />
+            )
+          ))}
 
         {checkmatePending && !gameOver && (
           <CheckmateBanner onContinue={playCheckmate} />
@@ -423,7 +447,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           </div>
         )}
 
-        {playerIsWhite !== null && !gameOver && !gameEnding && (
+        {!isPvp && playerIsWhite !== null && !gameOver && !gameEnding && (
           <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
             {hintPending && (
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
@@ -439,6 +463,97 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
             >
               {hintShown ? "Hide hint" : "Show hint"}
             </button>
+          </div>
+        )}
+
+        {}
+        {isPvp && !gameOver && !gameEnding && (
+          <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
+            <button
+              onClick={offerDraw}
+              disabled={drawOfferSent}
+              className="rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-black/65 text-white/80 border-white/30 disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ fontFamily: "'Exo 2', sans-serif" }}
+            >
+              {drawOfferSent ? "Draw offered…" : "Offer draw"}
+            </button>
+            {confirmResign ? (
+              <>
+                <span
+                  className="text-[11px] sm:text-[13px] text-white/90"
+                  style={{ fontFamily: "'Exo 2', sans-serif" }}
+                >
+                  Resign?
+                </span>
+                <button
+                  onClick={() => {
+                    setConfirmResign(false);
+                    resign();
+                  }}
+                  className="rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-[#7f1d1d]/80 text-white border-[#ef4444]/50"
+                  style={{ fontFamily: "'Exo 2', sans-serif" }}
+                >
+                  Yes
+                </button>
+                <button
+                  onClick={() => setConfirmResign(false)}
+                  className="rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-black/65 text-white/80 border-white/30"
+                  style={{ fontFamily: "'Exo 2', sans-serif" }}
+                >
+                  No
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => setConfirmResign(true)}
+                className="rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-[#7f1d1d]/80 text-white border-[#ef4444]/50"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                Resign
+              </button>
+            )}
+          </div>
+        )}
+
+        {}
+        {incomingDrawOffer && !gameOver && (
+          <div className="absolute top-16 left-0 right-0 flex justify-center z-20 pointer-events-none">
+            <div
+              className="pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-lg border border-[#2a1a0c] text-[#f4e7c9]"
+              style={{
+                fontFamily: "'Grenze Gotisch', serif",
+                background: "linear-gradient(#6f4d27, #4a3117)",
+                boxShadow: "inset 0 1px 0 rgba(255,220,150,0.25), 0 4px 12px rgba(0,0,0,0.5)",
+              }}
+            >
+              <span className="text-[15px]">Opponent offers a draw</span>
+              <button
+                onClick={() => respondDraw(true)}
+                className="rounded-md px-3 py-1 text-[13px] bg-[#15803d]/80 text-white border border-[#4ade80]/40 cursor-pointer"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                Accept
+              </button>
+              <button
+                onClick={() => respondDraw(false)}
+                className="rounded-md px-3 py-1 text-[13px] bg-black/50 text-white/80 border border-white/30 cursor-pointer"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                Decline
+              </button>
+            </div>
+          </div>
+        )}
+
+        {}
+        {notice && (
+          <div className="absolute top-14 left-0 right-0 flex justify-center z-20 pointer-events-none">
+            <span
+              className="px-4 py-1.5 rounded-md bg-black/70 text-white/90 text-[13px]"
+              style={{ fontFamily: "'Exo 2', sans-serif" }}
+            >
+              {notice}
+            </span>
           </div>
         )}
 
