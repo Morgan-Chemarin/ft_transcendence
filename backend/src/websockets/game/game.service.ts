@@ -163,15 +163,9 @@ export class GameService {
       select: { whiteId: true, blackId: true },
     });
 
-      const forfeitUpdate = await this.prisma.game.updateMany({
-        where: { id: game.id, result: 'ONGOING' },
-        data: { result: resultColor },
-      });
-      if (forfeitUpdate.count > 0) {
-        await this.prisma.user.updateMany({
-          where: { id: { in: [game.whiteId, game.blackId] } },
-          data: { activity: 'AVAILABLE' },
-        });
+    if (!game || game.whiteId !== game.blackId) {
+      return false;
+    }
 
     await this.prisma.game.delete({ where: { id: gameId } });
     this.logger.log(`Bot game deleted gameId=${gameId}`);
@@ -184,8 +178,12 @@ export class GameService {
       where: { whiteId: userId, blackId: userId },
     });
 
-    this.disconnectionTimers.set(userId, timer);
-    return { gameId: game.id };
+    if (result.count > 0) {
+      this.logger.log(
+        `Deleted ${result.count} orphaned bot game(s) for userId=${userId}`,
+      );
+    }
+    return result.count;
   }
 
   async getReconnectState(gameId: number, userId: number) {
