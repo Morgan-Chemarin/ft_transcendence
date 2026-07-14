@@ -70,6 +70,7 @@ const INIT_BOARD: Record<string, string> = {
 const HINT_MAX_DEPTH = 12;
 const HINT_STEP_BUDGET_MS = 1500;
 const BOT_MIN_THINK_MS = 1200;
+const DRAW_OFFER_MS = 10000;
 
 export type Difficulty = "veryEasy" | "easy" | "medium" | "hard";
 
@@ -219,6 +220,16 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   const clearOppTimer = () => {
     if (oppTimerRef.current) window.clearInterval(oppTimerRef.current);
     oppTimerRef.current = null;
+  };
+  const drawInTimerRef = useRef<number | null>(null);
+  const drawOutTimerRef = useRef<number | null>(null);
+  const clearDrawInTimer = () => {
+    if (drawInTimerRef.current) window.clearTimeout(drawInTimerRef.current);
+    drawInTimerRef.current = null;
+  };
+  const clearDrawOutTimer = () => {
+    if (drawOutTimerRef.current) window.clearTimeout(drawOutTimerRef.current);
+    drawOutTimerRef.current = null;
   };
 
   const chooseDifficulty = (d: Difficulty) => {
@@ -579,6 +590,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       chessInitRef.current?.setEnabled(false);
       clearOppTimer();
       setOppDisconnect(null);
+      clearDrawInTimer();
+      clearDrawOutTimer();
       setIncomingDrawOffer(false);
       setDrawOfferSent(false);
       const iWon = r?.winnerId != null && r.winnerId === myUserId;
@@ -593,11 +606,17 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       else msg = "Game over";
       setGameOver(msg);
     };
-    // PvP draw negotiation.
+    // PvP draw negotiation. An incoming offer auto-expires after DRAW_OFFER_MS.
     const onDrawOffered = () => {
-      if (!gameOverRef.current) setIncomingDrawOffer(true);
+      if (gameOverRef.current) return;
+      setIncomingDrawOffer(true);
+      clearDrawInTimer();
+      drawInTimerRef.current = window.setTimeout(() => {
+        setIncomingDrawOffer(false);
+      }, DRAW_OFFER_MS);
     };
     const onDrawDeclined = () => {
+      clearDrawOutTimer();
       setDrawOfferSent(false);
       flashNotice("Draw declined");
     };
@@ -734,6 +753,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.off("opponent_disconnected", onOpponentDisconnected);
       socketRef.current?.off("opponent_reconnected", onOpponentReconnected);
       clearOppTimer();
+      clearDrawInTimer();
+      clearDrawOutTimer();
       // Delete the temporary BOT game if it is still running when we leave.
       if (!isPvp && gameIdRef.current !== null && !gameOverRef.current) {
         socketRef.current?.emit("game.end", { gameId: gameIdRef.current });
@@ -771,9 +792,15 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     if (!isPvp || gameOverRef.current || gameIdRef.current === null) return;
     socketRef.current?.emit("offer_draw", { gameId: gameIdRef.current });
     setDrawOfferSent(true);
+    // Our own offer auto-expires so the "Draw offered…" state reverts after 10s.
+    clearDrawOutTimer();
+    drawOutTimerRef.current = window.setTimeout(() => {
+      setDrawOfferSent(false);
+    }, DRAW_OFFER_MS);
   };
   const respondDraw = (accept: boolean) => {
     if (gameIdRef.current === null) return;
+    clearDrawInTimer();
     setIncomingDrawOffer(false);
     socketRef.current?.emit(accept ? "accept_draw" : "decline_draw", {
       gameId: gameIdRef.current,
