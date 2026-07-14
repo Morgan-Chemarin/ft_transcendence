@@ -1,4 +1,4 @@
-import type { PendingFriendRequest } from "../../api/friends";
+import type { PendingFriendRequest } from "../../../api/friends";
 
 type PendingRequestsListProps = {
   pending: PendingFriendRequest[];
@@ -28,7 +28,9 @@ export function PendingRequestsList({
         >
           <div className="flex flex-col">
             <span>{req.username}</span>
-            {req.status && <span className="text-xs text-gray-400">{req.status}</span>}
+            {req.status && (
+              <span className="text-xs text-gray-400">{req.status}</span>
+            )}
           </div>
 
           <button

@@ -53,7 +53,7 @@ dev:
 
 # stop the dev stack, keeps volumes (db + wasm) intact
 dev-down:
-	$(COMPOSE_DEV) down
+	$(COMPOSE_DEV) --profile tools down
 
 # rebuild + restart the dev stack without losing data (db/wasm kept)
 # usage: after changing code / a Dockerfile in dev, reload without starting from scratch
@@ -62,12 +62,12 @@ dev-re: dev-down dev
 # stop the dev stack AND remove volumes (db + wasm lost)
 # usage: start over with fresh db/wasm, without touching already built images
 dev-clean:
-	$(COMPOSE_DEV) down -v --remove-orphans
+	$(COMPOSE_DEV) --profile tools down -v --remove-orphans
 
 # total reset: removes volumes (db + wasm) and dev images, then rebuilds and restarts everything (migrations included)
 # usage: unsure about the state of the dev environment, start fresh in a single command
 dev-fclean:
-	$(COMPOSE_DEV) down -v --rmi all --remove-orphans
+	$(COMPOSE_DEV) --profile tools down -v --rmi all --remove-orphans
 
 # show the state of the dev containers
 dev-status:
@@ -87,21 +87,21 @@ dev-build:
 
 # stop BOTH stacks (dev + prod), keep volumes + images (quick context switch)
 down-all:
-	-$(COMPOSE_DEV) down --remove-orphans
+	-$(COMPOSE_DEV) --profile tools down --remove-orphans
 	-$(COMPOSE) down --remove-orphans
 
 # destroy BOTH stacks (dev + prod): containers, volumes, orphans. Images are KEPT
 # so the next `make` rebuilds from cache. Re-ups nothing.
 # Use before switching stacks, e.g. `make nuke && make`.
 nuke:
-	-$(COMPOSE_DEV) down -v --remove-orphans
+	-$(COMPOSE_DEV) --profile tools down -v --remove-orphans
 	-$(COMPOSE) down -v --remove-orphans
 
 # scorched earth: both stacks + their images + the build cache.
 # `docker builder prune` is what clears the Rust/cargo BuildKit cache — the real
 # hard clean, since `--no-cache` alone doesn't touch it.
 nuke-hard: nuke
-	-$(COMPOSE_DEV) down --rmi all
+	-$(COMPOSE_DEV) --profile tools down --rmi all
 	-$(COMPOSE) down --rmi all
 	docker builder prune -f
 
