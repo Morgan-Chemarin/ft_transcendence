@@ -2,7 +2,7 @@
 ###  AVATAR API — REST Client Tests
 ### ═══════════════════════════════════════════════════════════
 
-@baseUrl        = http://localhost:3000
+@baseUrl        = https://localhost
 @contentType    = Content-Type: application/json
 @testEmail      = test@test.com
 @testPassword   = Test1234!qqqqqqqqqq
@@ -25,7 +25,7 @@ GET {{baseUrl}}/users/{{userId}}/avatar
 Authorization: Bearer {{accessToken}}
 
 ### ── UPLOAD AVATAR ───────────────────────────────────────
-POST http://localhost:3000/users/avatar
+POST http://localhost/users/avatar
 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsImVtYWlsIjoic3lqQHN5ai5jb20iLCJpYXQiOjE3ODI2MDYxMTIsImV4cCI6MTc4MjYwNzAxMn0.bmIoB9nir_8mOh1EldAWHcaFCDiVnIVbi3rMxyHVIAg
 Content-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW
 
