@@ -56,7 +56,6 @@ export class MailService {
           html,
         });
         this.logger.log(`[${rid}] Sent (SMTP ID: ${info.messageId})`);
-        this.logger.debug(token); // TODO: del debug
       }
     } catch (error) {
       this.logger.error(
@@ -79,6 +78,7 @@ export class MailService {
 		  <p>This link will expire in 24 hours.</p>
 		  <p>If you did not create an account, please ignore this email.</p>`,
     );
+    this.logger.debug(token); // TODO: del debug
   }
 
   async sendPasswordResetEmail(to: string, token: string) {
