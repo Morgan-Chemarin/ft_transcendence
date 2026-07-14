@@ -528,6 +528,8 @@ export type ChessInit = {
   promotePawn: (sq: string, pieceCode: string) => Promise<void>;
   syncSprites: () => void;
   setCheckedSquare: (sq: string | null) => void;
+  // Wipe every piece and recreate the position from a { square: pieceCode } map.
+  rebuildFromBoard: (board: Record<string, string>) => Promise<void>;
   cleanup: () => void;
 };
 
@@ -569,6 +571,21 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     sprites.syncSprites();
   };
 
+  const rebuildFromBoard = async (board: Record<string, string>): Promise<void> => {
+    for (const m of pieceMap.values()) m.dispose();
+    pieceMap.clear();
+    await Promise.all(
+      Object.entries(board).map(async ([sq, code]) => {
+        const { root, yOffset } = await loadPiece(sq, code, scene);
+        if (scene.isDisposed) { root.dispose(); return; }
+        root.position = new Vector3(sq.charCodeAt(0) - 96, yOffset, parseInt(sq[1]));
+        root.setEnabled(!currentIs2D);
+        pieceMap.set(sq, root);
+      }),
+    );
+    if (!scene.isDisposed) sprites.syncSprites();
+  };
+
   return {
     pieceMap,
     scene,
@@ -577,6 +594,7 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     promotePawn,
     syncSprites: sprites.syncSprites,
     setCheckedSquare: sprites.setCheckedSquare,
+    rebuildFromBoard,
     cleanup: () => {
       cleanupMove();
       cleanupRender();

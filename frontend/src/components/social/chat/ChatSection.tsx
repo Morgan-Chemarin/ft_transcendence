@@ -25,7 +25,11 @@ export type Message = {
   status: MessageStatus;
 };
 
-export function ChatSection(): JSX.Element {
+type ChatSectionProps = {
+  forcedFriendId?: number | null;
+};
+
+export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +44,13 @@ export function ChatSection(): JSX.Element {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
 
+  // 
+  useEffect(() => {
+    if (forcedFriendId) {
+      setSelectedFriendId(forcedFriendId);
+    }
+  }, [forcedFriendId]);
+
   // pour afficher les conversations
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +63,7 @@ export function ChatSection(): JSX.Element {
         const data = await listConversations();
         if (cancelled) return;
         setConversations(data);
-        if (data.length > 0) {
+        if (data.length > 0 && !forcedFriendId) {
           setSelectedFriendId(data[0].friendId);
         }
       } catch (e) {
@@ -70,7 +81,7 @@ export function ChatSection(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [forcedFriendId]);
 
   // pour lister les messages d'une discussion
   useEffect(() => {
@@ -133,7 +144,7 @@ export function ChatSection(): JSX.Element {
   }
 
   return (
-    <section className="w-full max-w-3xl mt-10 rounded-xl border border-white/10 bg-white/5 p-4">
+    <section className="w-full max-w-3xl rounded-xl border border-white/10 bg-white/5 p-4">
       <h2 className="text-xl font-semibold mb-3">Chat</h2>
 
       {loading && <p className="text-gray-400">Chargement du chat...</p>}

@@ -99,7 +99,7 @@ export class GameService {
     await this.prisma.game.updateMany({
       where: { id: game.id, result: 'ONGOING' },
       data: {
-        ...(isWhite ? { whiteDisconnectedAt: now } : { blackDiconnectedAt: now }),
+        ...(isWhite ? { whiteDisconnectedAt: now } : { blackDisconnectedAt: now }),
       },
     });
 
@@ -127,6 +127,83 @@ export class GameService {
 
     this.disconnectionTimers.set(userId, timer);
     return { gameId: game.id };
+  }
+
+  /*
+    TEMPORARY bot game: same shape as a real game, but both sides are the same
+    user (there is no bot account). It is deleted with deleteBotGame when the
+    game ends or the player leaves. The clock is set huge so playMove's timeout
+    logic never fires (bot games are untimed).
+  */
+  async createBotGame(userId: number) {
+    const BOT_CLOCK_MS = 86_400_000; // 1 day, effectively untimed
+    const game = await this.prisma.game.create({
+      data: {
+        whiteId: userId,
+        blackId: userId,
+        result: 'ONGOING',
+        fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
+        moves: [],
+        initialTimeSecs: BOT_CLOCK_MS / 1000,
+        whiteTimeMs: BOT_CLOCK_MS,
+        blackTimeMs: BOT_CLOCK_MS,
+        activeColor: 'WHITE',
+        turnStartedAt: new Date(),
+      },
+    });
+
+    this.logger.log(`Bot game created gameId=${game.id} user=${userId}`);
+    return game;
+  }
+
+  // A bot game is identified by both sides being the same user.
+  async deleteBotGame(gameId: number) {
+    const game = await this.prisma.game.findUnique({
+      where: { id: gameId },
+      select: { whiteId: true, blackId: true },
+    });
+
+      const forfeitUpdate = await this.prisma.game.updateMany({
+        where: { id: game.id, result: 'ONGOING' },
+        data: { result: resultColor },
+      });
+      if (forfeitUpdate.count > 0) {
+        await this.prisma.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
+
+    await this.prisma.game.delete({ where: { id: gameId } });
+    this.logger.log(`Bot game deleted gameId=${gameId}`);
+    return true;
+  }
+
+  // Cleanup for orphaned bot games (e.g. the player closed the tab / reloaded).
+  async deleteUserBotGames(userId: number) {
+    const result = await this.prisma.game.deleteMany({
+      where: { whiteId: userId, blackId: userId },
+    });
+
+    this.disconnectionTimers.set(userId, timer);
+    return { gameId: game.id };
+  }
+
+  async getReconnectState(gameId: number, userId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    if (!game || game.result !== 'ONGOING') return null;
+    if (game.whiteId === game.blackId) return null;
+    if (game.whiteId !== userId && game.blackId !== userId) return null;
+    return {
+      gameId: game.id,
+      fen: game.fen[game.fen.length - 1],
+      moves: game.moves,
+      whiteId: game.whiteId,
+      blackId: game.blackId,
+      whiteTimeMs: game.whiteTimeMs,
+      blackTimeMs: game.blackTimeMs,
+      turnStartedAt: game.turnStartedAt,
+      activeColor: game.activeColor,
+    };
   }
 
   /*
@@ -193,7 +270,8 @@ export class GameService {
     let newResult: GameResult = 'ONGOING';
     if (response.status === 'mate') {
       newResult = gameState.turn === 'w' ? 'WHITE_WIN' : 'BLACK_WIN';
-    } else if (response.status === 'stalemate') {
+    } else if (response.status === 'stalemate' || response.status === 'draw') {
+      // 'draw' covers 50-move / insufficient material / threefold repetition.
       newResult = 'DRAW';
     }
 

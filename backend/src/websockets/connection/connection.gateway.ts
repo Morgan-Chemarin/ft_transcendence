@@ -69,7 +69,7 @@ export class ConnectionGateway
           result: 'ONGOING',
         },
       });
-      if (activeGame)
+      if (activeGame && activeGame.whiteId !== activeGame.blackId)
       {
         this.gameService.cancelDisconnectTimer(userId);
         const roomId = `game_${activeGame.id}`;
@@ -115,6 +115,9 @@ export class ConnectionGateway
     this.logger.log(`[WS] Disconnected userId=${userId} socketId=${client.id}`);
 
     try {
+      // Remove any temporary bot game left behind by this player.
+      await this.gameService.deleteUserBotGames(userId);
+
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: { activity: true },
