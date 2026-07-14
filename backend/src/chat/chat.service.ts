@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SendMessageDto } from './dto/send-message.dto';
-import { ChatGateway } from './chat.gateway';
+import { ChatGateway } from '../websockets/chat/chat.gateway';
 import { Prisma } from '@prisma/client';
 import { getRequestId } from '../common/context/request.context';
 
