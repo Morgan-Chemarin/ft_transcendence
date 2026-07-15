@@ -88,7 +88,7 @@ export const useGameClock = () => {
 	}, 50);
 
 	return () => clearInterval(interval);
-}, []);
+}, [socket]);
 
 	return { whiteTime, blackTime, activeColor };
 };

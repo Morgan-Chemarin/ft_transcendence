@@ -311,6 +311,8 @@ export class GameService {
       throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
+    if (claimerId !== game.whiteId && claimerId !== game.blackId)
+      throw new BadRequestException();
     const now = new Date();
     const isWhiteTurn = game.activeColor === 'WHITE';
     const elapsedMs = now.getTime() - game.turnStartedAt.getTime();
