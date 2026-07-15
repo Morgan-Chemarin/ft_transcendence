@@ -180,7 +180,6 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // Number of plies applied so far; a takeback removes 2 (player move + bot reply).
   const plyRef = useRef(0);
   const hintRef = useRef<Mesh[]>([]);
-  const checkRef = useRef<Mesh | null>(null);
   const checkTintRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
   // Latest best move streamed by the background hint search (deepest so far).
   const currentHintRef = useRef<{ from: string; to: string } | null>(null);
@@ -260,8 +259,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   };
 
   const clearCheckHighlight = () => {
-    checkRef.current?.dispose();
-    checkRef.current = null;
+    chessInitRef.current?.setCheckedSquare(null);
     if (checkTintRef.current) {
       for (const { mat, emissive } of checkTintRef.current) mat.emissiveColor = emissive;
       checkTintRef.current = null;
@@ -269,7 +267,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   };
 
   // Mark the king of the given colour (the side left in check / mated) as in danger:
-  // a red ring in 2D (the 3D king is hidden there), a red tint on the piece in 3D.
+  // swap its sprite to the "in check" image in 2D, tint the 3D piece red in 3D.
   const showCheckedKing = (isWhite: boolean) => {
     const ci = chessInitRef.current;
     if (!ci) return;
@@ -280,7 +278,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     );
     if (!kingSq) return;
     if (IN_2D()) {
-      checkRef.current = createRing(`check_ring_${kingSq}`, kingSq, [0.9, 0, 0], ci.scene, 0.9);
+      ci.setCheckedSquare(kingSq);
       return;
     }
     const king = ci.pieceMap.get(kingSq);
