@@ -229,7 +229,7 @@ export class GameGateway {
         const roomId = `game_${gameIdNum}`;
         this.server.to(roomId).emit('game_over', {
           reason: 'timeout',
-          winnerId: client.data.userId,
+          winnerId: response.winnerId,
         });
         this.server.in(roomId).socketsLeave(roomId);
       }
