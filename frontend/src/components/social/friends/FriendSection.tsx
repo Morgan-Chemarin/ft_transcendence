@@ -102,6 +102,13 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
       navigate(`/game/${data.gameId}`, { state: { whiteId: data.whiteId } });
     });
 
+    // The invited friend declined: stop showing "inviting…" and let us know.
+    socket.on("invitation_declined", (data: any) => {
+      console.log("[WS] invitation_declined reçu:", data);
+      setInvitingFriendId(null);
+      setMessage("Invitation refusée");
+    });
+
     socket.on("error", (error: any) => {
       console.error("[WS] Erreur:", error);
       setInvitingFriendId(null);
@@ -111,6 +118,7 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
     return () => {
       socket.off("game_invitation");
       socket.off("game_start");
+      socket.off("invitation_declined");
       socket.off("error");
     };
   }, [socket, navigate]);
@@ -171,7 +179,15 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
     socket.emit("accept_game", { opponentId: fromUserId });
   };
 
-  // decline invite when route is up
+  const handleDeclineInvite = (fromUserId: number) => {
+    if (!socket) {
+      setMessage("Connexion websocket non disponible");
+      return;
+    }
+    console.log("[UI] Envoi decline_game pour userId:", fromUserId);
+    socket.emit("decline_game", { requesterId: fromUserId });
+    setIncomingInvite(null);
+  };
 
   return (
     <div className="w-full max-w-md">
@@ -197,6 +213,7 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
             onOpenChat={onOpenChat}
             incomingInvite={incomingInvite}
             onAcceptInvite={handleAcceptInvite}
+            onDeclineInvite={handleDeclineInvite}
           />
         </>
       )}

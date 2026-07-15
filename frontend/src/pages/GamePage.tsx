@@ -405,7 +405,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       </TavernButton>
       {showNames && (
         <div className="w-full flex justify-center mt-2 mb-1.5">
-          <div className="w-full max-w-[80vh] min-[1920px]:max-w-[1400px]">
+          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px]">
             <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
               {opponentName}
             </span>
@@ -415,7 +415,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       <div
         id="babylon-window"
         ref={windowRef}
-        className={`w-full max-w-[80vh] aspect-square min-[1920px]:max-w-[1400px] min-[1920px]:aspect-auto min-[1920px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative${
+        className={`w-full max-w-[80vh] aspect-square min-[1900px]:max-w-[1400px] min-[1900px]:aspect-auto min-[1900px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative${
           controlsHidden ? " cursor-none" : ""
         }`}
       >
@@ -627,7 +627,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       </div>
       {showNames && (
         <div className="w-full flex justify-center mt-1.5">
-          <div className="w-full max-w-[80vh] min-[1920px]:max-w-[1400px]">
+          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px]">
             <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
               {user!.username}
             </span>

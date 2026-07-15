@@ -748,7 +748,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onDown = () => {
       dragging = true;
     };
-    // The 2D view (< 1920px) locks the camera, so never offer "Recenter" there.
+    // The 2D view (< 1900px) locks the camera, so never offer "Recenter" there.
     const cameraIsFree = () => window.innerWidth >= 1900;
     const onMove = () => {
       if (dragging && cameraIsFree()) setCameraMoved(true);
