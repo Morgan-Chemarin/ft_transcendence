@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { 
-      listConversations,
+      getConversation,
       listMessages,
-      sendMessage
+      sendMessage,
+      type ChatMessage,
     } from "../../../api/chat";
+import { useAuth } from "../../../context/AuthContext";
+import { useSocket } from "../../../context/SocketContext";
 
 export type MessageStatus = "sending" | "sent" | "failed";
 
@@ -29,18 +32,30 @@ type ChatSectionProps = {
   forcedFriendId?: number | null;
 };
 
+function toMessage(dto: ChatMessage, friendId: number): Message {
+  return {
+    id: dto.id,
+    friendId,
+    senderId: dto.senderId,
+    content: dto.content,
+    createdAt: dto.createdAt,
+    status: "sent",
+  };
+}
+
 export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.Element {
+  const { accessToken } = useAuth();
+  const { socket } = useSocket();
+  
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // afficher et cibler des conversations
-  const [conversations, setConversations] = useState<Conversation[]>([]);
+  // cibler une conversation
   const [selectedFriendId, setSelectedFriendId] = useState<number | null>(null);
-  
   // afficher les messages de la discussion
   const [messages, setMessages] = useState<Message[]>([]);
-
-  // pour sendMessgae
+  
+  // pour onSend
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -53,19 +68,29 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
 
   // pour afficher les conversations
   useEffect(() => {
+
+    if (!selectedFriendId || !accessToken) {
+      setMessages([]);
+      return;
+    }
+
     let cancelled = false;
 
-    async function loadConversations() {
+    async function loadConversation() {
       setLoading(true);
       setError(null);
 
       try {
-        const data = await listConversations();
+        const data = await getConversation(accessToken, selectedFriendId);
         if (cancelled) return;
-        setConversations(data);
-        if (data.length > 0 && !forcedFriendId) {
-          setSelectedFriendId(data[0].friendId);
-        }
+
+        const conversationMapped = data.messages
+          .map((m) => toMessage(m, selectedFriendId))
+          .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+          
+        setMessages(conversationMapped);
+
+        // markAsRead
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : "Erreur chargement chat");
@@ -76,12 +101,12 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
         }
       }
     }
-    loadConversations();
+    loadConversation();
 
     return () => {
       cancelled = true;
     };
-  }, [forcedFriendId]);
+  }, [forcedFriendId, accessToken]);
 
   // pour lister les messages d'une discussion
   useEffect(() => {
@@ -107,6 +132,8 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
       cancelled = true;
     };
   }, [selectedFriendId]);
+
+  // useEffect for on ws ( pour recevoir un message )
 
   async function onSend() {
     if (!selectedFriendId) return;
@@ -147,95 +174,61 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
     <section className="w-full max-w-3xl rounded-xl border border-white/10 bg-white/5 p-4">
       <h2 className="text-xl font-semibold mb-3">Chat</h2>
 
-      {loading && <p className="text-gray-400">Chargement du chat...</p>}
-      {error && <p className="text-red-400 mb-2">{error}</p>}
-
-      {!loading && conversations.length === 0 && (
-        <p className="text-gray-400">Aucune conversation</p>
+      {!selectedFriendId && (
+        <p className="text-gray-400">
+          Ouvre un chat depuis l'onglet Amis (bouton Chat).
+        </p>
       )}
 
-      {!loading && conversations.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-[280px_1fr]">
+      {selectedFriendId && loading && (
+        <p className="text-gray-400">Chargement des messages...</p>
+      )}
 
-          {/* la liste des conversations avec un boutton pour choisir quelle conversion on regarde */}
-          <ul className="flex flex-col gap-2">
-            {conversations.map((conversation) => {
-              const isSelected = selectedFriendId === conversation.friendId;
+      {error && <p className="text-red-400 mb-2">{error}</p>}
 
-              return (
-                <li key={conversation.friendId}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedFriendId(conversation.friendId)}
-                    className={
-                      "w-full rounded-lg px-4 py-3 text-left bg-white/5 hover:bg-white/10 " +
-                      (isSelected ? "ring-1 ring-indigo-400" : "")
-                    }
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">{conversation.friendName}</span>
-                    </div>
-
-                    <p className="mt-1 text-sm text-gray-400 truncate">
-                      {conversation.lastMessage}
-                    </p>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          {/* pour afficher la discussion de la conversation ciblé par selectedFriendId */}
-          <div className="rounded-lg bg-black/20 p-4">
-            {!selectedFriendId && (
-              <p className="text-gray-400">Sélectionne une conversation.</p>
-            )}
-
-            {selectedFriendId && messages.length === 0 && (
-              <p className="text-gray-400">Pas encore de messages.</p>
-            )}
-
-            {selectedFriendId && messages.length > 0 && (
-              <div className="flex flex-col gap-2">
-                {messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className="rounded-lg bg-white/10 px-3 py-2 text-sm text-white"
-                  >
-                    <p>{message.content}</p>
-                    <p className="mt-1 text-xs text-gray-400">
-                      {new Date(message.createdAt).toLocaleTimeString()}
-                    </p>
-                  </div>
-                ))}
+      {selectedFriendId && !loading && messages.length === 0 && (
+        <p className="text-gray-400">Pas encore de messages.</p>
+      )}
+      
+      {selectedFriendId && messages.length > 0 && (
+        <div className="rounded-lg bg-black/20 p-4">
+          <div className="flex flex-col gap-2">
+            {messages.map((message) => (
+              <div
+                key={message.id}
+                className="rounded-lg bg-white/10 px-3 py-2 text-sm text-white"
+              >
+                <p>{message.content}</p>
+                <p className="mt-1 text-xs text-gray-400">
+                  {new Date(message.createdAt).toLocaleTimeString()}
+                </p>
               </div>
-            )}
-
-            {/* input/button pour envoyer un message */}
-            {selectedFriendId && (
-              <div className="mt-4 flex gap-2">
-                <input
-                  type="text"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder="Écris un message..."
-                  className="flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm text-white outline-none"
-                />
-
-                <button
-                  type="button"
-                  onClick={onSend}
-                  disabled={!selectedFriendId || sending}
-                  className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
-                >
-                  {sending ? "Envoi..." : "Envoyer"}
-                </button>
-              </div>
-            )}
-
+            ))}
           </div>
         </div>
       )}
+
+      {selectedFriendId && (
+        <div className="mt-4 flex gap-2">
+          <input
+            type="text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Ecris un message..."
+            className="flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm text-white outline-none"
+          />
+
+          <button
+            type="button"
+            onClick={onSend}
+            disabled={sending}
+            className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+          >
+            {sending ? "Envoi..." : "Envoyer"}
+          </button>
+        </div>
+      )}
+
     </section>
   );
 }

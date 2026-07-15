@@ -54,14 +54,61 @@ let mockMessagesByFriendId: Record<number, Message[]> = {
   ],
 };
 
-// laffichage initial des amis, conversation et historique de discussion avec REST
-export async function listConversations(): Promise<Conversation[]> {
-  await wait(250);
-  return [...mockConversations].sort((a, b) => {
-	const aTime = a.lastAt ? Date.parse(a.lastAt) : 0;
-	const bTime = b.lastAt ? Date.parse(b.lastAt) : 0;
-	return bTime - aTime;
-  });
+
+async function extractError(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { message?: string | string[] };
+    if (Array.isArray(body.message)) return body.message.join(", ");
+    if (body.message) return body.message;
+  } catch {
+    // non-JSON
+  }
+  return `Erreur ${res.status}`;
+}
+
+function getAuthHeaders(token: string): HeadersInit {
+  return {
+    Authorization: "Bearer " + token,
+    "Content-Type": "application/json",
+  };
+}
+
+
+export type ChatMessage = {
+  id: number;
+  content: string;
+  createdAt: string;
+  readAt: string | null;
+  senderId: number;
+  recipientId: number;
+  sender: {
+    id: number;
+    username: string;
+    avatarUrl: string | null;
+  };
+};
+
+export type ConversationPage = {
+  messages: ChatMessage[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+// historique de discussion avec REST
+export async function getConversation(
+  token: string,
+  friendId: number,
+  limit: number = 50,
+  offset: number = 0,
+): Promise<ConversationPage> {
+  const res = await fetch(
+    `/chat/conversation/${friendId}?limit=${limit}&offset=${offset}`,
+    { headers: getAuthHeaders(token) },
+  );
+
+  if (!res.ok) throw new Error(await extractError(res));
+  return (await res.json()) as ConversationPage;
 }
 
 export async function listMessages(friendId: number): Promise<Message[]> {
