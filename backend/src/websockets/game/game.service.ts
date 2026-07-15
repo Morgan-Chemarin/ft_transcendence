@@ -239,7 +239,8 @@ export class GameService {
       where: { id: gameId },
     });
 
-    if (!game) throw new BadRequestException('Game not found');
+    if (!game)
+      throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
 
@@ -289,13 +290,18 @@ export class GameService {
       throw new BadRequestException('ilegal move');
     }
 
-    let newResult: GameResult = 'ONGOING';
-    if (response.status === 'mate') {
-      newResult = gameState.turn === 'w' ? 'WHITE_WIN' : 'BLACK_WIN';
-    } else if (response.status === 'stalemate' || response.status === 'draw') {
-      // 'draw' covers 50-move / insufficient material / threefold repetition.
-      newResult = 'DRAW';
+    const incrementMS = 3000;
+    if (isWhiteTurn) {
+      newWhiteTime += incrementMS;
+    } else {
+      newBlackTime += incrementMS;
     }
+
+    let newResult: GameResult = 'ONGOING';
+    if (response.status === 'mate')
+      newResult = gameState.turn === 'w' ? 'WHITE_WIN' : 'BLACK_WIN';
+    else if (response.status === 'stalemate' || response.status === 'draw')
+      newResult = 'DRAW';
 
     await this.prisma.game.update({
       where: { id: gameId },
@@ -320,7 +326,7 @@ export class GameService {
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
-    return { ...response, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime };
+    return { ...response, gameId, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime, turnStartedAt: now, activeColor: isWhiteTurn ? 'BLACK' : 'WHITE' };
   }
 
   async claimTimeout(gameId: number, claimerId: number) {
@@ -344,7 +350,7 @@ export class GameService {
         where: { id: { in: [game.whiteId, game.blackId] } },
         data: { activity: 'AVAILABLE' },
       });
-      return { success: true };
+      return { success: true, winnerId: game.blackId };
     } 
     
     if (!isWhiteTurn && game.blackTimeMs - elapsedMs <= 0) {
@@ -356,7 +362,7 @@ export class GameService {
         where: { id: { in: [game.whiteId, game.blackId] } },
         data: { activity: 'AVAILABLE' },
       });
-      return { success: true };
+      return { success: true, winnerId: game.whiteId };
     }
 
     throw new BadRequestException("Opponent's time is not exhausted yet.");
