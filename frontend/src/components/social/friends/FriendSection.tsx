@@ -96,6 +96,8 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
       console.log("[WS] game_start reçu, gameId:", data.gameId);
       setInvitingFriendId(null);
       setIncomingInvite(null);
+      // Mark this as a fresh game start so GamePage skips its reconnect reload.
+      sessionStorage.setItem("fresh_game", String(data.gameId));
       // Pass whiteId so the game page knows which side we play.
       navigate(`/game/${data.gameId}`, { state: { whiteId: data.whiteId } });
     });
