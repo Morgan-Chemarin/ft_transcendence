@@ -296,7 +296,7 @@ export class GameService {
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
-    return { ...response, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime };
+    return { ...response, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime, turnStartedAt: now, activeColor: isWhiteTurn ? 'BLACK' : 'WHITE' };
   }
 
   async claimTimeout(gameId: number, claimerId: number) {

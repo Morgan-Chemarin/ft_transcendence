@@ -102,6 +102,10 @@ export class GameGateway {
         gameId: game.id,
         whiteId: requesterId,
         blackId: accepterId,
+        whiteTimeMs: game.whiteTimeMs,
+        blackTimeMs: game.blackTimeMs,
+        turnStartedAt: game.turnStartedAt,
+        activeColor: game.activeColor,
       };
 
       this.server.to(roomId).emit('game_start', startPayload);
