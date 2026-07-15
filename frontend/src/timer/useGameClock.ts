@@ -31,6 +31,7 @@ export const useGameClock = () => {
 
 			gameStateRef.current = {
 				...data,
+				gameId: data.gameId ?? gameStateRef.current?.gameId,
 				turnStartedAt: turnStartedAtMs,
 				activeColor: normalizedColor
 			};
