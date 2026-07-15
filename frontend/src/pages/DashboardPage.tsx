@@ -1,5 +1,3 @@
-import { SocialModule } from "../components/social/SocialModule";
-
 export function DashboardPage(): JSX.Element {
   return (
     <div className="min-h-screen flex flex-col  items-center px-4 sm:px-6">
@@ -25,8 +23,6 @@ export function DashboardPage(): JSX.Element {
           <div className="text-sm text-gray-400 mt-1">Jouez avec vos amis en ligne</div>
         </button>
       </div>
-
-      <SocialModule />
     </div>
   );
 }

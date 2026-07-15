@@ -11,6 +11,7 @@ import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
+import { SocialModule } from "./components/social/SocialModule";
 import { useEffect, useState } from "react";
 
 function PublicRoute({
@@ -89,6 +90,7 @@ function PrivateLayout({
     <div className="flex min-h-screen flex-col text-white">
       <NavBar username={username} onLogout={onLogout} />
       <div className="flex-1 overflow-auto p-4">{children}</div>
+      <SocialModule />
     </div>
   );
 }
