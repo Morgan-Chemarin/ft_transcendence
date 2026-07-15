@@ -10,7 +10,7 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
   const [isOpen, setIsOpen] = useState(false);
 
   const navLinkStyle = ({ isActive }: { isActive: boolean }) =>
-    `px-10 py-4 rounded-xl border-2 text-xl font-semibold tracking-wide transition-all duration-200 ${
+    `px-6 py-2 rounded-xl border-2 text-base font-semibold tracking-wide transition-all duration-200 ${
       isActive
         ? "border-primary-foreground bg-primary-foreground text-primary"
         : "border-primary-foreground bg-[#171628] text-primary-foreground hover:bg-primary-foreground hover:text-primary"
@@ -18,9 +18,8 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
 
   
   return (
-    <nav className="bg-primary text-primary-foreground border-b border-slate-900 px-4 sm:px-6 lg:px-10 py-8 shadow-md relative z-50">
+    <nav className="bg-primary text-primary-foreground border-b border-slate-900 px-4 sm:px-6 lg:px-10 py-3 shadow-md z-50 relative">
       <div className="grid grid-cols-3 items-center w-full mx-auto">
-
         {/* gauche */}
         <div className="flex items-center gap-6">
           <div className="md:hidden">
@@ -39,10 +38,10 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
           </div>
 
           <Link to="/" className="flex items-center gap-5 group" onClick={() => setIsOpen(false)}>
-            <div className="w-16 h-16 bg-primary-foreground rounded-xl shadow-[0_0_14px_rgba(124,58,237,0.55)]"></div>
+            <div className="w-10 h-10 bg-primary-foreground rounded-xl shadow-[0_0_14px_rgba(124,58,237,0.55)]"></div>
             <div className="flex flex-col leading-none">
-              <span className="text-white font-bold tracking-wider text-4xl">BLINDSPOT</span>
-              <span className="text-primary-foreground font-semibold tracking-[0.35em] text-m mt-1">
+              <span className="text-white font-bold tracking-[0.10em] text-2xl">BLINDSPOT</span>
+              <span className="text-primary-foreground font-semibold tracking-[0.20em] text-s mt-1">
                 BEYOND THE BOARD
               </span>
             </div>
@@ -53,7 +52,6 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
         <div className="hidden md:flex items-center justify-center gap-6">
           <NavLink to="/dashboard" className={navLinkStyle}>Home</NavLink>
           <NavLink to="/game" className={navLinkStyle}>Play</NavLink>
-          <NavLink to="/leaderboard" className={navLinkStyle}>Classement</NavLink>
         </div>
 
         {/* droite */}
@@ -86,9 +84,6 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
           </NavLink>
           <NavLink to="/game" onClick={() => setIsOpen(false)} className="text-center py-4 text-lg text-gray-400 hover:text-white border border-slate-800 rounded-xl">
             Play
-          </NavLink>
-          <NavLink to="/leaderboard" onClick={() => setIsOpen(false)} className="text-center py-4 text-lg text-gray-400 hover:text-white border border-slate-800 rounded-xl">
-            Classement
           </NavLink>
 
           {username ? (
