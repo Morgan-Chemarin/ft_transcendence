@@ -19,8 +19,9 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
   
   return (
     <nav className="bg-primary text-primary-foreground border-b border-slate-900 px-4 sm:px-6 lg:px-10 py-3 shadow-md z-50 relative">
-      <div className="grid grid-cols-3 items-center w-full mx-auto">
-        {/* gauche */}
+      <div className="relative grid grid-cols-3 items-center w-full mx-auto">
+
+        {/* gauche bouton burger ( mobile ) / logo ( desktop ) */}
         <div className="flex items-center gap-6">
           <div className="md:hidden">
             <button
@@ -37,8 +38,8 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
             </button>
           </div>
 
-          <Link to="/" className="flex items-center gap-5 group" onClick={() => setIsOpen(false)}>
-            <div className="w-10 h-10 bg-primary-foreground rounded-xl shadow-[0_0_14px_rgba(124,58,237,0.55)]"></div>
+          <Link to="/" className="hidden md:flex items-center gap-5 group" onClick={() => setIsOpen(false)}>
+            <div className="w-10 h-10 flex-shrink-0 bg-primary-foreground rounded-xl shadow-[0_0_14px_rgba(124,58,237,0.55)]"></div>
             <div className="flex flex-col leading-none">
               <span className="text-white font-bold tracking-[0.10em] text-2xl">BLINDSPOT</span>
               <span className="text-primary-foreground font-semibold tracking-[0.20em] text-s mt-1">
@@ -48,13 +49,28 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
           </Link>
         </div>
 
-        {/* centre */}
+         {/* logo ( mobile ): absolute donc pas compressé */}
+        <Link
+          to="/"
+          className="md:hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-3"
+          onClick={() => setIsOpen(false)}
+        >
+          <div className="w-10 h-10 flex-shrink-0 bg-primary-foreground rounded-xl shadow-[0_0_14px_rgba(124,58,237,0.55)]"></div>
+          <div className="flex flex-col leading-none">
+            <span className="text-white font-bold tracking-[0.08em] text-lg">BLINDSPOT</span>
+            <span className="text-primary-foreground font-semibold tracking-[0.15em] text-[10px] mt-1">
+              BEYOND THE BOARD
+            </span>
+          </div>
+        </Link>
+
+        {/* centre ( desktop ) */}
         <div className="hidden md:flex items-center justify-center gap-6">
           <NavLink to="/dashboard" className={navLinkStyle}>Home</NavLink>
           <NavLink to="/game" className={navLinkStyle}>Play</NavLink>
         </div>
 
-        {/* droite */}
+        {/* droite ( desktop ) */}
         <div className="hidden md:flex items-center justify-end gap-8">
           <div className="flex items-center gap-5">
             <Link to="/profile" className="flex items-center gap-4 group">
