@@ -4,7 +4,7 @@ import { PromotionOverlay } from "../babylon/PromotionOverlay";
 import { useChessGame, type Difficulty, type GameConfig } from "../babylon/useChessGame";
 import { useAuth } from "../context/AuthContext";
 import { GameTimers } from "../components/GameTimers";
-import { useSocket } from "../context/SocketContext";
+
 function TavernButton({
   children,
   className,
@@ -337,16 +337,6 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   useEffect(() => {
     if (gameUnavailable) onBack();
   }, [gameUnavailable, onBack]);
-
-  const { socket } = useSocket();
-  useEffect(() => {
-    if (!isPvp || gameId === undefined) return;
-    if (sessionStorage.getItem("fresh_game") === String(gameId)) {
-      sessionStorage.removeItem("fresh_game");
-      return;
-    }
-    if (socket?.connected) window.location.reload();
-  }, []);
 
   const windowRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
