@@ -6,12 +6,12 @@ import { FriendshipsService } from '../friendships/friendships.service';
 import { UsersController } from './users.controller';
 import { AvatarController } from './avatar/avatar.controller';
 import { FriendshipsController } from '../friendships/friendships.controller';
-import { FriendshipGateway } from 'src/websockets/friendship/friendship.gateway';
+import { WebsocketsModule } from 'src/websockets/websockets.module';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, WebsocketsModule],
   controllers: [UsersController, AvatarController, FriendshipsController],
   providers: [UsersService, AvatarService, FriendshipsService],
-  exports: [UsersService, FriendshipsService, FriendshipGateway],
+  exports: [UsersService, FriendshipsService],
 })
 export class UsersModule {}
