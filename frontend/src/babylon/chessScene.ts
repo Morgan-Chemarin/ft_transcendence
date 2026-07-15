@@ -9,7 +9,6 @@ import {
   Vector3,
   StandardMaterial,
   Color3,
-  Color4,
   Mesh,
   Sprite,
   SpriteManager,
@@ -438,6 +437,8 @@ function setupRenderLoop(engine: Engine, scene: Scene, onResize: () => void): ()
 const pieceImg = (isWhite: boolean, type: string): string =>
   `/pieces2d/${isWhite ? "w" : "b"}${type}.png`;
 
+const CHECK_IMG = "/pieces2d/wK_inCheck.png";
+
 function fileToX(file: number): number {
   return 0.98 + (file - 1) * 1.0;
 }
@@ -463,6 +464,17 @@ function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
     return m;
   };
 
+  // Dedicated manager for the "king in check" texture (shared by both kings).
+  const checkManager = (): SpriteManager => {
+    let m = managers.get("inCheck");
+    if (!m) {
+      m = new SpriteManager("sm_inCheck", CHECK_IMG, 4, 100, scene);
+      m.isPickable = false;
+      managers.set("inCheck", m);
+    }
+    return m;
+  };
+
   const clearSprites = () => {
     for (const s of sprites.values()) s.dispose();
     sprites.clear();
@@ -475,7 +487,8 @@ function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
     for (const [sq, root] of pieceMap) {
       const meta = root.metadata as { isWhite: boolean; type: string } | undefined;
       if (!meta) continue;
-      const s = new Sprite(`sp_${sq}`, managerFor(meta.isWhite, meta.type));
+      const manager = sq === checkedSq ? checkManager() : managerFor(meta.isWhite, meta.type);
+      const s = new Sprite(`sp_${sq}`, manager);
       s.width = 0.9;
       s.height = 0.9;
       s.position = new Vector3(
@@ -484,7 +497,6 @@ function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
         rankToZ(parseInt(sq[1])),
       );
       s.isPickable = false;
-      if (sq === checkedSq) s.color = new Color4(1, 0.4, 0.4, 1);
       sprites.set(sq, s);
     }
   };
@@ -496,14 +508,10 @@ function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
     syncSprites();
   };
 
-  // Remember the king in check so its sprite stays red across sprite rebuilds.
+  // Remember the king in check and rebuild so its sprite swaps to the check texture.
   const setCheckedSquare = (sq: string | null) => {
     checkedSq = sq;
-    for (const sprite of sprites.values()) sprite.color = new Color4(1, 1, 1, 1);
-    if (sq) {
-      const s = sprites.get(sq);
-      if (s) s.color = new Color4(1, 0.4, 0.4, 1);
-    }
+    syncSprites();
   };
 
   const dispose = () => {

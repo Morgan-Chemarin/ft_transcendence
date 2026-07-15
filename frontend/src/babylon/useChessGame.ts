@@ -70,6 +70,7 @@ const INIT_BOARD: Record<string, string> = {
 const HINT_MAX_DEPTH = 12;
 const HINT_STEP_BUDGET_MS = 1500;
 const BOT_MIN_THINK_MS = 1200;
+const DRAW_OFFER_MS = 10000;
 
 export type Difficulty = "veryEasy" | "easy" | "medium" | "hard";
 
@@ -145,7 +146,7 @@ function fenToBoard(fen: string): Record<string, string> {
 
 export type GameConfig =
   | { mode: "bot" }
-  | { mode: "pvp"; gameId: number; playerIsWhite: boolean; myUserId: number };
+  | { mode: "pvp"; gameId: number; playerIsWhite: boolean | null; myUserId: number };
 
 export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // Backend is the arbiter: moves are validated server-side over the socket,
@@ -176,8 +177,9 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   const fullmoveRef = useRef(1);
   const castlingRef = useRef("KQkq");
   const enPassantRef = useRef("-");
+  // Number of plies applied so far; a takeback removes 2 (player move + bot reply).
+  const plyRef = useRef(0);
   const hintRef = useRef<Mesh[]>([]);
-  const checkRef = useRef<Mesh | null>(null);
   const checkTintRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
   // Latest best move streamed by the background hint search (deepest so far).
   const currentHintRef = useRef<{ from: string; to: string } | null>(null);
@@ -187,6 +189,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   const difficultyRef = useRef<Difficulty>("medium");
   const botMoveStartRef = useRef(0);
   const [botThinking, setBotThinking] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
   const [hintPending, setHintPending] = useState(false);
   const [hintShown, setHintShown] = useState(false);
   const [cameraMoved, setCameraMoved] = useState(false);
@@ -214,6 +217,24 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3000);
   };
+  const [opponentName, setOpponentName] = useState<string | null>(null);
+  const [oppDisconnect, setOppDisconnect] = useState<number | null>(null);
+  const oppTimerRef = useRef<number | null>(null);
+  const clearOppTimer = () => {
+    if (oppTimerRef.current) window.clearInterval(oppTimerRef.current);
+    oppTimerRef.current = null;
+  };
+  const drawInTimerRef = useRef<number | null>(null);
+  const drawOutTimerRef = useRef<number | null>(null);
+  const clearDrawInTimer = () => {
+    if (drawInTimerRef.current) window.clearTimeout(drawInTimerRef.current);
+    drawInTimerRef.current = null;
+  };
+  const clearDrawOutTimer = () => {
+    if (drawOutTimerRef.current) window.clearTimeout(drawOutTimerRef.current);
+    drawOutTimerRef.current = null;
+  };
+  const [gameUnavailable, setGameUnavailable] = useState(false);
 
   const chooseDifficulty = (d: Difficulty) => {
     difficultyRef.current = d;
@@ -238,8 +259,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   };
 
   const clearCheckHighlight = () => {
-    checkRef.current?.dispose();
-    checkRef.current = null;
+    chessInitRef.current?.setCheckedSquare(null);
     if (checkTintRef.current) {
       for (const { mat, emissive } of checkTintRef.current) mat.emissiveColor = emissive;
       checkTintRef.current = null;
@@ -247,7 +267,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   };
 
   // Mark the king of the given colour (the side left in check / mated) as in danger:
-  // a red ring in 2D (the 3D king is hidden there), a red tint on the piece in 3D.
+  // swap its sprite to the "in check" image in 2D, tint the 3D piece red in 3D.
   const showCheckedKing = (isWhite: boolean) => {
     const ci = chessInitRef.current;
     if (!ci) return;
@@ -258,7 +278,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     );
     if (!kingSq) return;
     if (IN_2D()) {
-      checkRef.current = createRing(`check_ring_${kingSq}`, kingSq, [0.9, 0, 0], ci.scene, 0.9);
+      ci.setCheckedSquare(kingSq);
       return;
     }
     const king = ci.pieceMap.get(kingSq);
@@ -383,6 +403,43 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   };
 
   useEffect(() => {
+    if (config.mode !== "pvp" || playerIsWhite !== null || !socket) return;
+    const myId = config.myUserId;
+    const gid = config.gameId;
+    const onReconnect = (r: {
+      gameId: number;
+      fen: string;
+      moves?: string[];
+      whiteId: number;
+      whiteName?: string;
+      blackName?: string;
+    }) => {
+      // Ignore a reconnect that is not for the game in our URL.
+      if (r.gameId !== gid) return;
+      // Buffer the position so the main effect applies it once the scene is ready.
+      pendingReconnectRef.current = {
+        gameId: r.gameId,
+        fen: r.fen,
+        moves: r.moves,
+      };
+      const iAmWhite = r.whiteId === myId;
+      setPlayerIsWhite(iAmWhite);
+      if (r.whiteName && r.blackName)
+        setOpponentName(iAmWhite ? r.blackName : r.whiteName);
+    };
+    const onUnavailable = (r: { gameId: number }) => {
+      if (r.gameId === gid) setGameUnavailable(true);
+    };
+    socket.on("game_reconnected", onReconnect);
+    socket.on("game_unavailable", onUnavailable);
+    socket.emit("game.sync", { gameId: gid });
+    return () => {
+      socket.off("game_reconnected", onReconnect);
+      socket.off("game_unavailable", onUnavailable);
+    };
+  }, [isPvp, playerIsWhite, socket]);
+
+  useEffect(() => {
     if (playerIsWhite === null) return;
     // On a reload (F5) the socket is created after this component mounts.
     if (!socket) return;
@@ -390,7 +447,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const isWhite = playerIsWhite;
     const botColor = isWhite ? "b" : "w";
     const myUserId = config.mode === "pvp" ? config.myUserId : -1;
+    const myGameId = config.mode === "pvp" ? config.gameId : null;
     gameOverRef.current = false;
+    plyRef.current = 0;
+    setCanUndo(false);
     workerRef.current = isPvp ? null : new ChessWorker();
 
     if (workerRef.current) workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
@@ -442,6 +502,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       clearCheckHighlight();
       if (status === "mate") {
         gameOverRef.current = true;
+        setCanUndo(false);
         endBotGame();
         const loserIsWhite = fen.split(" ")[1] === "w";
         const result = loserIsWhite ? "Black wins!" : "White wins!";
@@ -452,6 +513,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       }
       if (status === "stalemate" || status === "draw") {
         gameOverRef.current = true;
+        setCanUndo(false);
         endBotGame();
         setGameOver("Draw!");
         return;
@@ -466,9 +528,11 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         return;
       }
       if (fen.split(" ")[1] === botColor) {
-        requestBotMove(botColor); // we just played -> bot answers
+        setCanUndo(false); // we just played -> bot answers, nothing to take back yet
+        requestBotMove(botColor);
       } else {
         chessInitRef.current?.setEnabled(true); // bot just played -> your turn
+        setCanUndo(plyRef.current >= 2); // at least one (player, bot) pair to rewind
         sendHintRequest();
       }
     };
@@ -500,6 +564,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
 
       boardRef.current[to] = promo ?? piece;
       delete boardRef.current[from];
+      plyRef.current += 1;
       applyMove(from, to, ci.pieceMap, ci.scene);
 
       const castle = CASTLE_ROOK[`${from}${to}`];
@@ -526,6 +591,35 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       })();
     };
 
+    // Bot takeback confirmed by the backend: rewind the board to the previous
+    // position (the backend already popped the (player, bot) ply pair).
+    const applyRewind = (fen: string, status: string) => {
+      const ci = chessInitRef.current;
+      if (!ci) return;
+      resetHintState();
+      clearCheckHighlight();
+      boardRef.current = fenToBoard(fen);
+      const parts = fen.split(" ");
+      if (parts.length === 6) {
+        castlingRef.current = parts[2];
+        enPassantRef.current = parts[3];
+        halfmoveRef.current = parseInt(parts[4], 10) || 0;
+        fullmoveRef.current = parseInt(parts[5], 10) || 1;
+      }
+      gameOverRef.current = false;
+      plyRef.current = Math.max(0, plyRef.current - 2);
+
+      void (async () => {
+        await ci.rebuildFromBoard(boardRef.current);
+        if (ci.scene.isDisposed) return;
+        // After popping a (player, bot) pair it is always the player's turn.
+        if (status === "check") showCheckedKing(parts[1] === "w");
+        ci.setEnabled(true);
+        setCanUndo(plyRef.current >= 2);
+        sendHintRequest();
+      })();
+    };
+
     // Player clicked a destination: only send the attempt; the piece is not moved
     // until board_update confirms it is legal.
     const onChessMove = (e: Event) => {
@@ -545,6 +639,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       }
 
       chessInitRef.current?.setEnabled(false); // lock input until confirmed
+      setCanUndo(false); // hide takeback while the move is in flight / bot replies
       socketRef.current.emit("move.play", {
         gameId: gameIdRef.current,
         uci: `${from}${to}`,
@@ -556,10 +651,16 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onBoardUpdate = (r: { fen: string; uci: string; status: string }) => {
       applyConfirmedMove(r.uci, r.fen, r.status);
     };
+    const onBoardRewind = (r: { fen: string; status: string }) => {
+      applyRewind(r.fen, r.status);
+    };
     const onMoveRejected = (r: { reason: string }) => {
       dlog(`move rejected: ${r.reason}`);
       setBotThinking(false);
-      if (!gameOverRef.current) chessInitRef.current?.setEnabled(true);
+      if (!gameOverRef.current) {
+        chessInitRef.current?.setEnabled(true);
+        setCanUndo(plyRef.current >= 2); // move/undo bounced -> restore takeback
+      }
     };
     const onGameCreated = (r: { gameId: number }) => {
       gameIdRef.current = r.gameId;
@@ -571,6 +672,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       if (gameOverRef.current) return;
       gameOverRef.current = true;
       chessInitRef.current?.setEnabled(false);
+      clearOppTimer();
+      setOppDisconnect(null);
+      clearDrawInTimer();
+      clearDrawOutTimer();
       setIncomingDrawOffer(false);
       setDrawOfferSent(false);
       const iWon = r?.winnerId != null && r.winnerId === myUserId;
@@ -585,18 +690,49 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       else msg = "Game over";
       setGameOver(msg);
     };
-    // PvP draw negotiation.
+    // PvP draw negotiation. An incoming offer auto-expires after DRAW_OFFER_MS.
     const onDrawOffered = () => {
-      if (!gameOverRef.current) setIncomingDrawOffer(true);
+      if (gameOverRef.current) return;
+      setIncomingDrawOffer(true);
+      clearDrawInTimer();
+      drawInTimerRef.current = window.setTimeout(() => {
+        setIncomingDrawOffer(false);
+      }, DRAW_OFFER_MS);
     };
     const onDrawDeclined = () => {
+      clearDrawOutTimer();
       setDrawOfferSent(false);
       flashNotice("Draw declined");
     };
+    // PvP: opponent lost their connection — start a visible grace countdown.
+    // If it hits 0 the backend forfeits them and sends game_over.
+    const onOpponentDisconnected = (r: { timeout?: number }) => {
+      if (gameOverRef.current) return;
+      clearOppTimer();
+      let remaining = r?.timeout ?? 30;
+      setOppDisconnect(remaining);
+      oppTimerRef.current = window.setInterval(() => {
+        remaining -= 1;
+        setOppDisconnect(remaining > 0 ? remaining : 0);
+        if (remaining <= 0) clearOppTimer();
+      }, 1000);
+    };
+    const onOpponentReconnected = () => {
+      clearOppTimer();
+      setOppDisconnect(null);
+      flashNotice("Opponent reconnected");
+    };
     // F5 / reload: the backend re-sends the live game state so we can rebuild the
     // board to the current position instead of restarting from scratch.
-    type ReconnectData = { gameId: number; fen: string; moves?: string[] };
+    type ReconnectData = {
+      gameId: number;
+      fen: string;
+      moves?: string[];
+      whiteName?: string;
+      blackName?: string;
+    };
     const applyReconnect = (r: ReconnectData) => {
+      if (myGameId !== null && r.gameId !== myGameId) return;
       const ci = chessInitRef.current;
       if (!ci || ci.scene.isDisposed) return;
       gameIdRef.current = r.gameId;
@@ -619,11 +755,19 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       });
     };
     const onGameReconnected = (r: ReconnectData) => {
+      // Backend auto-reconnects to the current game on socket connect.
+      if (myGameId !== null && r.gameId !== myGameId) return;
+      if (r.whiteName && r.blackName)
+        setOpponentName(isWhite ? r.blackName : r.whiteName);
       if (!chessInitRef.current || chessInitRef.current.scene.isDisposed) {
         pendingReconnectRef.current = r;
         return;
       }
       applyReconnect(r);
+    };
+    // The URL game is not accessible (finished / not ours): redirect away.
+    const onGameUnavailable = (r: { gameId: number }) => {
+      if (myGameId !== null && r.gameId === myGameId) setGameUnavailable(true);
     };
     socketRef.current?.on("board_update", onBoardUpdate);
     socketRef.current?.on("move_rejected", onMoveRejected);
@@ -632,8 +776,14 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.on("game_reconnected", onGameReconnected);
       socketRef.current?.on("draw_offered", onDrawOffered);
       socketRef.current?.on("draw_declined", onDrawDeclined);
+      socketRef.current?.on("opponent_disconnected", onOpponentDisconnected);
+      socketRef.current?.on("opponent_reconnected", onOpponentReconnected);
+      socketRef.current?.on("game_unavailable", onGameUnavailable);
+      if (config.mode === "pvp")
+        socketRef.current?.emit("game.sync", { gameId: config.gameId });
     } else {
       socketRef.current?.on("game_created", onGameCreated);
+      socketRef.current?.on("board_rewind", onBoardRewind);
     }
 
     if (!canvasRef.current) return;
@@ -643,7 +793,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onDown = () => {
       dragging = true;
     };
-    // The 2D view (< 1920px) locks the camera, so never offer "Recenter" there.
+    // The 2D view (< 1900px) locks the camera, so never offer "Recenter" there.
     const cameraIsFree = () => window.innerWidth >= 1900;
     const onMove = () => {
       if (dragging && cameraIsFree()) setCameraMoved(true);
@@ -671,12 +821,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         gameIdRef.current = config.gameId;
         init.setEnabled(isWhite);
         if (pendingReconnectRef.current) {
-          // A reconnect payload arrived while the scene was still loading (F5).
+          // A reconnect payload arrived while the scene was still loading (F5 /
+          // fast sync). game.sync was already emitted above.
           applyReconnect(pendingReconnectRef.current);
           pendingReconnectRef.current = null;
-        } else {
-          // Otherwise ask the backend for the live state (deterministic sync).
-          socketRef.current?.emit("game.sync", { gameId: config.gameId });
         }
       } else {
         // Create the temporary backend game; onGameCreated then starts play.
@@ -697,12 +845,19 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       chessInitRef.current = null;
       window.removeEventListener("chess-move", onChessMove as EventListener);
       socketRef.current?.off("board_update", onBoardUpdate);
+      socketRef.current?.off("board_rewind", onBoardRewind);
       socketRef.current?.off("move_rejected", onMoveRejected);
       socketRef.current?.off("game_created", onGameCreated);
       socketRef.current?.off("game_over", onGameOver);
       socketRef.current?.off("game_reconnected", onGameReconnected);
       socketRef.current?.off("draw_offered", onDrawOffered);
       socketRef.current?.off("draw_declined", onDrawDeclined);
+      socketRef.current?.off("opponent_disconnected", onOpponentDisconnected);
+      socketRef.current?.off("opponent_reconnected", onOpponentReconnected);
+      socketRef.current?.off("game_unavailable", onGameUnavailable);
+      clearOppTimer();
+      clearDrawInTimer();
+      clearDrawOutTimer();
       // Delete the temporary BOT game if it is still running when we leave.
       if (!isPvp && gameIdRef.current !== null && !gameOverRef.current) {
         socketRef.current?.emit("game.end", { gameId: gameIdRef.current });
@@ -740,18 +895,38 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     if (!isPvp || gameOverRef.current || gameIdRef.current === null) return;
     socketRef.current?.emit("offer_draw", { gameId: gameIdRef.current });
     setDrawOfferSent(true);
+    // Our own offer auto-expires so the "Draw offered…" state reverts after 10s.
+    clearDrawOutTimer();
+    drawOutTimerRef.current = window.setTimeout(() => {
+      setDrawOfferSent(false);
+    }, DRAW_OFFER_MS);
   };
   const respondDraw = (accept: boolean) => {
     if (gameIdRef.current === null) return;
+    clearDrawInTimer();
     setIncomingDrawOffer(false);
     socketRef.current?.emit(accept ? "accept_draw" : "decline_draw", {
       gameId: gameIdRef.current,
     });
   };
 
+  // Bot only: ask the backend to take back our last move (and the bot's reply).
+  // The board is rebuilt when board_rewind comes back (the backend stays the arbiter).
+  const undoMove = () => {
+    if (isPvp) return;
+    if (gameIdRef.current === null || !socketRef.current) return;
+    if (gameOverRef.current || plyRef.current < 2) return;
+    setCanUndo(false);
+    chessInitRef.current?.setEnabled(false);
+    resetHintState();
+    socketRef.current.emit("move.undo", { gameId: gameIdRef.current });
+  };
+
   return {
     canvasRef,
     botThinking,
+    canUndo,
+    undoMove,
     hintPending,
     cameraMoved,
     setCameraMoved,
@@ -775,5 +950,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     incomingDrawOffer,
     drawOfferSent,
     notice,
+    oppDisconnect,
+    opponentName,
+    gameUnavailable,
   };
 }
