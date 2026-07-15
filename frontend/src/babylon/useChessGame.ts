@@ -431,6 +431,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socket.off("game_unavailable", onUnavailable);
     };
   }, [isPvp, playerIsWhite, socket]);
+
   useEffect(() => {
     if (playerIsWhite === null) return;
     // On a reload (F5) the socket is created after this component mounts.
@@ -439,6 +440,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const isWhite = playerIsWhite;
     const botColor = isWhite ? "b" : "w";
     const myUserId = config.mode === "pvp" ? config.myUserId : -1;
+    const myGameId = config.mode === "pvp" ? config.gameId : null;
     gameOverRef.current = false;
     workerRef.current = isPvp ? null : new ChessWorker();
 
@@ -674,6 +676,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     // board to the current position instead of restarting from scratch.
     type ReconnectData = { gameId: number; fen: string; moves?: string[] };
     const applyReconnect = (r: ReconnectData) => {
+      if (myGameId !== null && r.gameId !== myGameId) return;
       const ci = chessInitRef.current;
       if (!ci || ci.scene.isDisposed) return;
       gameIdRef.current = r.gameId;
@@ -696,11 +699,17 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       });
     };
     const onGameReconnected = (r: ReconnectData) => {
+      // Backend auto-reconnects to the current game on socket connect.
+      if (myGameId !== null && r.gameId !== myGameId) return;
       if (!chessInitRef.current || chessInitRef.current.scene.isDisposed) {
         pendingReconnectRef.current = r;
         return;
       }
       applyReconnect(r);
+    };
+    // The URL game is not accessible (finished / not ours): redirect away.
+    const onGameUnavailable = (r: { gameId: number }) => {
+      if (myGameId !== null && r.gameId === myGameId) setGameUnavailable(true);
     };
     socketRef.current?.on("board_update", onBoardUpdate);
     socketRef.current?.on("move_rejected", onMoveRejected);
@@ -711,6 +720,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.on("draw_declined", onDrawDeclined);
       socketRef.current?.on("opponent_disconnected", onOpponentDisconnected);
       socketRef.current?.on("opponent_reconnected", onOpponentReconnected);
+      socketRef.current?.on("game_unavailable", onGameUnavailable);
       if (config.mode === "pvp")
         socketRef.current?.emit("game.sync", { gameId: config.gameId });
     } else {
@@ -784,6 +794,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.off("draw_declined", onDrawDeclined);
       socketRef.current?.off("opponent_disconnected", onOpponentDisconnected);
       socketRef.current?.off("opponent_reconnected", onOpponentReconnected);
+      socketRef.current?.off("game_unavailable", onGameUnavailable);
       clearOppTimer();
       clearDrawInTimer();
       clearDrawOutTimer();

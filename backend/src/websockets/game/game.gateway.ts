@@ -154,7 +154,11 @@ export class GameGateway {
       typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
     const userId = Number(client.data.userId);
     const state = await this.gameService.getReconnectState(gameId, userId);
-    if (!state) return;
+    if (!state) {
+      // Finished game, not a player, or bot game: no access to this game view.
+      client.emit('game_unavailable', { gameId });
+      return;
+    }
     this.gameService.cancelDisconnectTimer(userId);
     client.join(`game_${gameId}`);
     client.emit('game_reconnected', state);

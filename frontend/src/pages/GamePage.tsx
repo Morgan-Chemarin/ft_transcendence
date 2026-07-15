@@ -328,7 +328,13 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     drawOfferSent,
     notice,
     oppDisconnect,
+    gameUnavailable,
   } = useChessGame(pvpConfig ?? { mode: "bot" });
+
+  // The PvP game in the URL is finished or not ours: leave the page.
+  useEffect(() => {
+    if (gameUnavailable) onBack();
+  }, [gameUnavailable, onBack]);
 
   const windowRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
