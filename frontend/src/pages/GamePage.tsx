@@ -3,6 +3,7 @@ import { useLocation, useParams } from "react-router-dom";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
 import { useChessGame, type Difficulty, type GameConfig } from "../babylon/useChessGame";
 import { useAuth } from "../context/AuthContext";
+import { GameTimers } from "../components/GameTimers";
 
 function TavernButton({
   children,
@@ -384,6 +385,12 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         }`}
       >
         <canvas id="canvas" ref={canvasRef} className="w-full h-full block touch-none" />
+
+        {isPvp && !gameOver && !gameEnding && (
+          <div className={`absolute bottom-4 right-4 z-30 ${fade}`}>
+            <GameTimers />
+          </div>
+        )}
 
         <TavernButton
           onClick={toggleFullscreen}
