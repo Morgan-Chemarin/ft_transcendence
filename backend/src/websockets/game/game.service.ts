@@ -203,7 +203,13 @@ export class GameService {
   }
 
   async getReconnectState(gameId: number, userId: number) {
-    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    const game = await this.prisma.game.findUnique({
+      where: { id: gameId },
+      include: {
+        white: { select: { username: true } },
+        black: { select: { username: true } },
+      },
+    });
     if (!game || game.result !== 'ONGOING') return null;
     if (game.whiteId === game.blackId) return null;
     if (game.whiteId !== userId && game.blackId !== userId) return null;
@@ -213,6 +219,8 @@ export class GameService {
       moves: game.moves,
       whiteId: game.whiteId,
       blackId: game.blackId,
+      whiteName: game.white.username,
+      blackName: game.black.username,
       whiteTimeMs: game.whiteTimeMs,
       blackTimeMs: game.blackTimeMs,
       turnStartedAt: game.turnStartedAt,
