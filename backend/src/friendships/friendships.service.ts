@@ -8,12 +8,16 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddFriendDto } from './dto/add-friend.dto';
 import { getRequestId } from 'src/common/context/request.context';
+import { FriendshipGateway } from 'src/websockets/friendship/friendship.gateway';
 
 @Injectable()
 export class FriendshipsService {
   private readonly logger = new Logger(FriendshipsService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private friendshipGateway: FriendshipGateway,
+  ) {}
 
   async sendFriendRequest(userId: number, dto: AddFriendDto) {
     this.logger.log(
@@ -36,7 +40,7 @@ export class FriendshipsService {
       const friend1Id = Math.min(userId, dto.receiverId);
       const friend2Id = Math.max(userId, dto.receiverId);
 
-      return await this.prisma.friendship.create({
+      const friendship = await this.prisma.friendship.create({
         data: {
           friend1Id,
           friend2Id,
@@ -45,6 +49,13 @@ export class FriendshipsService {
           status: 'pending',
         },
       });
+
+      this.friendshipGateway.emitNewRequest(dto.receiverId, {
+        friendshipId: friendship.id,
+        requesterId: userId,
+      });
+
+      return friendship;
     } catch (e) {
       //P2002 is for Violation of a @unique constraint
       if (
@@ -78,10 +89,19 @@ export class FriendshipsService {
       );
     }
 
-    return this.prisma.friendship.update({
+    const updated = await this.prisma.friendship.update({
       where: { id: friendship.id },
-      data: { status: 'accepted' },
+      data: {
+        status: 'accepted',
+      },
     });
+
+    this.friendshipGateway.emitRequestAccepted(requesterId, {
+      friendshipId: updated.id,
+      acceptedBy: userId,
+    });
+
+    return updated;
   }
 
   async rejectFriendRequest(userId: number, requesterId: number) {
@@ -103,8 +123,17 @@ export class FriendshipsService {
       );
     }
 
+    const friendshipId = friendship.id;
+
     await this.prisma.friendship.delete({
-      where: { id: friendship.id },
+      where: {
+        id: friendship.id,
+      },
+    });
+
+    this.friendshipGateway.emitRequestRejected(requesterId, {
+      friendshipId,
+      rejectedBy: userId,
     });
 
     this.logger.log(
@@ -135,6 +164,13 @@ export class FriendshipsService {
       where: { id: friendship.id },
     });
 
+    this.friendshipGateway.emitFriendRemoved(
+      friendId,
+      {
+        removedBy:userId
+      }
+    );
+    
     const message =
       friendship.status === 'accepted'
         ? 'Friend removed successfully'
@@ -173,7 +209,7 @@ export class FriendshipsService {
     return this.prisma.friendship.findMany({
       where: {
         status: 'pending',
-        OR: [{ friend1Id: userId }, { friend2Id: userId }],
+        receiverId: userId,
       },
       select: {
         id: true,

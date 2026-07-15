@@ -54,9 +54,17 @@ export class ConnectionGateway
       const payload = this.jwtService.verify(token, {
         secret: this.configService.get('JWT_SECRET'),
       });
-      const userId = payload.sub;
+
+      client.data.user = {
+        id: payload.sub,
+        username: payload.username,
+       } // TODO: Check if avatar here is ok ?
+
+       client.join(
+        `user_${client.data.user.id}`
+       );
+
       this.presenceService.addUser(payload.sub, client.id); // Add user to the map (userID - WebSocket ID)
-      client.data.userId = userId;
 
       await this.prisma.user.update({
         where: { id: payload.sub },
@@ -65,13 +73,13 @@ export class ConnectionGateway
 
       const activeGame = await this.prisma.game.findFirst({
         where: {
-          OR: [{ whiteId: userId }, {blackId: userId}],
+          OR: [{ whiteId: client.data.id }, {blackId: client.data.id}],
           result: 'ONGOING',
         },
       });
       if (activeGame && activeGame.whiteId !== activeGame.blackId)
       {
-        this.gameService.cancelDisconnectTimer(userId);
+        this.gameService.cancelDisconnectTimer(client.data.id);
         const roomId = `game_${activeGame.id}`;
         client.join(roomId);
         const currentFEN = activeGame.fen[activeGame.fen.length - 1];
@@ -86,7 +94,7 @@ export class ConnectionGateway
           turnStartedAt: activeGame.turnStartedAt,
           activeColor: activeGame.activeColor,
         });
-        client.broadcast.to(roomId).emit('opponent_reconnected', { userId: userId });
+        client.broadcast.to(roomId).emit('opponent_reconnected', { userId: client.data.user.id });
       }
 
       this.logger.log(
