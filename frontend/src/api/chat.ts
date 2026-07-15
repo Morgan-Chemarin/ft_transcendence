@@ -97,16 +97,17 @@ export async function unblockUser(
 
 
 // check user block ( from me or him )
+//! export type
 export async function getBlockStatus(
   token: string,
   userId: number,
-): Promise<{ isBlockedByMe: boolean; amIBlocked: boolean }> {
+): Promise<{ isBlocked: boolean; blockedByMe: number | false; blockedByThem: number | false }> {
   const res = await fetch(`/chat/block/status/${userId}`, {
     headers: getAuthHeaders(token),
   });
 
   if (!res.ok) throw new Error(await extractError(res));
-  return (await res.json()) as { isBlockedByMe: boolean; amIBlocked: boolean };
+  return (await res.json()) as { isBlocked: boolean; blockedByMe: number | false; blockedByThem: number | false };
 }
 
 // conversation mark as read

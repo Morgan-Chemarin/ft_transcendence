@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { 
       getConversation,
       sendMessage,
+      blockUser,
+      unblockUser,
+      getBlockStatus,
       type ChatMessage,
     } from "../../../api/chat";
 import { useAuth } from "../../../context/AuthContext";
@@ -65,6 +68,10 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
 
+  // pour block/unblock
+  const [isBlockedByMe, setIsBlockedByMe] = useState(false);
+  const [amIBlocked, setAmIBlocked] = useState(false);
+
   // 
   useEffect(() => {
     if (forcedFriendId) {
@@ -88,7 +95,12 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
 
       try {
         const data = await getConversation(accessToken, selectedFriendId);
+        const blockStatus = await getBlockStatus(accessToken, selectedFriendId);
+        
         if (cancelled) return;
+
+        setIsBlockedByMe(!!blockStatus.blockedByMe);
+        setAmIBlocked(!!blockStatus.blockedByThem);
 
         const conversationMapped = data.messages
           .map((m) => toMessage(m, selectedFriendId))
@@ -157,9 +169,41 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
     }
   }
 
+  // fonction pour bloquer quelqu'un
+  async function handleBlockClick() {
+    if (!selectedFriendId || !accessToken) return;
+    try {
+      await blockUser(accessToken, selectedFriendId);
+      setIsBlockedByMe(true);
+    } catch(e) {
+      setError(e instanceof Error ? e.message : "Erreur blocage");
+    }
+  }
+
+  // fonction pour debloquer quelqu'un
+  async function handleUnblockClick() {
+    if (!selectedFriendId || !accessToken) return;
+    try {
+      await unblockUser(accessToken, selectedFriendId);
+      setIsBlockedByMe(false);
+    } catch(e) {
+      setError(e instanceof Error ? e.message : "Erreur déblocage");
+    }
+  }
+
   return (
     <section className="w-full max-w-3xl rounded-xl border border-white/10 bg-white/5 p-4">
-      <h2 className="text-xl font-semibold mb-3">Chat</h2>
+      
+      <div className="flex justify-between items-center mb-3">
+        <h2 className="text-xl font-semibold">Chat</h2>
+        {selectedFriendId && (
+          isBlockedByMe ? (
+             <button onClick={handleUnblockClick} className="text-xs bg-red-600/20 text-red-400 border border-red-500 rounded px-2 py-1">Débloquer l'utilisateur</button>
+          ) : (
+             <button onClick={handleBlockClick} className="text-xs text-gray-400 hover:text-red-400">Bloquer</button>
+          )
+        )}
+      </div>
 
       {!selectedFriendId && (
         <p className="text-gray-400">
@@ -197,22 +241,30 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
 
       {selectedFriendId && (
         <div className="mt-4 flex gap-2">
-          <input
-            type="text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Ecris un message..."
-            className="flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm text-white outline-none"
-          />
+          {isBlockedByMe ? (
+            <p className="text-sm text-red-400 w-full text-center p-2 bg-red-900/10 rounded">Vous avez bloqué cet utilisateur.</p>
+          ) : amIBlocked ? (
+             <p className="text-sm text-gray-400 w-full text-center p-2">Vous ne pouvez plus envoyer de message à cet utilisateur.</p>
+          ) : (
+             <>
+              <input
+                type="text"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Ecris un message..."
+                className="flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm text-white outline-none"
+              />
 
-          <button
-            type="button"
-            onClick={onSend}
-            disabled={sending}
-            className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
-          >
-            {sending ? "Envoi..." : "Envoyer"}
-          </button>
+              <button
+                type="button"
+                onClick={onSend}
+                disabled={sending}
+                className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+              >
+                {sending ? "Envoi..." : "Envoyer"}
+              </button>
+            </>
+          )}
         </div>
       )}
 
