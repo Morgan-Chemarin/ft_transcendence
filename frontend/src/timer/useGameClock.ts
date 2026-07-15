@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSocket } from '../context/SocketContext';
 
 declare global
 {
@@ -22,9 +23,9 @@ export const useGameClock = () => {
   
 	const gameStateRef = useRef<GameState | null>(null);
 	const timeoutClaimedRef = useRef<boolean>(false);
+	const { socket } = useSocket();
 
 	useEffect(() => {
-		const socket = window.socket;
 		if (!socket) {
 			console.warn("Global socket not found in window.socket");
 			return;
@@ -35,7 +36,7 @@ export const useGameClock = () => {
 				? new Date(data.turnStartedAt).getTime() 
 				: data.turnStartedAt;
 
-		const normalizedColor = data.activeColor.toLowerCase().startsWith('w') ? 'w' : 'b';
+		const normalizedColor = data.activeColor?.toLowerCase().startsWith('w') ? 'w' : 'b';
 
 		gameStateRef.current = {
 			...data,
@@ -43,11 +44,13 @@ export const useGameClock = () => {
 			activeColor: normalizedColor
 		};
 
-		setWhiteTime(data.whiteTimeMs);
-		setBlackTime(data.blackTimeMs);
+		if (typeof data.whiteTimeMs === 'number')
+			setWhiteTime(data.whiteTimeMs);
+		if (typeof data.blackTimeMs === 'number')
+			setBlackTime(data.blackTimeMs);
 		setActiveColor(normalizedColor);
 
-		if (data.whiteTimeMs > 0 && data.blackTimeMs > 0)
+		if (typeof data.whiteTimeMs === 'number' && typeof data.blackTimeMs === 'number' && data.whiteTimeMs > 0 && data.blackTimeMs > 0)
 		{
 			timeoutClaimedRef.current = false;
 		}
@@ -62,7 +65,7 @@ export const useGameClock = () => {
 		socket.off('game_reconnected', handleSync);
 		socket.off('game_start', handleSync);
 	};
-	}, []);
+	}, [socket]);
 
 	useEffect(() => {
 		const interval = setInterval(() => {
@@ -80,7 +83,7 @@ export const useGameClock = () => {
 			if (remaining === 0 && !timeoutClaimedRef.current)
 			{
 				timeoutClaimedRef.current = true;
-				window.socket?.emit("claim_timeout", { gameId: state.gameId });
+				socket?.emit("claim_timeout", { gameId: state.gameId });
 			}
 		}
 		else if (state.activeColor === 'b')
@@ -91,7 +94,7 @@ export const useGameClock = () => {
 			if (remaining === 0 && !timeoutClaimedRef.current)
 			{
 				timeoutClaimedRef.current = true;
-				window.socket?.emit("claim_timeout", { gameId: state.gameId });
+				socket?.emit("claim_timeout", { gameId: state.gameId });
         	}
 		}
 	}, 50);
