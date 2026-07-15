@@ -215,6 +215,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3000);
   };
+  const [opponentName, setOpponentName] = useState<string | null>(null);
   const [oppDisconnect, setOppDisconnect] = useState<number | null>(null);
   const oppTimerRef = useRef<number | null>(null);
   const clearOppTimer = () => {
@@ -409,6 +410,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       fen: string;
       moves?: string[];
       whiteId: number;
+      whiteName?: string;
+      blackName?: string;
     }) => {
       // Ignore a reconnect that is not for the game in our URL.
       if (r.gameId !== gid) return;
@@ -418,7 +421,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         fen: r.fen,
         moves: r.moves,
       };
-      setPlayerIsWhite(r.whiteId === myId);
+      const iAmWhite = r.whiteId === myId;
+      setPlayerIsWhite(iAmWhite);
+      if (r.whiteName && r.blackName)
+        setOpponentName(iAmWhite ? r.blackName : r.whiteName);
     };
     const onUnavailable = (r: { gameId: number }) => {
       if (r.gameId === gid) setGameUnavailable(true);
@@ -674,7 +680,13 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     };
     // F5 / reload: the backend re-sends the live game state so we can rebuild the
     // board to the current position instead of restarting from scratch.
-    type ReconnectData = { gameId: number; fen: string; moves?: string[] };
+    type ReconnectData = {
+      gameId: number;
+      fen: string;
+      moves?: string[];
+      whiteName?: string;
+      blackName?: string;
+    };
     const applyReconnect = (r: ReconnectData) => {
       if (myGameId !== null && r.gameId !== myGameId) return;
       const ci = chessInitRef.current;
@@ -701,6 +713,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onGameReconnected = (r: ReconnectData) => {
       // Backend auto-reconnects to the current game on socket connect.
       if (myGameId !== null && r.gameId !== myGameId) return;
+      if (r.whiteName && r.blackName)
+        setOpponentName(isWhite ? r.blackName : r.whiteName);
       if (!chessInitRef.current || chessInitRef.current.scene.isDisposed) {
         pendingReconnectRef.current = r;
         return;
@@ -877,6 +891,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     drawOfferSent,
     notice,
     oppDisconnect,
+    opponentName,
     gameUnavailable,
   };
 }

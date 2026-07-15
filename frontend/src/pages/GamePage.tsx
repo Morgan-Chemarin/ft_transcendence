@@ -329,6 +329,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     drawOfferSent,
     notice,
     oppDisconnect,
+    opponentName,
     gameUnavailable,
   } = useChessGame(pvpConfig ?? { mode: "bot" });
 
@@ -389,6 +390,11 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     controlsHidden ? "opacity-0 pointer-events-none" : "opacity-100"
   }`;
 
+  // name bars: opponent above the board, us below. PvP only,
+  // hidden in fullscreen, and once our side + the opponent's name are known.
+  const showNames =
+    isPvp && !isFullscreen && playerIsWhite !== null && !!opponentName && !!user;
+
   return (
     <div className="h-full bg-[#1a1a1a] text-white flex flex-col items-center p-3 sm:p-5">
       <TavernButton
@@ -397,6 +403,15 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       >
         ← Retour
       </TavernButton>
+      {showNames && (
+        <div className="w-full flex justify-center mt-2 mb-1.5">
+          <div className="w-full max-w-[80vh] min-[1920px]:max-w-[1400px]">
+            <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
+              {opponentName}
+            </span>
+          </div>
+        </div>
+      )}
       <div
         id="babylon-window"
         ref={windowRef}
@@ -413,7 +428,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           {isFullscreen ? "⤢ Exit" : "⛶ Fullscreen"}
         </TavernButton>
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&display=swap');
+          @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&family=Roboto:wght@400;500&display=swap');
           @keyframes dot-blink {
             0%, 80%, 100% { opacity: 0; }
             40% { opacity: 1; }
@@ -610,6 +625,15 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           </div>
         )}
       </div>
+      {showNames && (
+        <div className="w-full flex justify-center mt-1.5">
+          <div className="w-full max-w-[80vh] min-[1920px]:max-w-[1400px]">
+            <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
+              {user!.username}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
