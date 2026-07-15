@@ -131,20 +131,32 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
     if (!socket || !selectedFriendId) return;
 
     const msg = (dto: any) => {
-      console.log("Message recu");
-
-      // pour verifier que le message concerne bien la discussion actuelle
-      if (dto.senderId !== selectedFriendId && dto.friendId !== selectedFriendId) {
+      if (dto.senderId !== selectedFriendId && dto.friendId !== selectedFriendId)
         return;
-      }
 
       setMessages((prev) => [...prev, toMessage(dto, selectedFriendId)]);
     }
 
+    const onBlocked = (dto: { blockedBy: number }) => {
+      if (dto.blockedBy === selectedFriendId) {
+        setAmIBlocked(true);
+      }
+    };
+
+    const onUnblocked = (dto: { unblockedBy: number }) => {
+      if (dto.unblockedBy === selectedFriendId) {
+        setAmIBlocked(false);
+      }
+    };
+
     socket.on("new_message", msg);
+    socket.on("user_blocked", onBlocked);
+    socket.on("user_unblocked", onUnblocked);
 
     return () => {
       socket.off("new_message", msg);
+      socket.off("user_blocked", onBlocked);
+      socket.off("user_unblocked", onUnblocked);
     }
   }, [socket, selectedFriendId]) //! selectefFriendId ?
 
