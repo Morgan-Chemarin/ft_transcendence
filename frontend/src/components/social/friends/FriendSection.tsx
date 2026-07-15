@@ -106,10 +106,40 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
       setMessage(error?.message || "Erreur websocket");
     });
 
+    socket.on("connect", () => {
+      console.log("WS connected", socket.id);
+    });
+
+    const handleFriendRequestNew = (data: any) => {
+      console.log("friend_request:new", data);
+    };
+
+    const handleFriendRequestAccepted = (data: any) => {
+      console.log("friend_request:accepted", data);
+    };
+
+    const handleFriendRequestRejected = (data: any) => {
+      console.log("friend_request:rejected", data);
+    };
+
+    const handleFriendRemoved = (data: any) => {
+      console.log("friend:removed", data);
+    };
+
+    socket.on("friend_request:new", handleFriendRequestNew);
+    socket.on("friend_request:accepted", handleFriendRequestAccepted);
+    socket.on("friend_request:rejected", handleFriendRequestRejected);
+    socket.on("friend:removed", handleFriendRemoved);
+
     return () => {
       socket.off("game_invitation");
       socket.off("game_start");
       socket.off("error");
+      socket.off("connect");
+      socket.off("friend_request:new", handleFriendRequestNew);
+      socket.off("friend_request:accepted", handleFriendRequestAccepted);
+      socket.off("friend_request:rejected", handleFriendRequestRejected);
+      socket.off("friend:removed", handleFriendRemoved);
     };
   }, [socket, navigate]);
 
@@ -147,7 +177,15 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
       setError(msg);
       setMessage(null);
     }
-  };
+  }; socket.on(
+    "connect",
+    () => {
+      console.log(
+        "WS connected",
+        socket.id
+      );
+    }
+  );
 
   //! handler game invite
   const handleInvite = (friendId: number) => {
