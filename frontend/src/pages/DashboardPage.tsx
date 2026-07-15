@@ -1,6 +1,6 @@
 export function DashboardPage(): JSX.Element {
   return (
-    <div className="min-h-screen flex flex-col  items-center px-4 sm:px-6">
+    <div className="min-h-full flex flex-col items-center px-4 sm:px-6">
       <h1 className="pt-6 md:pt-12 text-3xl md:text-5xl font-bold text-center">Transcendence</h1>
 
       <p className="mt-3 text-lg text-gray-400 text-center">

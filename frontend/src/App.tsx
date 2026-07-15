@@ -87,10 +87,18 @@ function PrivateLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col text-white">
+    <div className="flex h-screen flex-col text-white">
+
       <NavBar username={username} onLogout={onLogout} />
-      <div className="flex-1 overflow-auto p-4">{children}</div>
-      <SocialModule />
+
+      <div className="relative flex flex-1 overflow-hidden">
+        <main className="flex-1 overflow-auto p-4">
+          {children}
+        </main>
+        
+        <SocialModule />
+
+      </div>
     </div>
   );
 }

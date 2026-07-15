@@ -27,30 +27,26 @@ export function SocialModule(): JSX.Element {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed top-1/2 right-0 z-40 -translate-y-1/2 rounded-l-xl bg-slate-800 border border-r-0 border-white/20 px-3 py-4 text-sm font-semibold text-white shadow-lg hover:bg-indigo-600"
+        className={
+          "fixed z-[600] bg-slate-800 border border-white/20 text-sm font-semibold text-white shadow-lg hover:bg-indigo-600 " +
+          "bottom-4 right-4 rounded-xl px-4 py-3 " +
+          "md:bottom-auto md:top-1/2 md:right-0 md:-translate-y-1/2 md:rounded-l-xl md:rounded-r-none md:border-r-0 md:px-3 md:py-4 "
+        }
       >
-        {isOpen ? "✕" : "👥 Social"}
+        {isOpen ? "✕" : "👥"}
       </button>
 
       <aside
         className={
-          "fixed top-24 right-0 z-40 h-[calc(100vh-6rem)] w-80 sm:w-96 border-l border-t border-white/10 bg-slate-900 p-4 shadow-2xl transition-transform duration-200 " +
+          "bg-primary shadow-2xl transition-transform duration-300 " +
+          "fixed z-[60] inset-0 h-dvh w-screen border-0 " +
+          "md:absolute md:z-[40] md:inset-y-0 md:left-auto md:right-0 md:w-96 md:h-full md:border-l md:border-slate-800 " +
           (isOpen ? "translate-x-0" : "translate-x-full")
         }
       >
-        <div className="flex h-full flex-col">
+        <div className="flex h-full flex-col items-center">
 
-          {/* bouton pour fermer */}
-          <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
-            <h2 className="text-lg font-bold text-white">Social</h2>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="text-gray-400 hover:text-white text-sm"
-            >
-              Fermer ✕
-            </button>
-          </div>
+          <h2 className="text-3xl text-center p-4">Social</h2>
 
           {/* pour changer d'onglet */}
           <div className="mb-4 flex gap-2">
