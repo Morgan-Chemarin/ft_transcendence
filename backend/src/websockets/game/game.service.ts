@@ -82,6 +82,22 @@ export class GameService {
     }
   }
 
+  // Whether a disconnection grace timer is already ticking for this user (so we
+  // don't keep restarting it every time presence is reported).
+  hasDisconnectTimer(userID: number): boolean {
+    return this.disconnectionTimers.has(userID);
+  }
+
+  // The user's current live PvP game (null if none, or if it's a bot game).
+  async findOngoingPvpGame(userId: number) {
+    const game = await this.prisma.game.findFirst({
+      where: { result: 'ONGOING', OR: [{ whiteId: userId }, { blackId: userId }] },
+      select: { id: true, whiteId: true, blackId: true },
+    });
+    if (!game || game.whiteId === game.blackId) return null;
+    return { id: game.id };
+  }
+
   async handlePlayerDisconnection(userId: number, onForfeit: (res: { gameId: number, winnerId: number, loserId: number }) => void) {
     const game = await this.prisma.game.findFirst({
       where: {

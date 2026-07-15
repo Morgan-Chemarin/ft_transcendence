@@ -160,8 +160,60 @@ export class GameGateway {
       return;
     }
     this.gameService.cancelDisconnectTimer(userId);
-    client.join(`game_${gameId}`);
+    const roomId = `game_${gameId}`;
+    client.join(roomId);
     client.emit('game_reconnected', state);
+    // Tell the opponent we are back (the on-connect auto-reconnect was removed).
+    client.broadcast.to(roomId).emit('opponent_reconnected', { userId });
+  }
+
+  @SubscribeMessage('presence_game')
+  async handlePresence(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number | string | null },
+  ) {
+    const userId = Number(client.data.userId);
+    if (!userId) return;
+    const viewing =
+      data?.gameId == null
+        ? null
+        : typeof data.gameId === 'string'
+          ? parseInt(data.gameId, 10)
+          : data.gameId;
+
+    const ongoing = await this.gameService.findOngoingPvpGame(userId);
+    if (!ongoing) return;
+
+    const roomId = `game_${ongoing.id}`;
+
+    if (viewing === ongoing.id) {
+      // On the game page: back in. game.sync restores the board.
+      this.gameService.cancelDisconnectTimer(userId);
+      return;
+    }
+
+    // Not on the game page → disconnected. Start the grace timer once.
+    if (this.gameService.hasDisconnectTimer(userId)) return;
+
+    const res = await this.gameService.handlePlayerDisconnection(
+      userId,
+      (forfeit) => {
+        const room = `game_${forfeit.gameId}`;
+        this.server.to(room).emit('game_over', {
+          reason: 'opponent_disconnected_timeout',
+          winnerId: forfeit.winnerId,
+          loserId: forfeit.loserId,
+        });
+        this.server.in(room).socketsLeave(room);
+      },
+    );
+    if (res) {
+      client.leave(roomId);
+      this.server.to(roomId).emit('opponent_disconnected', {
+        userId,
+        timeout: 30,
+      });
+    }
   }
 
   @SubscribeMessage('move.play')
