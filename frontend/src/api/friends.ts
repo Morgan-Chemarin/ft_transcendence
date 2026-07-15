@@ -25,6 +25,13 @@ export interface PendingFriendRequest {
   status?: UserStatus;
 }
 
+export interface SearchedUser {
+  id: number,
+  username: string,
+  avatarUrl?: string | null;
+  status?: UserStatus;
+}
+
 type FriendDto = {
   id: number;
   username: string;
@@ -99,6 +106,24 @@ export async function getPendingFriendRequests(
   if (!Array.isArray(data)) return [];
 
   return data.map(mapPendingFriendRequestDto);
+}
+
+export async function searchUsersByUsername(
+  token: string,
+  username: string,
+): Promise<SearchedUser[]> {
+  if (!username.trim()) return []; //! a modifier
+
+  const res = await fetch(`/users/search?username=${encodeURIComponent(username)}`, {
+    headers: getAuthHeaders(token),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+
+  const data = (await res.json()) as SearchedUser[];
+  if (!Array.isArray(data)) return [];
+
+  return data;
 }
 
 export async function sendFriendRequest(
