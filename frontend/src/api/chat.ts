@@ -68,3 +68,29 @@ export async function sendMessage(
   if (!res.ok) throw new Error(await extractError(res));
   return (await res.json()) as ChatMessage;
 }
+
+// block user
+export async function blockUser(
+  token: string,
+  blockedId: number,
+): Promise<void> {
+  const res = await fetch(`/chat/block/${blockedId}`, {
+    method: "POST",
+    headers: getAuthHeaders(token),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+}
+
+// unblock user
+export async function unblockUser(
+  token: string,
+  blockedId: number,
+): Promise<void> {
+  const res = await fetch(`/chat/block/${blockedId}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(token),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+}
