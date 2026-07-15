@@ -173,7 +173,7 @@ export class FriendshipsService {
     return this.prisma.friendship.findMany({
       where: {
         status: 'pending',
-        OR: [{ friend1Id: userId }, { friend2Id: userId }],
+        receiverId: userId,
       },
       select: {
         id: true,

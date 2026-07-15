@@ -4,7 +4,6 @@ import {
   Req,
   Query,
   Param,
-  UnauthorizedException,
   Patch,
   Body,
 } from '@nestjs/common';
