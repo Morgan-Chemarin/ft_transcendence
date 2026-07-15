@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { GameResult } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
-import { processMove } from '../../validation-moove/game-manager';
+import { processMove, evaluateGameStatus } from '../../validation-moove/game-manager';
 
 @Injectable()
 export class GameService {
@@ -80,6 +80,22 @@ export class GameService {
       this.disconnectionTimers.delete(userID);
       this.logger.log(`[WS] Disconnection timer cancelled for the user. ${userID}`);
     }
+  }
+
+  // Whether a disconnection grace timer is already ticking for this user (so we
+  // don't keep restarting it every time presence is reported).
+  hasDisconnectTimer(userID: number): boolean {
+    return this.disconnectionTimers.has(userID);
+  }
+
+  // The user's current live PvP game (null if none, or if it's a bot game).
+  async findOngoingPvpGame(userId: number) {
+    const game = await this.prisma.game.findFirst({
+      where: { result: 'ONGOING', OR: [{ whiteId: userId }, { blackId: userId }] },
+      select: { id: true, whiteId: true, blackId: true },
+    });
+    if (!game || game.whiteId === game.blackId) return null;
+    return { id: game.id };
   }
 
   async handlePlayerDisconnection(userId: number, onForfeit: (res: { gameId: number, winnerId: number, loserId: number }) => void) {
@@ -187,7 +203,13 @@ export class GameService {
   }
 
   async getReconnectState(gameId: number, userId: number) {
-    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    const game = await this.prisma.game.findUnique({
+      where: { id: gameId },
+      include: {
+        white: { select: { username: true } },
+        black: { select: { username: true } },
+      },
+    });
     if (!game || game.result !== 'ONGOING') return null;
     if (game.whiteId === game.blackId) return null;
     if (game.whiteId !== userId && game.blackId !== userId) return null;
@@ -197,6 +219,8 @@ export class GameService {
       moves: game.moves,
       whiteId: game.whiteId,
       blackId: game.blackId,
+      whiteName: game.white.username,
+      blackName: game.black.username,
       whiteTimeMs: game.whiteTimeMs,
       blackTimeMs: game.blackTimeMs,
       turnStartedAt: game.turnStartedAt,
@@ -215,7 +239,8 @@ export class GameService {
       where: { id: gameId },
     });
 
-    if (!game) throw new BadRequestException('Game not found');
+    if (!game)
+      throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
 
@@ -265,13 +290,18 @@ export class GameService {
       throw new BadRequestException('ilegal move');
     }
 
-    let newResult: GameResult = 'ONGOING';
-    if (response.status === 'mate') {
-      newResult = gameState.turn === 'w' ? 'WHITE_WIN' : 'BLACK_WIN';
-    } else if (response.status === 'stalemate' || response.status === 'draw') {
-      // 'draw' covers 50-move / insufficient material / threefold repetition.
-      newResult = 'DRAW';
+    const incrementMS = 3000;
+    if (isWhiteTurn) {
+      newWhiteTime += incrementMS;
+    } else {
+      newBlackTime += incrementMS;
     }
+
+    let newResult: GameResult = 'ONGOING';
+    if (response.status === 'mate')
+      newResult = gameState.turn === 'w' ? 'WHITE_WIN' : 'BLACK_WIN';
+    else if (response.status === 'stalemate' || response.status === 'draw')
+      newResult = 'DRAW';
 
     await this.prisma.game.update({
       where: { id: gameId },
@@ -296,7 +326,7 @@ export class GameService {
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
-    return { ...response, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime };
+    return { ...response, gameId, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime, turnStartedAt: now, activeColor: isWhiteTurn ? 'BLACK' : 'WHITE' };
   }
 
   async claimTimeout(gameId: number, claimerId: number) {
@@ -320,7 +350,7 @@ export class GameService {
         where: { id: { in: [game.whiteId, game.blackId] } },
         data: { activity: 'AVAILABLE' },
       });
-      return { success: true };
+      return { success: true, winnerId: game.blackId };
     } 
     
     if (!isWhiteTurn && game.blackTimeMs - elapsedMs <= 0) {
@@ -332,7 +362,7 @@ export class GameService {
         where: { id: { in: [game.whiteId, game.blackId] } },
         data: { activity: 'AVAILABLE' },
       });
-      return { success: true };
+      return { success: true, winnerId: game.whiteId };
     }
 
     throw new BadRequestException("Opponent's time is not exhausted yet.");
@@ -385,5 +415,38 @@ export class GameService {
     });
     this.logger.log(`[WS] Players agreed to a draw for gameId=${gameId}`);
     return { success: true };
+  }
+
+  // Takeback (bot games only): pop the last (player, bot) pair of plies and
+  // rewind the board to the previous position. The backend stays the arbiter.
+  async undoMove(gameId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+
+    if (!game) throw new BadRequestException('Game not found');
+    // Takeback is a single-player convenience: only for bot games.
+    if (game.whiteId !== game.blackId)
+      throw new BadRequestException('Takeback is only available against the bot');
+    if (game.result !== 'ONGOING')
+      throw new BadRequestException('Game is over.');
+    // Need the initial FEN + at least 2 plies to take back a (player, bot) pair.
+    if (game.fen.length < 3) throw new BadRequestException('Nothing to take back');
+
+    const fen = game.fen.slice(0, -2);
+    const moves = game.moves.slice(0, -2);
+    const currentFEN = fen[fen.length - 1];
+    const status = evaluateGameStatus(FENToGameState(currentFEN));
+
+    await this.prisma.game.update({
+      where: { id: gameId },
+      data: {
+        fen: { set: fen },
+        moves: { set: moves },
+        result: 'ONGOING',
+      },
+    });
+    this.logger.log(
+      `Takeback in gameId=${gameId}, back to ply ${moves.length} (status=${status})`,
+    );
+    return { gameId, fen: currentFEN, status };
   }
 }

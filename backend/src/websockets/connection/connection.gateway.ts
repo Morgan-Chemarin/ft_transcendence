@@ -63,31 +63,6 @@ export class ConnectionGateway
         data: { status: 'ONLINE' },
       });
 
-      const activeGame = await this.prisma.game.findFirst({
-        where: {
-          OR: [{ whiteId: userId }, {blackId: userId}],
-          result: 'ONGOING',
-        },
-      });
-      if (activeGame && activeGame.whiteId !== activeGame.blackId)
-      {
-        this.gameService.cancelDisconnectTimer(userId);
-        const roomId = `game_${activeGame.id}`;
-        client.join(roomId);
-        const currentFEN = activeGame.fen[activeGame.fen.length - 1];
-        client.emit('game_reconnected', {
-          gameId: activeGame.id,
-          fen: currentFEN,
-          moves: activeGame.moves,
-          whiteId: activeGame.whiteId,
-          blackId: activeGame.blackId,
-          whiteTimeMs: activeGame.whiteTimeMs,
-          blackTimeMs: activeGame.blackTimeMs,
-          turnStartedAt: activeGame.turnStartedAt,
-          activeColor: activeGame.activeColor,
-        });
-        client.broadcast.to(roomId).emit('opponent_reconnected', { userId: userId });
-      }
 
       this.logger.log(
         `[WS] Connected userId=${payload.sub} socketId=${client.id}`,
