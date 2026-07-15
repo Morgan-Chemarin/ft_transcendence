@@ -123,7 +123,7 @@ export function App(): JSX.Element {
     <div className="relative min-h-screen">
       <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-primary">
         <img
-          src="/bg-pion.webp"
+          src="/PAWN.png"
           alt=""
           aria-hidden="true"
           className="w-[900px] max-w-none object-contain opacity-65 scale-150 translate-y-30 blur-xs"

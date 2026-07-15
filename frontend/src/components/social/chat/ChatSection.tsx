@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { 
       getConversation,
-      listMessages,
       sendMessage,
       type ChatMessage,
     } from "../../../api/chat";
@@ -42,6 +41,13 @@ function toMessage(dto: ChatMessage, friendId: number): Message {
     status: "sent",
   };
 }
+
+// new_message
+// message_read
+// user_blocked
+// user_unblocked
+// user_typing
+// user_stop_typing
 
 export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.Element {
   const { accessToken } = useAuth();
@@ -106,62 +112,43 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
     return () => {
       cancelled = true;
     };
-  }, [forcedFriendId, accessToken]);
-
-  // pour lister les messages d'une discussion
-  useEffect(() => {
-    if (!selectedFriendId) {
-      setMessages([]);
-      return;
-    }
-    let cancelled = false;
-    async function loadMessages() {
-      try {
-        const data = await listMessages(selectedFriendId);
-        if (cancelled) return;
-        setMessages(data);
-      } catch (e) {
-        if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Erreur chargement messages");
-        }
-      }
-    }
-    loadMessages();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedFriendId]);
+  }, [selectedFriendId, accessToken]);
 
   // useEffect for on ws ( pour recevoir un message )
+  useEffect(() => {
+    if (!socket || !selectedFriendId) return;
 
+    const msg = (dto: any) => {
+      console.log("Message recu");
+
+      // pour verifier que le message concerne bien la discussion actuelle
+      if (dto.senderId !== selectedFriendId && dto.friendId !== selectedFriendId) {
+        return;
+      }
+
+      setMessages((prev) => [...prev, toMessage(dto, selectedFriendId)]);
+    }
+
+    socket.on("new_message", msg);
+
+    return () => {
+      socket.off("new_message", msg);
+    }
+  }, [socket, selectedFriendId]) //! selectefFriendId ?
+
+  // fonction pour envoyer le message par REST
   async function onSend() {
-    if (!selectedFriendId) return;
+    if (!selectedFriendId || !accessToken) return;
+
     const content = text.trim();
     if (!content) return;
+
     setSending(true);
+    setError(null);
 
     try {
-      const newMessage = await sendMessage(selectedFriendId, content, 1);
-      setMessages((prev) => [...prev, newMessage]);
-      setConversations((prev) =>
-        prev
-          .map((conversation) =>
-            conversation.friendId === selectedFriendId
-              ? {
-                  ...conversation,
-                  lastMessage: newMessage.content,
-                  lastAt: newMessage.createdAt,
-                }
-              : conversation,
-          )
-          .sort((a, b) => {
-            const aTime = a.lastAt ? Date.parse(a.lastAt) : 0;
-            const bTime = b.lastAt ? Date.parse(b.lastAt) : 0;
-            return bTime - aTime;
-          }),
-      );
-      
+      const dto = await sendMessage(accessToken, selectedFriendId, content);
+      setMessages((prev) => [...prev, toMessage(dto, selectedFriendId)]);
       setText("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur envoi message");

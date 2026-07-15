@@ -111,38 +111,18 @@ export async function getConversation(
   return (await res.json()) as ConversationPage;
 }
 
-export async function listMessages(friendId: number): Promise<Message[]> {
-  await wait(200);
-  return [...(mockMessagesByFriendId[friendId] ?? [])].sort(
-	(a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
-  );
-}
-
-// sendMessage et reception en WS
+// envoyer un message par REST
 export async function sendMessage(
+  token: string,
   friendId: number,
   content: string,
-  senderId: number,
-): Promise<Message> {
-  await wait(180);
+): Promise<ChatMessage> {
+  const res = await fetch("/chat/send", {
+    method: "POST",
+    headers: getAuthHeaders(token),
+    body: JSON.stringify({ recipientId: friendId, content }),
+  });
 
-  const msg: Message = {
-    id: Date.now(),
-    friendId,
-    senderId,
-    content,
-    createdAt: new Date().toISOString(),
-    status: "sent",
-  };
-
-  const existing = mockMessagesByFriendId[friendId] ?? [];
-  mockMessagesByFriendId[friendId] = [...existing, msg];
-
-  const conversation = mockConversations.find((c) => c.friendId === friendId);
-  if (conversation) {
-    conversation.lastMessage = content;
-    conversation.lastAt = msg.createdAt;
-  }
-
-  return msg;
+  if (!res.ok) throw new Error(await extractError(res));
+  return (await res.json()) as ChatMessage;
 }
