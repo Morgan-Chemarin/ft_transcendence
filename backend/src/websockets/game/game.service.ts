@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { GameResult } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
@@ -385,5 +385,26 @@ export class GameService {
     });
     this.logger.log(`[WS] Players agreed to a draw for gameId=${gameId}`);
     return { success: true };
+  }
+
+  async getReplayData(gameId: number) {
+    const game = await this.prisma.game.findUnique({
+      where: { id: gameId },
+      include: {
+        white: { select: { username: true } },
+        black: { select: { username: true } },
+      },
+    });
+
+    if (!game)
+      throw new BadRequestException('Game not found');
+
+    return {
+      fen: game.fen,
+      moves: game.moves,
+      whiteUsername: game.white.username,
+      blackUsername: game.black.username,
+      result: game.result,
+    };
   }
 }
