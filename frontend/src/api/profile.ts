@@ -48,7 +48,8 @@ export async function updateProfile(
   });
 
   if (!res.ok) {
-    if (res.status === 401) throw new Error("Session expired, please log in again");
+    if (res.status === 401)
+      throw new Error("Session expired, please log in again");
     if (res.status === 409) throw new Error("Username or email already in use");
     // 400 validation errors come back as { message: string[] }.
     const body = await res.json().catch(() => null);
@@ -58,4 +59,37 @@ export async function updateProfile(
     );
   }
   return (await res.json()) as ProfileFields;
+}
+
+// Response of POST /users/avatar (see AvatarService.uploadAvatar select).
+export interface UploadedAvatar {
+  id: number;
+  username: string;
+  avatarUrl: string;
+}
+
+export async function uploadAvatar(
+  file: File,
+  token: string,
+): Promise<UploadedAvatar> {
+  // Field must be named "avatar" to match FileInterceptor('avatar').
+  const form = new FormData();
+  form.append("avatar", file);
+
+  const res = await fetch("/users/avatar", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token },
+    body: form,
+  });
+
+  if (!res.ok) {
+    if (res.status === 401)
+      throw new Error("Session expired, please log in again");
+    const body = await res.json().catch(() => null);
+    const msg = body?.message;
+    throw new Error(
+      Array.isArray(msg) ? msg.join(", ") : msg || `Error ${res.status}`,
+    );
+  }
+  return (await res.json()) as UploadedAvatar;
 }
