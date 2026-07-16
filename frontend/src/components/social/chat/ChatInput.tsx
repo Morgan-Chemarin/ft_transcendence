@@ -27,7 +27,8 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
   }, []);
 
   function stopTyping() {
-    if (!socket || !selectedFriendId) return;
+    if (!socket || !selectedFriendId)
+      return;
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = null;
@@ -40,7 +41,8 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
 
   function handleTextChange(value: string) {
     setText(value);
-    if (!socket || !selectedFriendId || isBlockedByMe || amIBlocked) return;
+    if (!socket || !selectedFriendId || isBlockedByMe || amIBlocked)
+      return;
 
     if (!value.trim()) {
       stopTyping();
@@ -52,13 +54,19 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
       socket.emit("typing", { recipientId: selectedFriendId });
     }
 
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    if (typingTimeoutRef.current)
+      clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(stopTyping, TYPING_TIMEOUT_MS);
   }
 
   async function handleSend() {
+    if (!selectedFriendId || !socket) //?
+      return;
+
     const content = text.trim();
-    if (!content) return;
+    if (!content)
+      return;
+    
     setSending(true);
     try {
       await onSendMessage(content);

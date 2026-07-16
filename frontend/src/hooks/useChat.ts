@@ -13,9 +13,13 @@ import type { Message } from "../components/social/chat/ChatSection";
 export function useChat(selectedFriendId: number | null, accessToken: string | null, socket: any) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // afficher les messages de la discussion
   const [messages, setMessages] = useState<Message[]>([]);
+
   const [isBlockedByMe, setIsBlockedByMe] = useState(false);
   const [amIBlocked, setAmIBlocked] = useState(false);
+
   const [isFriendTyping, setIsFriendTyping] = useState(false);
 
   const toMessage = (dto: ChatMessage, friendId: number): Message => ({
@@ -61,9 +65,11 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
           console.warn("markAsRead failed", readError);
         }
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Erreur chargement chat");
+        if (!cancelled)
+          setError(e instanceof Error ? e.message : "Erreur chargement chat");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled)
+          setLoading(false);
       }
     }
     loadConversation();

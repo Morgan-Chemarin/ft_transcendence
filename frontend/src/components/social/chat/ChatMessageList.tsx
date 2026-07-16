@@ -6,8 +6,10 @@ type ChatMessageListProps = {
 };
 
 export function ChatMessageList({ messages, loading }: ChatMessageListProps) {
-  if (loading) return <p className="text-gray-400">Chargement des messages...</p>;
-  if (messages.length === 0) return <p className="text-gray-400">Pas encore de messages.</p>;
+  if (loading)
+    return <p className="text-gray-400">Chargement des messages...</p>;
+  if (messages.length === 0)
+    return <p className="text-gray-400">Pas encore de messages.</p>;
 
   return (
     <div className="rounded-lg bg-black/20 p-4 mt-4">

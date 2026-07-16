@@ -1,0 +1,206 @@
+import { useState, useEffect } from "react";
+import {
+  getFriends,
+  getPendingFriendRequests,
+  sendFriendRequest,
+  acceptFriendRequest,
+  rejectFriendRequest,
+  removeFriend,
+  searchUsersByUsername,
+  type Friend,
+  type PendingFriendRequest,
+  type SearchedUser,
+} from "../api/friends";
+
+export function useFriend(accessToken: string | null, socket: any) {
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [pending, setPending] = useState<PendingFriendRequest[]>([]);
+
+  // recherche d'utilisateur pour ajouter un ami
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchedUser[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const refreshAll = async () => {
+    if (!accessToken) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      const [friendsData, pendingData] = await Promise.all([
+        getFriends(accessToken),
+        getPendingFriendRequests(accessToken),
+      ]);
+      setFriends(friendsData);
+      setPending(pendingData);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erreur lors du chargement des données.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  //! load initial friendlist
+  useEffect(() => {
+    if (accessToken) {
+      refreshAll();
+    }
+  }, [accessToken]);
+
+  //! socker listener for game invite
+  useEffect(() => {
+    if (!socket) return;
+
+    socket.on("connect", () => {
+      console.log("WS connected", socket.id);
+    });
+
+    const handleFriendRequestNew = (data: any) => {
+      console.log("friend_request:new", data);
+      refreshAll();
+    };
+
+    const handleFriendRequestAccepted = (data: any) => {
+      console.log("friend_request:accepted", data);
+      refreshAll();
+    };
+
+    const handleFriendRequestRejected = (data: any) => {
+      console.log("friend_request:rejected", data);
+      refreshAll();
+    };
+
+    const handleFriendRemoved = (data: any) => {
+      console.log("friend:removed", data);
+      refreshAll();
+    };
+
+    socket.on("friend_request:new", handleFriendRequestNew);
+    socket.on("friend_request:accepted", handleFriendRequestAccepted);
+    socket.on("friend_request:rejected", handleFriendRequestRejected);
+    socket.on("friend:removed", handleFriendRemoved);
+
+    return () => {
+      socket.off("connect");
+
+      socket.off("friend_request:new", handleFriendRequestNew);
+      socket.off("friend_request:accepted", handleFriendRequestAccepted);
+      socket.off("friend_request:rejected", handleFriendRequestRejected);
+      socket.off("friend:removed", handleFriendRemoved);
+    };
+  }, [socket, accessToken]);
+
+  // action  
+  const onSearchUsername = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken || !searchQuery.trim())
+      return;
+
+    setSearching(true);
+    setError(null);
+
+    try {
+      const results = await searchUsersByUsername(accessToken, searchQuery);
+      setSearchResults(results);
+      if (results.length === 0) { //?
+        setMessage("Aucun utilisateur trouvé.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur lors de la recherche");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  //! handler friend request
+  const onAddFriendById = async (userId: number) => {
+    if (!accessToken)
+      return;
+
+    try {
+      setMessage(null);
+      setError(null);
+      await sendFriendRequest(accessToken, userId);
+      await refreshAll();
+      setMessage("Demande d'ami envoyée.");
+
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Erreur d'envoi de la demande";
+      setError(msg);
+      setMessage(null);    }
+  };
+
+  const onAccept = async (requesterId: number) => {
+    if (!accessToken)
+      return;
+
+    try {
+      setMessage(null);
+      setError(null);
+      await acceptFriendRequest(accessToken, requesterId);
+      await refreshAll();
+      setMessage("Demande acceptée.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Erreur acceptation";
+      setError(msg);
+      setMessage(null);
+    }
+  };
+
+  // reject friends request
+  const onReject = async (requesterId: number) => {
+    if (!accessToken)
+      return;
+
+    try {
+      setMessage(null);
+      setError(null);
+      await rejectFriendRequest(accessToken, requesterId);
+      await refreshAll();
+      setMessage("Demande refusée.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Erreur refus demande";
+      setError(msg);
+      setMessage(null);
+    }
+  };
+
+  // remove friends
+  const onRemoveFriend = async (friendId: number) => {
+    if (!accessToken)
+      return;
+
+    try {
+      setMessage(null);
+      setError(null);
+      await removeFriend(accessToken, friendId);
+      await refreshAll();
+      setMessage("Ami supprimé.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Erreur suppression ami";
+      setError(msg);
+      setMessage(null);
+    }
+  };
+
+  return {
+    friends,
+    pending,
+    searchQuery,
+    setSearchQuery,
+    searchResults,
+    searching,
+    loading,
+    error,
+    message,
+    onSearchUsername,
+    onAddFriendById,
+    onAccept,
+    onReject,
+    onRemoveFriend,
+  };
+}
