@@ -9,7 +9,6 @@ import { SendMessageDto } from './dto/send-message.dto';
 import { ChatGateway } from '../websockets/chat/chat.gateway';
 import { Prisma } from '@prisma/client';
 import { getRequestId } from '../common/context/request.context';
-import { read } from 'fs';
 
 @Injectable()
 export class ChatService {
@@ -125,7 +124,7 @@ export class ChatService {
   async getCountUnreadMessage(userId: number) {
     const count = await this.prisma.message.count({
       where: {
-        recipentId: userId,
+        recipientId: userId,
         readAt: null,
       },
     });
