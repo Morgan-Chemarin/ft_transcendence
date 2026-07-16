@@ -8,6 +8,8 @@ import {
   type PendingFriendRequest,
   sendFriendRequest,
   acceptFriendRequest,
+  searchUsersByUsername,
+  type SearchedUser,
 } from "../../../api/friends";
 import { AddFriendForm } from "./AddFriendForm";
 import { PendingRequestsList } from "./PendingRequestsList";
@@ -18,20 +20,23 @@ type IncomingInvite = {
   fromUserId: number;
 };
 
-type FriendSectionView = "friends" | "requests";
-
 type FriendSectionProps = {
   onOpenChat?: (friendId: number) => void;
-  view?: FriendSectionView;
 };
 
-export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionProps): JSX.Element {
+export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
   const navigate = useNavigate();
+
   const [friends, setFriends] = useState<Friend[]>([]);
   const [pending, setPending] = useState<PendingFriendRequest[]>([]);
-  const [receiverId, setReceiverId] = useState("");
+  
+  // recherche d'utilisateur pour ajouter un ami
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchedUser[]>([]);
+  const [searching, setSearching] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -112,18 +117,22 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
 
     const handleFriendRequestNew = (data: any) => {
       console.log("friend_request:new", data);
+      refreshAll();
     };
 
     const handleFriendRequestAccepted = (data: any) => {
       console.log("friend_request:accepted", data);
+      refreshAll();
     };
 
     const handleFriendRequestRejected = (data: any) => {
       console.log("friend_request:rejected", data);
+      refreshAll();
     };
 
     const handleFriendRemoved = (data: any) => {
       console.log("friend:removed", data);
+      refreshAll();
     };
 
     const handleGameRecover = (data: any) => {
@@ -149,21 +158,39 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
     };
   }, [socket, navigate]);
 
-  //! handler friend request
-  const onSendRequest = async () => {
-    if (!accessToken) return;
+  const onSearchUsername = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!accessToken || !searchQuery.trim()) return;
 
-    const id = Number(receiverId);
-    if (!Number.isFinite(id) || id <= 0) {
-      setMessage("ID invalide.");
-      return;
+    setSearching(true);
+    setMessage(null);
+    setError(null);
+
+    try {
+      const results = await searchUsersByUsername(accessToken, searchQuery);
+      setSearchResults(results);
+      if (results.length === 0) {
+        setMessage("Aucun utilisateur trouvé.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur lors de la recherche");
+    } finally {
+      setSearching(false);
     }
+  };
+
+  //! handler friend request
+  const onAddFriendById = async (userId: number) => {
+    if (!accessToken) return;
 
     try {
       setMessage(null);
-      await sendFriendRequest(accessToken, id);
-      setMessage("Demande envoyée.");
-      setReceiverId("");
+      await sendFriendRequest(accessToken, userId);
+      setMessage("Demande d'ami envoyée avec succès !");
+      
+      // pour reset la query quand on ajoute un ami
+      setSearchResults([]);
+      setSearchQuery("");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Erreur envoi demande");
     }
@@ -211,40 +238,33 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
     <div className="w-full max-w-md">
       {message && <p className="text-indigo-300 mb-2">{message}</p>}
 
-      {view === "friends" && (
-        <>
-          <h2 className="text-xl font-semibold mb-3">Amis</h2>
+        <AddFriendForm
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          onSearchUsersByUsername={onSearchUsername}
+          searchResults={searchResults}
+          onAddFriend={onAddFriendById}
+          disabled={loading}
+          searching={searching}
+        />
 
-          <AddFriendForm
-            receiverId={receiverId}
-            onReceiverIdChange={setReceiverId}
-            onSubmit={onSendRequest}
-            disabled={loading}
-          />
+        <PendingRequestsList
+          pending={pending}
+          onAccept={onAccept}
+          loading={loading}
+        />
 
-          <FriendsList
-            friends={friends}
-            loading={loading}
-            error={error}
-            onInvite={handleInvite}
-            invitingFriendId={invitingFriendId}
-            onOpenChat={onOpenChat}
-            incomingInvite={incomingInvite}
-            onAcceptInvite={handleAcceptInvite}
-          />
-        </>
-      )}
-
-      {view === "requests" && (
-        <>
-          <h2 className="text-xl font-semibold mb-3">Demandes en attente</h2>
-          <PendingRequestsList
-            pending={pending}
-            onAccept={onAccept}
-            loading={loading}
-          />
-        </>
-      )}
+        <FriendsList
+          friends={friends}
+          loading={loading}
+          error={error}
+          onInvite={handleInvite}
+          invitingFriendId={invitingFriendId}
+          onOpenChat={onOpenChat}
+          incomingInvite={incomingInvite}
+          onAcceptInvite={handleAcceptInvite}
+        />
+        
     </div>
   );
 }
