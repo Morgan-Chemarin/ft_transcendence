@@ -450,7 +450,7 @@ export class GameService {
     return { gameId, fen: currentFEN, status };
   }
 
-  async getReplayData(gameId: number) {
+  async getReplayData(gameId: number, userId?: number) {
     const game = await this.prisma.game.findUnique({
       where: { id: gameId },
       include: {
@@ -460,13 +460,15 @@ export class GameService {
     });
 
     if (!game)
-      throw new BadRequestException('Game not found');
+      throw new NotFoundException('Game not found');
+    if (userId && game.whiteId !== userId && game.blackId !== userId)
+      throw new BadRequestException('Not authorized to view this game replay');
 
     return {
       fen: game.fen,
       moves: game.moves,
-      whiteUsername: game.white.username,
-      blackUsername: game.black.username,
+      whiteUsername: game.white?.username ?? 'Unknown',
+      blackUsername: game.black?.username ?? 'Unknown',
       result: game.result,
     };
   }
