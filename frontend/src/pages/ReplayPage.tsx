@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useSocket } from "../context/SocketContext";
 import { useChessGame } from "../babylon/useChessGame";
@@ -11,13 +11,16 @@ interface ReplayData {
   result: string;
 }
 
-export const ReplayPage: React.FC = () => {
+const DEFAULT_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+export const ReplayPage = () => {
   const { gameId } = useParams();
   const navigate = useNavigate();
   const { socket } = useSocket();
   const [replayData, setReplayData] = useState<ReplayData | null>(null);
   const [currentMoveIndex, setCurrentMoveIndex] = useState<number>(0);
-  const currentFen = replayData.fen[currentMoveIndex];
+
+  const currentFen = replayData?.fen[currentMoveIndex] ?? DEFAULT_FEN;
 
   const { canvasRef } = useChessGame({
     mode: "replay",
@@ -25,8 +28,7 @@ export const ReplayPage: React.FC = () => {
   });
 
   useEffect(() => {
-    if (!socket || !gameId)
-		return;
+    if (!socket || !gameId) return;
 
     const onReplayData = (data: ReplayData) => {
       setReplayData(data);
@@ -60,7 +62,7 @@ export const ReplayPage: React.FC = () => {
     <div className="h-screen bg-[#1a1a1a] text-white flex flex-col items-center p-5">
       <div className="w-full max-w-[80vh] flex justify-between items-center mb-4">
         <button onClick={() => navigate(-1)} className="px-4 py-2 border border-white/30 rounded hover:bg-white/10">
-          ← Retour
+          ← Back
         </button>
         <div className="text-center">
           <h2 className="text-xl font-bold">{replayData.whiteUsername} vs {replayData.blackUsername}</h2>
