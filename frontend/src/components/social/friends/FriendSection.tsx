@@ -20,14 +20,11 @@ type IncomingInvite = {
   fromUserId: number;
 };
 
-type FriendSectionView = "friends" | "requests";
-
 type FriendSectionProps = {
   onOpenChat?: (friendId: number) => void;
-  view?: FriendSectionView;
 };
 
-export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionProps): JSX.Element {
+export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
   const navigate = useNavigate();
@@ -235,41 +232,33 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
     <div className="w-full max-w-md">
       {message && <p className="text-indigo-300 mb-2">{message}</p>}
 
-      {view === "friends" && (
-        <>
-          <AddFriendForm
-            searchQuery={searchQuery}
-            onSearchQueryChange={setSearchQuery}
-            onSearchUsersByUsername={onSearchUsername}
-            searchResults={searchResults}
-            onAddFriend={onAddFriendById}
-            disabled={loading}
-            searching={searching}
-          />
+        <AddFriendForm
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          onSearchUsersByUsername={onSearchUsername}
+          searchResults={searchResults}
+          onAddFriend={onAddFriendById}
+          disabled={loading}
+          searching={searching}
+        />
 
-          <FriendsList
-            friends={friends}
-            loading={loading}
-            error={error}
-            onInvite={handleInvite}
-            invitingFriendId={invitingFriendId}
-            onOpenChat={onOpenChat}
-            incomingInvite={incomingInvite}
-            onAcceptInvite={handleAcceptInvite}
-          />
-        </>
-      )}
+        <PendingRequestsList
+          pending={pending}
+          onAccept={onAccept}
+          loading={loading}
+        />
 
-      {view === "requests" && (
-        <>
-          <h2 className="text-xl font-semibold mb-3">Demandes en attente</h2>
-          <PendingRequestsList
-            pending={pending}
-            onAccept={onAccept}
-            loading={loading}
-          />
-        </>
-      )}
+        <FriendsList
+          friends={friends}
+          loading={loading}
+          error={error}
+          onInvite={handleInvite}
+          invitingFriendId={invitingFriendId}
+          onOpenChat={onOpenChat}
+          incomingInvite={incomingInvite}
+          onAcceptInvite={handleAcceptInvite}
+        />
+        
     </div>
   );
 }

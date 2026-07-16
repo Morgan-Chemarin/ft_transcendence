@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FriendSection } from "./friends/FriendSection";
 import { ChatSection } from "./chat/ChatSection";
 
-type SocialTab = "friends" | "chats" | "requests";
+type SocialTab = "friends" | "chats";
 
 export function SocialModule(): JSX.Element {
   const [isOpen, setIsOpen] = useState(false);
@@ -56,16 +56,12 @@ export function SocialModule(): JSX.Element {
             <button type="button" className={tabClass("chats")} onClick={() => setActiveTab("chats")}>
               Chats
             </button>
-            <button type="button" className={tabClass("requests")} onClick={() => setActiveTab("requests")}>
-              Demandes
-            </button>
           </div>
 
           {/* afficher l'onglet actif */}
           <div className="flex-1 overflow-y-auto pr-1">
-            {activeTab === "friends" && <FriendSection view="friends" onOpenChat={handleOpenChat} />}
+            {activeTab === "friends" && <FriendSection onOpenChat={handleOpenChat} />}
             {activeTab === "chats" && <ChatSection forcedFriendId={chatTargetFriendId} />}
-            {activeTab === "requests" && <FriendSection view="requests" />}
           </div>
 
         </div>

@@ -45,13 +45,6 @@ function toMessage(dto: ChatMessage, friendId: number): Message {
   };
 }
 
-// new_message
-// message_read
-// user_blocked
-// user_unblocked
-// user_typing
-// user_stop_typing
-
 export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
@@ -148,6 +141,14 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
         setAmIBlocked(false);
       }
     };
+
+    // new_message
+    // user_blocked
+    // user_unblocked
+
+    // message_read
+    // user_typing
+    // user_stop_typing
 
     socket.on("new_message", msg);
     socket.on("user_blocked", onBlocked);
