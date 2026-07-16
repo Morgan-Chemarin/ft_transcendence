@@ -8,6 +8,8 @@ import {
   type PendingFriendRequest,
   sendFriendRequest,
   acceptFriendRequest,
+  rejectFriendRequest,
+  removeFriend,
   searchUsersByUsername,
   type SearchedUser,
 } from "../../../api/friends";
@@ -90,6 +92,7 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
   useEffect(() => {
     if (!socket) return;
 
+    //! handleGameInvitation
     socket.on("game_invitation", (data: any) => {
       console.log("[WS] game_invitation reçu:", data);
       setIncomingInvite({
@@ -135,6 +138,12 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
       refreshAll();
     };
 
+    const handleInvitationDeclined = (data: { byUserId: number }) => {
+      console.log("invitation_declined", data);
+      setInvitingFriendId(null);
+      setMessage("Invitation de match refusée.");
+    };
+    
     const handleGameRecover = (data: any) => {
       console.log("friend:removed", data);
     };
@@ -143,17 +152,22 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
     socket.on("friend_request:accepted", handleFriendRequestAccepted);
     socket.on("friend_request:rejected", handleFriendRequestRejected);
     socket.on("friend:removed", handleFriendRemoved);
-    socket.on("game_recover", handleGameRecover)
+
+    socket.on("invitation_declined", handleInvitationDeclined);
+    socket.on("game_recover", handleGameRecover);
 
     return () => {
       socket.off("game_invitation");
       socket.off("game_start");
       socket.off("error");
       socket.off("connect");
+      
       socket.off("friend_request:new", handleFriendRequestNew);
       socket.off("friend_request:accepted", handleFriendRequestAccepted);
       socket.off("friend_request:rejected", handleFriendRequestRejected);
       socket.off("friend:removed", handleFriendRemoved);
+
+      socket.off("invitation_declined", handleInvitationDeclined);
       socket.off("game_recover:removed", handleGameRecover);
     };
   }, [socket, navigate]);
@@ -213,7 +227,7 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
   };
   
   //! handler game invite
-  const handleInvite = (friendId: number) => {
+  const onInvite = (friendId: number) => {
     if (!socket) {
       setMessage("Connexion websocket non disponible");
       return;
@@ -223,16 +237,59 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
     socket.emit("invite_game", { opponentId: friendId });
   };
 
-  const handleAcceptInvite = (fromUserId: number) => {
+  const onAcceptInvite = (fromUserId: number) => {
     if (!socket) {
       setMessage("Connexion websocket non disponible");
       return;
     }
     console.log("[UI] Envoi accept_game pour userId:", fromUserId);
     socket.emit("accept_game", { opponentId: fromUserId });
+    setIncomingInvite(null);
   };
 
-  // decline invite when route is up
+  const onDeclineInvite = (fromUserId: number) => {
+    if (!socket) {
+      setMessage("Connexion websocket non disponible");
+      return;
+    }
+    console.log("[UI] Envoi decline_game pour userId:", fromUserId);
+    socket.emit("decline_game", { requesterId: fromUserId });
+    setIncomingInvite(null);
+  };
+
+  // reject friends request
+  const onReject = async (requesterId: number) => {
+    if (!accessToken) return;
+
+    try {
+      setMessage(null);
+      setError(null);
+      await rejectFriendRequest(accessToken, requesterId);
+      await refreshAll();
+      setMessage("Demande refusée.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Erreur refus demande";
+      setError(msg);
+      setMessage(null);
+    }
+  };
+
+  // remove friends
+  const onRemoveFriend = async (friendId: number) => {
+    if (!accessToken) return;
+
+    try {
+      setMessage(null);
+      setError(null);
+      await removeFriend(accessToken, friendId);
+      await refreshAll();
+      setMessage("Ami supprimé.");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Erreur suppression ami";
+      setError(msg);
+      setMessage(null);
+    }
+  };
 
   return (
     <div className="w-full max-w-md">
@@ -251,6 +308,7 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
         <PendingRequestsList
           pending={pending}
           onAccept={onAccept}
+          onReject={onReject}
           loading={loading}
         />
 
@@ -258,11 +316,13 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
           friends={friends}
           loading={loading}
           error={error}
-          onInvite={handleInvite}
+          onInvite={onInvite}
           invitingFriendId={invitingFriendId}
           onOpenChat={onOpenChat}
           incomingInvite={incomingInvite}
-          onAcceptInvite={handleAcceptInvite}
+          onAcceptInvite={onAcceptInvite}
+          onDeclineInvite={onDeclineInvite}
+          onRemove={onRemoveFriend}
         />
         
     </div>

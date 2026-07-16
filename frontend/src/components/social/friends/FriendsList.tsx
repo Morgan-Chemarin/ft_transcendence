@@ -15,6 +15,9 @@ type FriendsListProps = {
 
   incomingInvite?: IncomingInvite | null;
   onAcceptInvite?: (fromUserId: number) => void;
+
+  onRemove?: (friendId: number) => void;
+  onDeclineInvite?: (fromUserId: number) => void;
 };
 
 export function FriendsList({
@@ -26,6 +29,8 @@ export function FriendsList({
   onOpenChat,
   incomingInvite = null,
   onAcceptInvite,
+  onRemove,
+  onDeclineInvite,
 }: FriendsListProps): JSX.Element {
   if (loading) {
     return <p className="text-gray-400">Chargement...</p>;
@@ -48,6 +53,7 @@ export function FriendsList({
             vous propose une partie.
           </p>
           <div className="mt-2 flex gap-2">
+
             <button
               type="button"
               onClick={() => onAcceptInvite?.(incomingInvite.fromUserId)}
@@ -55,6 +61,15 @@ export function FriendsList({
             >
               Accepter
             </button>
+
+            <button
+              type="button"
+              onClick={() => onDeclineInvite?.(incomingInvite.fromUserId)}
+              className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400"
+            >
+              Refuser
+            </button>
+
           </div>
         </div>
       )}
@@ -80,6 +95,7 @@ export function FriendsList({
                   </span>
                 </div>
 
+                {/* ouvrir chat */}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -89,6 +105,7 @@ export function FriendsList({
                     Chat
                   </button>
 
+                  {/* proposer match */}
                   <button
                     type="button"
                     disabled={isOffline || isInviting}
@@ -96,6 +113,16 @@ export function FriendsList({
                     className="rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
                   >
                     {isInviting ? "Invitation..." : "Proposer un match"}
+                  </button>
+
+                  {/* supprimer ami */}
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => onRemove?.(friend.id)}
+                    className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400"
+                  >
+                    Supprimer
                   </button>
                 </div>
               </li>
