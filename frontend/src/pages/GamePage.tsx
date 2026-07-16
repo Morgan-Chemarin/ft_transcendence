@@ -3,7 +3,8 @@ import { useLocation, useParams } from "react-router-dom";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
 import { useChessGame, type Difficulty, type GameConfig } from "../babylon/useChessGame";
 import { useAuth } from "../context/AuthContext";
-import { GameTimers } from "../components/GameTimers";
+import { TimerChip } from "../components/GameTimers";
+import { useGameClock } from "../timer/useGameClock";
 
 function TavernButton({
   children,
@@ -387,6 +388,15 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const showNames =
     isPvp && !isFullscreen && playerIsWhite !== null && !!opponentName && !!user;
 
+  // Clocks, split per player and mapped onto our / the opponent's side.
+  // Only meaningful in PvP; activeColor stays null until the game syncs.
+  const { whiteTime, blackTime, activeColor } = useGameClock();
+  const clockReady = isPvp && playerIsWhite !== null && activeColor !== null;
+  const myTime = playerIsWhite ? whiteTime : blackTime;
+  const oppTime = playerIsWhite ? blackTime : whiteTime;
+  const myActive = activeColor === (playerIsWhite ? "w" : "b");
+  const oppActive = activeColor === (playerIsWhite ? "b" : "w");
+
   return (
     <div className="h-full bg-[#1a1a1a] text-white flex flex-col items-center p-3 sm:p-5">
       <TavernButton
@@ -397,10 +407,11 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       </TavernButton>
       {showNames && (
         <div className="w-full flex justify-center mt-2 mb-1.5">
-          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px]">
+          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">
             <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
               {opponentName}
             </span>
+            {clockReady && <TimerChip time={oppTime} active={oppActive} />}
           </div>
         </div>
       )}
@@ -413,9 +424,22 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       >
         <canvas id="canvas" ref={canvasRef} className="w-full h-full block touch-none" />
 
-        {isPvp && !gameOver && !gameEnding && (
-          <div className={`absolute bottom-4 right-4 z-30 ${fade}`}>
-            <GameTimers />
+        {/* Fullscreen has no name bars, so the split clocks live on the right
+            edge (empty letterbox area) and stay visible even when idle. */}
+        {isFullscreen && clockReady && !gameOver && !gameEnding && (
+          <div className="absolute top-1/2 right-3 -translate-y-1/2 z-30 flex flex-col items-end gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] text-white/70" style={{ fontFamily: "'Roboto', sans-serif" }}>
+                {opponentName}
+              </span>
+              <TimerChip time={oppTime} active={oppActive} />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] text-white/70" style={{ fontFamily: "'Roboto', sans-serif" }}>
+                {user!.username}
+              </span>
+              <TimerChip time={myTime} active={myActive} />
+            </div>
           </div>
         )}
 
@@ -635,10 +659,11 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       </div>
       {showNames && (
         <div className="w-full flex justify-center mt-1.5">
-          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px]">
+          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">
             <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
               {user!.username}
             </span>
+            {clockReady && <TimerChip time={myTime} active={myActive} />}
           </div>
         </div>
       )}
