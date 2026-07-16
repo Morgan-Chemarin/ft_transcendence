@@ -451,14 +451,14 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socket.off("game_reconnected", onReconnect);
       socket.off("game_unavailable", onUnavailable);
     };
-  }, [isPvp, playerIsWhite, socket]);
+  }, [isPvp, playerIsWhite, socket, replayFen]);
 
   useEffect(() => {
-    if (playerIsWhite === null) return;
+    if (playerIsWhite === null && !isReplay) return;
     // On a reload (F5) the socket is created after this component mounts.
     if (!socket) return;
     socketRef.current = socket;
-    const isWhite = playerIsWhite;
+    const isWhite = playerIsWhite ?? true;
     const botColor = isWhite ? "b" : "w";
     const myUserId = config.mode === "pvp" ? config.myUserId : -1;
     const myGameId = config.mode === "pvp" ? config.gameId : null;

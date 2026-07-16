@@ -43,15 +43,7 @@ export const ReplayPage = () => {
     };
   }, [socket, gameId]);
 
-  if (!replayData) {
-    return (
-      <div className="flex h-screen items-center justify-center text-white">
-        Chargement de l'archive via WebSocket...
-      </div>
-    );
-  }
-
-  const maxIndex = replayData.fen.length - 1;
+  const maxIndex = replayData ? replayData.fen.length - 1 : 0;
 
   const firstMove = () => setCurrentMoveIndex(0);
   const prevMove = () => setCurrentMoveIndex((i) => Math.max(i - 1, 0));
@@ -65,14 +57,23 @@ export const ReplayPage = () => {
           ← Back
         </button>
         <div className="text-center">
-          <h2 className="text-xl font-bold">{replayData.whiteUsername} vs {replayData.blackUsername}</h2>
-          <span className="text-sm text-gray-400">Résultat : {replayData.result}</span>
+          <h2 className="text-xl font-bold">
+            {replayData ? `${replayData.whiteUsername} vs ${replayData.blackUsername}` : "Replay"}
+          </h2>
+          <span className="text-sm text-gray-400">
+            {replayData ? `Result: ${replayData.result}` : "Loading…"}
+          </span>
         </div>
         <div className="w-20" />
       </div>
 
-      <div className="w-full max-w-[80vh] aspect-square rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+      <div className="relative w-full max-w-[80vh] aspect-square rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
         <canvas ref={canvasRef} className="w-full h-full block touch-none" />
+        {!replayData && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-white">
+            Loading archive over WebSocket...
+          </div>
+        )}
       </div>
       <div className="mt-6 flex items-center justify-center gap-4 bg-black/60 p-4 rounded-xl border border-white/20 w-full max-w-[80vh]">
         <button onClick={firstMove} disabled={currentMoveIndex === 0} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
