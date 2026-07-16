@@ -449,4 +449,25 @@ export class GameService {
     );
     return { gameId, fen: currentFEN, status };
   }
+
+  async getReplayData(gameId: number) {
+    const game = await this.prisma.game.findUnique({
+      where: { id: gameId },
+      include: {
+        white: { select: { username: true } },
+        black: { select: { username: true } },
+      },
+    });
+
+    if (!game)
+      throw new BadRequestException('Game not found');
+
+    return {
+      fen: game.fen,
+      moves: game.moves,
+      whiteUsername: game.white.username,
+      blackUsername: game.black.username,
+      result: game.result,
+    };
+  }
 }
