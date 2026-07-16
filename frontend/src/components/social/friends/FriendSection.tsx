@@ -120,18 +120,22 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
 
     const handleFriendRequestNew = (data: any) => {
       console.log("friend_request:new", data);
+      refreshAll();
     };
 
     const handleFriendRequestAccepted = (data: any) => {
       console.log("friend_request:accepted", data);
+      refreshAll();
     };
 
     const handleFriendRequestRejected = (data: any) => {
       console.log("friend_request:rejected", data);
+      refreshAll();
     };
 
     const handleFriendRemoved = (data: any) => {
       console.log("friend:removed", data);
+      refreshAll();
     };
 
     socket.on("friend_request:new", handleFriendRequestNew);
@@ -203,15 +207,7 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
       setError(msg);
       setMessage(null);
     }
-  }; socket.on(
-    "connect",
-    () => {
-      console.log(
-        "WS connected",
-        socket.id
-      );
-    }
-  );
+  };
 
   //! handler game invite
   const handleInvite = (friendId: number) => {
