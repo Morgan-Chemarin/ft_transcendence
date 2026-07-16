@@ -42,7 +42,18 @@ export function ChatSection({
   const { socket } = useSocket();
   const [selectedFriendId, setSelectedFriendId] = useState<number | null>(null);
 
-  const chatLogic = useChat(selectedFriendId, accessToken, socket);
+  const {
+    loading,
+    error,
+    setError,
+    messages,
+    isBlockedByMe,
+    amIBlocked,
+    isFriendTyping,
+    onSendMessage,
+    onBlockClick,
+    onUnblockClick
+  } = useChat(selectedFriendId, accessToken, socket);
 
   useEffect(() => {
     if (forcedFriendId)
@@ -52,20 +63,20 @@ export function ChatSection({
   // fonction pour bloquer quelqu'un
   const handleBlockClick = async () => {
     try{
-      await chatLogic.handleBlockClick();
+      await onBlockClick();
     } 
     catch (e) {
-      chatLogic.setError(e instanceof Error ? e.message : "Erreur blocage");
+      setError(e instanceof Error ? e.message : "Erreur blocage");
     }
   };
 
   // fonction pour debloquer quelqu'un
   const handleUnblockClick = async () => {
     try {
-      await chatLogic.handleUnblockClick();
+      await onUnblockClick();
     } 
     catch (e) {
-      chatLogic.setError(e instanceof Error ? e.message : "Erreur déblocage");
+      setError(e instanceof Error ? e.message : "Erreur déblocage");
     }
   };
 
@@ -77,8 +88,8 @@ export function ChatSection({
       
       <ChatHeader 
         selectedFriendId={selectedFriendId}
-        isBlockedByMe={chatLogic.isBlockedByMe}
-        error={chatLogic.error}
+        isBlockedByMe={isBlockedByMe}
+        error={error}
         onBlock={handleBlockClick}
         onUnblock={handleUnblockClick}
       />
@@ -100,8 +111,8 @@ export function ChatSection({
           </button>
 
           <ChatMessageList 
-            messages={chatLogic.messages} 
-            loading={chatLogic.loading} 
+            messages={messages} 
+            loading={loading} 
           />
 
           <ChatGameInvite 
@@ -114,11 +125,11 @@ export function ChatSection({
           <ChatInput 
             selectedFriendId={selectedFriendId}
             socket={socket}
-            isBlockedByMe={chatLogic.isBlockedByMe}
-            amIBlocked={chatLogic.amIBlocked}
-            isFriendTyping={chatLogic.isFriendTyping}
-            onSendMessage={chatLogic.handleSendMessage}
-            onError={chatLogic.setError}
+            isBlockedByMe={isBlockedByMe}
+            amIBlocked={amIBlocked}
+            isFriendTyping={isFriendTyping}
+            onSendMessage={onSendMessage}
+            onError={setError}
           />
 
         </>

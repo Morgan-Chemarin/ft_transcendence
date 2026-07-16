@@ -138,20 +138,20 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
   }, [socket, selectedFriendId]); //! selectefFriendId ?
 
   // handle chat
-  const handleSendMessage = async (content: string) => {
+  const onSendMessage = async (content: string) => {
     if (!selectedFriendId || !accessToken) return;
     const dto = await sendMessage(accessToken, selectedFriendId, content);
     setMessages((prev) => [...prev, toMessage(dto, selectedFriendId)]);
   };
 
-  const handleBlockClick = async () => {
+  const onBlockClick = async () => {
     if (!selectedFriendId || !accessToken)
 		return;
     await blockUser(accessToken, selectedFriendId);
     setIsBlockedByMe(true);
   };
 
-  const handleUnblockClick = async () => {
+  const onUnblockClick = async () => {
     if (!selectedFriendId || !accessToken)
 		return;
     await unblockUser(accessToken, selectedFriendId);
@@ -166,8 +166,8 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
     isBlockedByMe,
     amIBlocked,
     isFriendTyping,
-    handleSendMessage,
-    handleBlockClick,
-    handleUnblockClick
+    onSendMessage,
+    onBlockClick,
+    onUnblockClick
   };
 }
