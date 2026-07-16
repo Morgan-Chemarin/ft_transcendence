@@ -128,6 +128,9 @@ export function useFriend(accessToken: string | null, socket: any) {
       await refreshAll();
       setMessage("Demande d'ami envoyée.");
 
+      setSearchQuery("");
+      setSearchResults([]);
+
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur d'envoi de la demande";
       setError(msg);
