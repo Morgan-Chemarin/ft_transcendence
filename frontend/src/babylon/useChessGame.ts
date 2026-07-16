@@ -153,6 +153,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // Backend is the arbiter: moves are validated server-side over the socket,
   // and only applied on the board when `board_update` confirms them.
   const isPvp = config.mode === "pvp";
+  const isReplay = config.mode === "replay";
+  const replayFen = config.mode === "replay" ? config.initialFen : null;
   const { socket } = useSocket();
   const socketRef = useRef(socket);
   useEffect(() => {
@@ -404,6 +406,17 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   };
 
   useEffect(() => {
+    if (isReplay && replayFen)
+    {
+      const init = chessInitRef.current;
+      if (init && !init.scene.isDisposed)
+      {
+        boardRef.current = fenToBoard(replayFen);
+        clearHintHighlight();
+        clearCheckHighlight();
+        void init.rebuildFromBoard(boardRef.current); 
+      }
+    }
     if (config.mode !== "pvp" || playerIsWhite !== null || !socket) return;
     const myId = config.myUserId;
     const gid = config.gameId;
