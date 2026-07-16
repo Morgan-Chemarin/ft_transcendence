@@ -11,7 +11,10 @@ import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
+import { PrivacyPage } from "./pages/legal/PrivacyPage";
+import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
+import { Footer } from "./components/Footer";
 import { useEffect, useState } from "react";
 
 function PublicRoute({
@@ -295,9 +298,15 @@ export function App(): JSX.Element {
           }
         />
 
+        <Route path="/privacy" element={<PrivacyPage />} />
+
+        <Route path="/terms" element={<TermsPage />} />
+
         <Route path="*" element={<Navigate to="/" replace />} />
 
       </Routes>
+
+      <Footer />
     </div>
   );
 }
