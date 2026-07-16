@@ -39,12 +39,11 @@ export function RegisterPage({
       title="Inscription"
       subtitle="inscrit-toi pour pouvoir jouer."
     >
-
       <form onSubmit={handleSubmit} className="space-y-4">
         <AuthInput
           label="Username"
           name="username"
-          type="username"
+          type="text"
           autoComplete="username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
@@ -62,32 +61,31 @@ export function RegisterPage({
         />
 
         <AuthInput
-          label="Password"
+          label="Mot de passe"
           name="password"
           type="password"
-          autoComplete="password"
+          autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
 
-        {error ? (
+      {error ? (
           <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
             {error}
           </p>
         ) : null}
 
         <AuthButton type="submit" disabled={loading}>
-          {loading ? "Connexion..." : "Se connecter"}
+          {loading ? "Inscription..." : "S'inscrire"}
         </AuthButton>
 
         <div className="flex flex-wrap justify-center items-center justify-between text-sm">
           <button type="button" onClick={onGoToLogin} className="text-secondary-foreground hover:text-white p-4">
-            Deja un compte ? Se connecter
+            Déjà un compte ? Se connecter
           </button>
         </div>
       </form>
-    
     </AuthLayout>
   );
 }

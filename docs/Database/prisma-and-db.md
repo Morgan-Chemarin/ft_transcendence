@@ -48,7 +48,7 @@ backend/prisma/schema.prisma          ← the single source of truth
                                PrismaService   (thin Nest wrapper, @Global)
                                      │
                       injected into any service via the constructor
-                      (AuthService, GdprService, GameService, …)
+                      (AuthService, UsersService, GameService, …)
 ```
 
 Change the schema → run a migration → **both** the database and the TypeScript
@@ -77,9 +77,8 @@ generator client {
 model User {
   id           Int      @id @default(autoincrement())
   username     String   @unique
-  email        String?  @unique   // nullable: wiped on GDPR anonymisation
-  passwordHash String?            // bcrypt hash, never the raw password; nullable for GDPR
-  anonymized   Boolean  @default(false)   // true after GDPR "right to be forgotten"
+  email        String   @unique   // unique login identifier
+  passwordHash String?            // bcrypt hash, never the raw password; nullable for Google (OAuth) accounts
   createdAt    DateTime @default(now())
 
   gamesAsWhite  Game[]         @relation("WhitePlayer")
@@ -92,8 +91,8 @@ model User {
 - `@unique` on `username`/`email` — the DB rejects a duplicate `INSERT`/`UPDATE`
   with error **P2002**, which we catch in services (see §6). It also creates an
   index, so `WHERE email = …` is fast.
-- `email`/`passwordHash` are **nullable on purpose** so GDPR anonymisation can wipe
-  them without deleting the row (which would break game history — see `Game`).
+- `passwordHash` is **nullable on purpose**: Google (OAuth) accounts have no
+  password, so the column stays empty for them.
 - The relation fields (`gamesAsWhite`, …) create **no column** — they're virtual,
   used by Prisma to power `include`/`select`.
 
@@ -110,8 +109,8 @@ model RefreshToken {
 
 - We only ever store the **hash** of a refresh token — a DB leak must not hand out
   usable sessions.
-- `onDelete: Cascade` — if a User row were ever deleted, its tokens go with it.
-  (We don't hard-delete users; GDPR deletes the tokens explicitly on anonymise.)
+- `onDelete: Cascade` — if a User row is deleted, its tokens go with it. We also
+  delete them explicitly on logout to cut active sessions.
 
 ### `Game` — owned by pibreiss (game logic) + mvachon (stats/3D)
 
@@ -249,15 +248,15 @@ export class SomeService {
     });
   }
 
-  // deleteMany — e.g. kill every session of a user on logout/anonymise
+  // deleteMany — e.g. kill every session of a user on logout
   killSessions(userId: number) {
     return this.prisma.refreshToken.deleteMany({ where: { userId } });
   }
 
-  // $transaction — all-or-nothing (used by GDPR anonymise: update user + wipe tokens)
-  anonymise(id: number) {
+  // $transaction — all-or-nothing: both statements commit together, or neither does
+  logoutEverywhere(id: number) {
     return this.prisma.$transaction([
-      this.prisma.user.update({ where: { id }, data: { email: null, anonymized: true } }),
+      this.prisma.user.update({ where: { id }, data: { status: 'OFFLINE' } }),
       this.prisma.refreshToken.deleteMany({ where: { userId: id } }),
     ]);
   }
@@ -279,7 +278,7 @@ try {
 }
 ```
 
-(This is exactly what the GDPR module does — see [`../Back-end/gdpr.md`](../Back-end/gdpr.md).)
+(This is exactly what `UsersService.updateProfile` does — see `backend/src/users/`.)
 
 ---
 
@@ -354,13 +353,8 @@ Flagged here so they get fixed/decided, not silently inherited.
 > black_win draw canceled }` would catch typos at compile time. Low effort, high
 > value.
 
-> 🟡 **`gdprConsentAt` and a `VerificationToken` model are commented out.** The
-> first is the hook for Privacy-Policy consent tracking (see `gdpr.md` §4); the
-> second is for email validation / password reset (2FA). Uncomment + migrate when
-> those features land.
-
 > 🟡 **Planned models aren't in yet.** Earlier docs described `EloHistory`,
-> `Message`, `Achievement` / `UserAchievement` and `DataRequest`. None are in the
+> `Message`, and `Achievement` / `UserAchievement`. None are in the
 > real schema, and some will be **reworked or dropped**. Implement each one (with
 > its own migration) when its feature actually starts — don't add them
 > speculatively.

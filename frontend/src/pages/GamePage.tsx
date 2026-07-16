@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useLocation, useParams } from "react-router-dom";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
-import { useChessGame, type Difficulty } from "../babylon/useChessGame";
+import { useChessGame, type Difficulty, type GameConfig } from "../babylon/useChessGame";
+import { useAuth } from "../context/AuthContext";
 
 function TavernButton({
   children,
@@ -39,12 +41,15 @@ function ParchmentPanel({
 }): JSX.Element {
   return (
     <div
-      className={`absolute inset-0 flex items-center justify-center ${outerClassName}`}
+      className={`absolute inset-0 overflow-y-auto ${outerClassName}`}
       style={{
         background:
           "radial-gradient(ellipse at center, rgba(10,6,2,0.82) 0%, rgba(0,0,0,0.93) 100%)",
       }}
     >
+      {/* min-h-full: centers the panel when it fits, lets it scroll (no top clip) when taller.
+          Extra bottom padding on mobile gives room to scroll the last option into view. */}
+      <div className="min-h-full flex items-center justify-center p-3 pb-28 sm:pb-3">
       <div
         className={`flex flex-col items-center rounded-xl border-4 border-[#3d2b18] ${innerClassName}`}
         style={{
@@ -60,6 +65,7 @@ function ParchmentPanel({
       >
         {children}
       </div>
+      </div>
     </div>
   );
 }
@@ -70,11 +76,11 @@ function ChooseSideBanner({
   onChoose: (isWhite: boolean) => void;
 }): JSX.Element {
   return (
-    <ParchmentPanel outerClassName="z-20" innerClassName="gap-10 px-24 py-16">
+    <ParchmentPanel outerClassName="z-20" innerClassName="gap-5 sm:gap-10 px-6 sm:px-24 py-8 sm:py-16 max-w-[92vw]">
       <div className="flex items-center gap-4">
-        <span className="text-[30px] text-[#6b4a25]">⚜</span>
+        <span className="text-[18px] sm:text-[30px] text-[#6b4a25]">⚜</span>
         <span
-          className="text-[56px] leading-none text-[#3a2412]"
+          className="text-[32px] sm:text-[56px] leading-none text-[#3a2412]"
           style={{
             fontWeight: 700,
             letterSpacing: "0.04em",
@@ -83,13 +89,13 @@ function ChooseSideBanner({
         >
           Choose Your Side
         </span>
-        <span className="text-[30px] text-[#6b4a25]">⚜</span>
+        <span className="text-[18px] sm:text-[30px] text-[#6b4a25]">⚜</span>
       </div>
-      <div className="h-px w-72 bg-[#6b4e2a]/50" />
-      <div className="flex gap-8">
+      <div className="h-px w-48 sm:w-72 bg-[#6b4e2a]/50" />
+      <div className="flex gap-4 sm:gap-8">
         <button
           onClick={() => onChoose(false)}
-          className="group flex flex-col items-center gap-4 px-16 py-9 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
+          className="group flex flex-col items-center gap-2 sm:gap-4 px-8 sm:px-16 py-5 sm:py-9 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
           style={{
             fontFamily: "'Grenze Gotisch', serif",
             background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
@@ -97,11 +103,11 @@ function ChooseSideBanner({
               "0 4px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,220,150,0.08)",
           }}
         >
-          <span className="text-[96px] leading-none transition-transform duration-200 group-hover:scale-110 text-[#d4b483]">
+          <span className="text-[60px] sm:text-[96px] leading-none transition-transform duration-200 group-hover:scale-110 text-[#d4b483]">
             ♚
           </span>
           <span
-            className="text-[32px] text-[#e2d0a4]"
+            className="text-[22px] sm:text-[32px] text-[#e2d0a4]"
             style={{ fontWeight: 700 }}
           >
             Blacks
@@ -109,7 +115,7 @@ function ChooseSideBanner({
         </button>
         <button
           onClick={() => onChoose(true)}
-          className="group flex flex-col items-center gap-4 px-16 py-9 rounded-lg border-2 border-[#c9b27c] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#6b4a25]"
+          className="group flex flex-col items-center gap-2 sm:gap-4 px-8 sm:px-16 py-5 sm:py-9 rounded-lg border-2 border-[#c9b27c] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#6b4a25]"
           style={{
             fontFamily: "'Grenze Gotisch', serif",
             background: "linear-gradient(160deg, #f7f0e0 0%, #e8d9b4 100%)",
@@ -117,11 +123,11 @@ function ChooseSideBanner({
               "0 4px 16px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.6)",
           }}
         >
-          <span className="text-[96px] leading-none transition-transform duration-200 group-hover:scale-110 text-[#1a1208]">
+          <span className="text-[60px] sm:text-[96px] leading-none transition-transform duration-200 group-hover:scale-110 text-[#1a1208]">
             ♔
           </span>
           <span
-            className="text-[32px] text-[#3a2412]"
+            className="text-[22px] sm:text-[32px] text-[#3a2412]"
             style={{ fontWeight: 700 }}
           >
             Whites
@@ -137,17 +143,18 @@ function ChooseDifficultyBanner({
 }: {
   onChoose: (d: Difficulty) => void;
 }): JSX.Element {
-  const options: { key: Difficulty; label: string; desc: string }[] = [
-    { key: "easy", label: "Easy", desc: "depth 2" },
-    { key: "medium", label: "Medium", desc: "depth 5 · 3s" },
-    { key: "hard", label: "Hard", desc: "depth 12 · 20s" },
+  const options: { key: Difficulty; label: string }[] = [
+    { key: "veryEasy", label: "Very Easy" },
+    { key: "easy", label: "Easy" },
+    { key: "medium", label: "Medium" },
+    { key: "hard", label: "Hard" },
   ];
   return (
-    <ParchmentPanel outerClassName="z-20" innerClassName="gap-10 px-24 py-16">
+    <ParchmentPanel outerClassName="z-20" innerClassName="gap-5 sm:gap-10 px-6 sm:px-24 py-8 sm:py-16 max-w-[92vw]">
       <div className="flex items-center gap-4">
-        <span className="text-[30px] text-[#6b4a25]">⚜</span>
+        <span className="text-[18px] sm:text-[30px] text-[#6b4a25]">⚜</span>
         <span
-          className="text-[56px] leading-none text-[#3a2412]"
+          className="text-[32px] sm:text-[56px] leading-none text-[#3a2412]"
           style={{
             fontWeight: 700,
             letterSpacing: "0.04em",
@@ -156,15 +163,15 @@ function ChooseDifficultyBanner({
         >
           Choose Difficulty
         </span>
-        <span className="text-[30px] text-[#6b4a25]">⚜</span>
+        <span className="text-[18px] sm:text-[30px] text-[#6b4a25]">⚜</span>
       </div>
-      <div className="h-px w-72 bg-[#6b4e2a]/50" />
-      <div className="flex gap-6">
+      <div className="h-px w-48 sm:w-72 bg-[#6b4e2a]/50" />
+      <div className="flex flex-col sm:flex-row gap-3 sm:gap-6 w-full sm:w-auto">
         {options.map((o) => (
           <button
             key={o.key}
             onClick={() => onChoose(o.key)}
-            className="group flex flex-col items-center gap-2 px-12 py-8 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
+            className="group flex flex-col items-center justify-center gap-1 sm:gap-2 px-8 sm:px-12 py-4 sm:py-8 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
             style={{
               fontFamily: "'Grenze Gotisch', serif",
               background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
@@ -173,12 +180,11 @@ function ChooseDifficultyBanner({
             }}
           >
             <span
-              className="text-[32px] text-[#e2d0a4]"
+              className="text-[22px] sm:text-[32px] text-[#e2d0a4] text-center whitespace-nowrap"
               style={{ fontWeight: 700 }}
             >
               {o.label}
             </span>
-            <span className="text-[16px] text-[#b89a68]">{o.desc}</span>
           </button>
         ))}
       </div>
@@ -198,16 +204,16 @@ function GameOverBanner({
     <ParchmentPanel
       dark={blackWins}
       outerClassName="z-10"
-      innerClassName="gap-7 px-20 py-12"
+      innerClassName="gap-4 sm:gap-7 px-8 sm:px-20 py-6 sm:py-12 max-w-[92vw]"
     >
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-3 sm:gap-5">
         <span
-          className={`text-[30px] ${blackWins ? "text-[#c9a84c]" : "text-[#6b4a25]"}`}
+          className={`text-[18px] sm:text-[30px] ${blackWins ? "text-[#c9a84c]" : "text-[#6b4a25]"}`}
         >
           ⚜
         </span>
         <span
-          className={`text-[52px] leading-none ${blackWins ? "text-[#d4b483]" : "text-[#3a2412]"}`}
+          className={`text-[30px] sm:text-[52px] leading-none ${blackWins ? "text-[#d4b483]" : "text-[#3a2412]"}`}
           style={{
             fontWeight: 700,
             textShadow: blackWins
@@ -218,20 +224,20 @@ function GameOverBanner({
           {result}
         </span>
         <span
-          className={`text-[30px] ${blackWins ? "text-[#c9a84c]" : "text-[#6b4a25]"}`}
+          className={`text-[18px] sm:text-[30px] ${blackWins ? "text-[#c9a84c]" : "text-[#6b4a25]"}`}
         >
           ⚜
         </span>
       </div>
       <span
-        className={`text-[110px] leading-none ${blackWins ? "text-[#d4b483]" : "text-[#1a1208]"}`}
+        className={`text-[64px] sm:text-[110px] leading-none ${blackWins ? "text-[#d4b483]" : "text-[#1a1208]"}`}
       >
         {blackWins ? "♚" : "♔"}
       </span>
       <div
-        className={`h-px w-64 ${blackWins ? "bg-[#c9a84c]/30" : "bg-[#6b4e2a]/50"}`}
+        className={`h-px w-44 sm:w-64 ${blackWins ? "bg-[#c9a84c]/30" : "bg-[#6b4e2a]/50"}`}
       />
-      <TavernButton onClick={onBack} className="px-10 py-2 text-[20px]">
+      <TavernButton onClick={onBack} className="px-6 sm:px-10 py-2 text-[15px] sm:text-[20px]">
         ← Return
       </TavernButton>
     </ParchmentPanel>
@@ -246,7 +252,7 @@ function CheckmateBanner({
   return (
     <div className="absolute inset-0 flex items-end justify-center pb-12 z-10 pointer-events-none">
       <div
-        className="pointer-events-auto flex flex-col items-center gap-3 rounded-lg border-4 border-[#3d2b18] px-14 py-6"
+        className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-3 rounded-lg border-4 border-[#3d2b18] px-6 sm:px-14 py-4 sm:py-6 max-w-[92vw]"
         style={{
           fontFamily: "'Grenze Gotisch', serif",
           background:
@@ -256,10 +262,10 @@ function CheckmateBanner({
           animation: "cm-rise 0.55s cubic-bezier(0.22,1,0.36,1) both",
         }}
       >
-        <div className="flex items-center gap-5">
-          <span className="text-[26px] text-[#6b4a25]">⚜</span>
+        <div className="flex items-center gap-3 sm:gap-5">
+          <span className="text-[18px] sm:text-[26px] text-[#6b4a25]">⚜</span>
           <span
-            className="text-[40px] leading-none text-[#3a2412]"
+            className="text-[28px] sm:text-[40px] leading-none text-[#3a2412]"
             style={{
               fontWeight: 700,
               textShadow: "0 1px 0 rgba(255,248,225,0.55)",
@@ -267,10 +273,10 @@ function CheckmateBanner({
           >
             Checkmate
           </span>
-          <span className="text-[26px] text-[#6b4a25]">⚜</span>
+          <span className="text-[18px] sm:text-[26px] text-[#6b4a25]">⚜</span>
         </div>
-        <div className="h-px w-32 bg-[#6b4e2a]/50" />
-        <TavernButton onClick={onContinue} className="px-10 py-1.5 text-[19px]">
+        <div className="h-px w-24 sm:w-32 bg-[#6b4e2a]/50" />
+        <TavernButton onClick={onContinue} className="px-6 sm:px-10 py-1.5 text-[15px] sm:text-[19px]">
           Continue
         </TavernButton>
       </div>
@@ -279,6 +285,20 @@ function CheckmateBanner({
 }
 
 export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
+  const { gameId } = useParams();
+  const { user } = useAuth();
+  const { whiteId } = (useLocation().state ?? {}) as { whiteId?: number };
+  const pvpConfig: GameConfig | null =
+    gameId !== undefined && whiteId !== undefined && user
+      ? {
+          mode: "pvp",
+          gameId: Number(gameId),
+          playerIsWhite: whiteId === user.id,
+          myUserId: user.id,
+        }
+      : null;
+  const isPvp = pvpConfig !== null;
+
   const {
     canvasRef,
     botThinking,
@@ -296,27 +316,81 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     chooseDifficulty,
     onPromotionChoose,
     resetCamera,
-    requestHint,
-    hintAuto,
-    toggleHintAuto,
-  } = useChessGame();
+    hintShown,
+    toggleHint,
+    resign,
+    offerDraw,
+    respondDraw,
+    incomingDrawOffer,
+    drawOfferSent,
+    notice,
+  } = useChessGame(pvpConfig ?? { mode: "bot" });
+
+  const windowRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) windowRef.current?.requestFullscreen();
+    else document.exitFullscreen();
+  };
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const [idle, setIdle] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) {
+      setIdle(false);
+      return;
+    }
+    let timer: number;
+    const wake = () => {
+      setIdle((prev) => (prev ? false : prev));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), 5000);
+    };
+    const events = ["pointermove", "pointerdown", "keydown", "wheel"];
+    events.forEach((e) => window.addEventListener(e, wake, { passive: true }));
+    wake();
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, wake));
+    };
+  }, [isFullscreen]);
+
+  const controlsHidden = isFullscreen && idle;
+  const fade = `transition-opacity duration-500 ${
+    controlsHidden ? "opacity-0 pointer-events-none" : "opacity-100"
+  }`;
 
   return (
-    <div className="h-full bg-[#1a1a1a] text-white flex flex-col items-center p-5">
+    <div className="h-full bg-[#1a1a1a] text-white flex flex-col items-center p-3 sm:p-5">
       <TavernButton
         onClick={onBack}
         className="self-start px-4 py-1.5 text-[15px]"
       >
         ← Retour
       </TavernButton>
-
-      <h1 className="text-2xl font-semibold my-4">Chess vs Bot</h1>
-
       <div
         id="babylon-window"
-        className="w-[75vw] h-[75vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative"
+        ref={windowRef}
+        className={`w-full max-w-[80vh] aspect-square min-[1920px]:max-w-[1400px] min-[1920px]:aspect-auto min-[1920px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative${
+          controlsHidden ? " cursor-none" : ""
+        }`}
       >
-        <canvas id="canvas" ref={canvasRef} className="w-full h-full block" />
+        <canvas id="canvas" ref={canvasRef} className="w-full h-full block touch-none" />
+
+        <TavernButton
+          onClick={toggleFullscreen}
+          className={`absolute top-3 left-3 z-30 px-4 py-1.5 text-[14px] ${fade}`}
+        >
+          {isFullscreen ? "⤢ Exit" : "⛶ Fullscreen"}
+        </TavernButton>
         <style>{`
           @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&display=swap');
           @keyframes dot-blink {
@@ -332,13 +406,14 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           }
         `}</style>
 
-        {difficulty === null ? (
-          <ChooseDifficultyBanner onChoose={chooseDifficulty} />
-        ) : (
-          playerIsWhite === null && (
-            <ChooseSideBanner onChoose={setPlayerIsWhite} />
-          )
-        )}
+        {!isPvp &&
+          (difficulty === null ? (
+            <ChooseDifficultyBanner onChoose={chooseDifficulty} />
+          ) : (
+            playerIsWhite === null && (
+              <ChooseSideBanner onChoose={setPlayerIsWhite} />
+            )
+          ))}
 
         {checkmatePending && !gameOver && (
           <CheckmateBanner onContinue={playCheckmate} />
@@ -372,37 +447,118 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           </div>
         )}
 
-        {playerIsWhite !== null && !gameOver && !gameEnding && (
-          <div className="absolute top-3 right-3 flex items-center gap-2">
+        {!isPvp && playerIsWhite !== null && !gameOver && !gameEnding && (
+          <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
             {hintPending && (
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
             )}
             <button
-              onClick={toggleHintAuto}
-              className={`rounded-full px-5 py-2 text-[13px] tracking-wider cursor-pointer border ${
-                hintAuto
+              onClick={toggleHint}
+              className={`rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border ${
+                hintShown
                   ? "bg-[#3b82f6]/80 text-white border-[#3b82f6]"
                   : "bg-black/65 text-white/80 border-white/30"
               }`}
               style={{ fontFamily: "'Exo 2', sans-serif" }}
             >
-              Live hint: {hintAuto ? "ON" : "OFF"}
+              {hintShown ? "Hide hint" : "Show hint"}
             </button>
-            {!hintAuto && (
+          </div>
+        )}
+
+        {}
+        {isPvp && !gameOver && !gameEnding && (
+          <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
+            <button
+              onClick={offerDraw}
+              disabled={drawOfferSent}
+              className="rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-black/65 text-white/80 border-white/30 disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ fontFamily: "'Exo 2', sans-serif" }}
+            >
+              {drawOfferSent ? "Draw offered…" : "Offer draw"}
+            </button>
+            {confirmResign ? (
+              <>
+                <span
+                  className="text-[11px] sm:text-[13px] text-white/90"
+                  style={{ fontFamily: "'Exo 2', sans-serif" }}
+                >
+                  Resign?
+                </span>
+                <button
+                  onClick={() => {
+                    setConfirmResign(false);
+                    resign();
+                  }}
+                  className="rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-[#7f1d1d]/80 text-white border-[#ef4444]/50"
+                  style={{ fontFamily: "'Exo 2', sans-serif" }}
+                >
+                  Yes
+                </button>
+                <button
+                  onClick={() => setConfirmResign(false)}
+                  className="rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-black/65 text-white/80 border-white/30"
+                  style={{ fontFamily: "'Exo 2', sans-serif" }}
+                >
+                  No
+                </button>
+              </>
+            ) : (
               <button
-                onClick={requestHint}
-                disabled={botThinking}
-                className="bg-black/65 text-white border border-white/30 rounded-full px-5 py-2 text-[13px] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                onClick={() => setConfirmResign(true)}
+                className="rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-[#7f1d1d]/80 text-white border-[#ef4444]/50"
                 style={{ fontFamily: "'Exo 2', sans-serif" }}
               >
-                Hint
+                Resign
               </button>
             )}
           </div>
         )}
 
+        {}
+        {incomingDrawOffer && !gameOver && (
+          <div className="absolute top-16 left-0 right-0 flex justify-center z-20 pointer-events-none">
+            <div
+              className="pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-lg border border-[#2a1a0c] text-[#f4e7c9]"
+              style={{
+                fontFamily: "'Grenze Gotisch', serif",
+                background: "linear-gradient(#6f4d27, #4a3117)",
+                boxShadow: "inset 0 1px 0 rgba(255,220,150,0.25), 0 4px 12px rgba(0,0,0,0.5)",
+              }}
+            >
+              <span className="text-[15px]">Opponent offers a draw</span>
+              <button
+                onClick={() => respondDraw(true)}
+                className="rounded-md px-3 py-1 text-[13px] bg-[#15803d]/80 text-white border border-[#4ade80]/40 cursor-pointer"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                Accept
+              </button>
+              <button
+                onClick={() => respondDraw(false)}
+                className="rounded-md px-3 py-1 text-[13px] bg-black/50 text-white/80 border border-white/30 cursor-pointer"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                Decline
+              </button>
+            </div>
+          </div>
+        )}
+
+        {}
+        {notice && (
+          <div className="absolute top-14 left-0 right-0 flex justify-center z-20 pointer-events-none">
+            <span
+              className="px-4 py-1.5 rounded-md bg-black/70 text-white/90 text-[13px]"
+              style={{ fontFamily: "'Exo 2', sans-serif" }}
+            >
+              {notice}
+            </span>
+          </div>
+        )}
+
         {cameraMoved && !gameEnding && (
-          <div className="absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none">
+          <div className={`absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none ${fade}`}>
             <TavernButton
               onClick={() => {
                 resetCamera();

@@ -25,7 +25,6 @@ generator client {
 // if we add a field to this struct, the table will have one more column
 //
 // ? makes the field nullable : for ex, a game with a whiteId non null but a blackid null => white was a player, and black was the bot
-// for anonymisation and RGPD, we want to prepare ou tables to be nullable without deletion
 //
 // using @unique : the db would reject any INSERT or UPDATE which would produce a doublon on that field (2 users cant have same mail)
 // The error would be P2002 and catchable in our service
@@ -52,26 +51,21 @@ enum Activity {
 model User {
   id            Int      @id @default(autoincrement())
   username      String   @unique
-  email         String?  @unique // nullable : we do not delete our user, we anonymize it if requested : so email field must be nullable
+  email         String   @unique
   passwordHash  String?
   googleId      String?  @unique
   emailVerified Boolean  @default(false)
-  anonymized    Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
   createdAt     DateTime @default(now())
   avatarUrl     String   @default("default_avatar.png")
   status        Status   @default(OFFLINE) // ONLINE, OFFLINE
 
   activity Activity @default(AVAILABLE) // AVAILABLE, IN_QUEUE, IN_GAME
 
-  // gdprConsentAt    DateTime? // DateTime? → timestamp nullable (null = utilisateur pas encore passé par la Privacy Policy)
-  // gdprConsentAt is optional for RGPD module
-
   // Ces lignes ne créent PAS de colonnes en base
   // Elles déclarent des relations virtuelles : Prisma les utilise pour générer
   // des méthodes include/select mais elles n'existent pas dans le SQL
   gamesAsWhite Game[] @relation("WhitePlayer")
   gamesAsBlack Game[] @relation("BlackPlayer")
-  // We want gameAsBlack and gameAsWhite to anonymize easily all games of a user requesting to be forgoten
 
   // To discuss with mchemari and mvachon to anticipate game stats/ history and gamification
   // sentMessages  Message[]         @relation("Sender")
@@ -87,6 +81,11 @@ model User {
   friend2         Friendship[] @relation("Friend2")
   friendsSent     Friendship[] @relation("Requester")
   friendsReceived Friendship[] @relation("Receiver")
+
+  sentMessages     Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+  blocking         Block[]   @relation("Blocking")
+  blockedBy        Block[]   @relation("BlockedBy")
 }
 
 model RefreshToken {
@@ -154,7 +153,6 @@ model Game {
   // Since we have two keys pointing to User, Prisma must name it to not confuse : one point to a first User "Whiteplayer" the other to antoher User "Blackplayer"
   // it must match in our model the field whiteid and in User the filed id
   // Since we decided to not send any data to the back in case of a game vs a bot, we don't need to nullable any field
-  // if a user ask for deletion, all it's user fields switch to null and it keeps it's id, and it's username is renamed anonymized_user_<id>
   whiteId Int
   white   User @relation("WhitePlayer", fields: [whiteId], references: [id])
   blackId Int
@@ -209,4 +207,29 @@ model Friendship {
   // @@unique Makes possible to catch e.code === 'P2002'
   // using friend1 and friend2 for (min, max) -> handle UNIQUE
   @@unique([friend1Id, friend2Id])
+}
+
+model Message {
+  id          Int       @id @default(autoincrement())
+  senderId    Int
+  sender      User      @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId Int
+  recipient   User      @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
+  content     String
+  
+  createdAt   DateTime  @default(now())
+  readAt      DateTime? // Null till viewed
+
+  @@index([senderId, recipientId])
+}
+
+model Block {
+  blockerId Int
+  blocker   User @relation("Blocking", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId Int
+  blocked   User @relation("BlockedBy", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId]) // Now impossible to block twice the same user
 }

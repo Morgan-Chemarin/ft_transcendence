@@ -12,6 +12,10 @@ wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
 #[cfg(target_arch = "wasm32")]
 use board::fen::FenInfo;
 #[cfg(target_arch = "wasm32")]
+use board::moves::move_gen::generate_moves;
+#[cfg(target_arch = "wasm32")]
+use board::moves::move_structs::MoveList;
+#[cfg(target_arch = "wasm32")]
 use engine::minimax::{IterState, begin_iter, step_iter};
 #[cfg(target_arch = "wasm32")]
 use engine::search_context::{SearchContext, SearchParams};
@@ -99,6 +103,21 @@ impl ChessEngine {
             web_sys::console::log_1(&report.into());
         }
         uci
+    }
+
+    pub fn random_move(&mut self, fen: &str, seed: u32) -> String {
+        let FenInfo {
+            mut board,
+            active_color,
+            ..
+        } = Board::board_from_fen(fen);
+        let mut move_list = MoveList::new();
+        generate_moves(&mut board, &active_color, &mut move_list, false);
+        if move_list.count == 0 {
+            return String::new();
+        }
+        let idx = (seed as usize) % move_list.count;
+        move_list.moves[idx].to_uci()
     }
 
     pub fn begin_search(&mut self, fen: &str, step_budget_ms: f64, max_depth: u8) {

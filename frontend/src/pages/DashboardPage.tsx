@@ -1,4 +1,4 @@
-import { SocialSection } from "../components/social/SocialSection";
+import { SocialModule } from "../components/social/SocialModule";
 
 export function DashboardPage(): JSX.Element {
   return (
@@ -7,7 +7,7 @@ export function DashboardPage(): JSX.Element {
 
       <p className="mt-3 text-lg text-gray-400 text-center">
         <span className="text-white font-semibold">Play beyond the </span>
-        <span className="text-indigo-400 font-semibold">Blindsport</span>
+        <span className="text-indigo-400 font-semibold">Blindspot</span>
       </p>
 
       <div className="flex items-center gap-4 mt-6">
@@ -26,8 +26,7 @@ export function DashboardPage(): JSX.Element {
         </button>
       </div>
 
-      <SocialSection />
-
+      <SocialModule />
     </div>
   );
 }

@@ -94,9 +94,21 @@ function PrivateLayout({
 }
 
 export function App(): JSX.Element {
-  const { authed, user, logout, login: setAuthUser } = useAuth();
+  const { authed, user, logout, login: setAuthUser, refreshSession } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get("oauth") !== "success") return;
+    (async () => {
+      try {
+        await refreshSession();
+        navigate("/dashboard", { replace: true });
+      } catch {
+        navigate("/login", { replace: true });
+      }
+    })();
+  }, [searchParams, refreshSession, navigate]);
 
   const handleLogout = async () => {
     try {
@@ -108,7 +120,7 @@ export function App(): JSX.Element {
 
   return (
 
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative min-h-screen">
       <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-primary">
         <img
           src="/bg-pion.webp"
@@ -195,6 +207,20 @@ export function App(): JSX.Element {
                 onLogout={handleLogout}
               >
                 <DashboardPage />
+              </PrivateLayout>
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/game/:gameId"
+          element={
+            <PrivateRoute>
+              <PrivateLayout
+                username={user?.username ?? null}
+                onLogout={handleLogout}
+              >
+                <GamePage onBack={() => navigate("/dashboard")} />
               </PrivateLayout>
             </PrivateRoute>
           }
