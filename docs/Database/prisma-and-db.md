@@ -5,11 +5,12 @@ the schema maps to the real tables, how to query it from a Nest service, the
 migration workflow, and how to set it up from scratch. Written for someone who's
 never touched the DB on this project.
 
-> ⚠️ This note documents the **real schema on `dev-back`** — i.e. what's actually
-> in `backend/prisma/schema.prisma` and migrated today. We grow the schema as we
-> need it, so some models are still minimal and a few "planned" models from older
-> docs aren't in yet (and some will be reworked or dropped). The gaps are flagged
-> in §8 so nobody builds on something that isn't really there.
+> ⚠️ The authoritative schema is always `backend/prisma/schema.prisma`. This note
+> explains the *concepts* and the *patterns*; the code blocks below are trimmed for
+> teaching and may lag a field or two behind the file. The models present today are:
+> **User, RefreshToken, VerificationToken, Game, Friendship, Message, Block**, plus
+> the enums **Status, Activity, TokenType, GameResult, Color, GameStatus**. Older
+> "planned" models (`EloHistory`, `Achievement`, …) were dropped, not implemented.
 
 ---
 
@@ -325,36 +326,35 @@ Nest boots).
 
 ---
 
-## 8. Known gaps & decisions (read before you build on the schema)
+## 8. Decisions & things to defend in eval
 
-We add to the schema as features need it, so the current file has rough edges.
-Flagged here so they get fixed/decided, not silently inherited.
+The rough edges flagged in earlier versions of this note are **now resolved** —
+kept here as a short changelog because they're exactly the kind of thing an
+evaluator asks about.
 
-> 🔴 **`Friendship` doesn't compile as written.** `User` declares
-> `friendships Friendship[]` **twice**, and the two `Friendship` relations
-> (`"Requester"` / `"Receiver"`) have **no matching named back-relations** on
-> `User`. Before the friends feature, `User` needs two distinct named fields, e.g.
-> `friendsSent Friendship[] @relation("Requester")` and
-> `friendsRecv Friendship[] @relation("Receiver")`. Until then, treat `Friendship`
-> as not-really-there.
+> ✅ **`Friendship` is wired.** `User` has the four named back-relations
+> (`friend1`/`friend2` + `requester`/`receiver`) and `Friendship` has
+> `@@unique([friend1Id, friend2Id])` so a duplicate pair is rejected with **P2002**
+> (catchable, no 500). `friend1Id/friend2Id` are stored as an ordered `(min, max)`
+> pair so `A↔B` and `B↔A` collapse to one row.
 
-> 🟠 **`RefreshToken` has no `expiresAt` / `createdAt`.** Both are commented out in
-> the schema. jmagand's token-expiry / cleanup logic can't work until they're
-> uncommented and migrated.
+> ✅ **`RefreshToken` has `createdAt` + `expiresAt`** and `@@index([userId])` — the
+> token-expiry / session-cleanup logic works, and per-user lookup/deletion is
+> indexed.
 
-> 🟠 **`Game.blackId` is non-nullable** — so a game **vs the AI cannot be stored**
-> (there's no human black player). The schema comment says we decided not to send
-> bot games to the back; if that holds, fine. If we ever want to persist
-> vs-AI games or stats, `blackId` must become `Int?` (+ a nullable `black`
-> relation). Decide before the stats module.
+> ✅ **`result` is a real `enum GameResult`** (`ONGOING | WHITE_WIN | BLACK_WIN |
+> DRAW`) — typos can't be inserted. `GameStatus`, `Color`, `Status`, `Activity`,
+> `TokenType` are enums too. A **canceled** game is `deleteMany`-d, never stored,
+> so there's no `CANCELED` value.
 
-> 🟠 **`result: String`** is stringly-typed — `"white_win"`, `"White win"`,
-> `"whitewon"` all insert silently. A Prisma `enum GameResult { ongoing white_win
-> black_win draw canceled }` would catch typos at compile time. Low effort, high
-> value.
+> ✅ **`VerificationToken`** backs email account-validation and password-reset
+> (`type` enum), feeding the mail flow (see the mail service).
 
-> 🟡 **Planned models aren't in yet.** Earlier docs described `EloHistory`,
-> `Message`, and `Achievement` / `UserAchievement`. None are in the
-> real schema, and some will be **reworked or dropped**. Implement each one (with
-> its own migration) when its feature actually starts — don't add them
-> speculatively.
+> 🟠 **`Game.blackId` stays non-nullable — by decision.** Games **vs the AI are not
+> persisted** (no human black player). If a game-stats module is ever added and we
+> want to store vs-bot games, `blackId` must become `Int?` (+ nullable `black`
+> relation). Trade-off to state out loud, not a bug.
+
+> 🟡 **`User.status` / `User.activity`** (ONLINE/OFFLINE, AVAILABLE/IN_QUEUE/IN_GAME)
+> drive presence + matchmaking. Make sure they're actually reset on
+> disconnect/logout so nobody is stuck `IN_GAME` — worth a manual check before rendu.
