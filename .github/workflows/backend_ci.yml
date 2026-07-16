@@ -17,6 +17,12 @@ jobs:
   test-and-gdpr:
     name: Build, Test and GDPR Check
     runs-on: ubuntu-latest
+
+    env:
+      DATABASE_URL: "postgresql://user:password@localhost:5432/transcendence_db?schema=public"
+      JWT_SECRET: "CI_test_secret_key_access"
+      JWT_REFRESH_SECRET: "CI_test_secret_key_refresh"
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,13 +46,32 @@ jobs:
         working-directory: ./backend
         run: npm run test
 
-      - name: Start Dev Stack
-        run: make dev
+      - name: Start PostgreSQL (for E2E & GDPR tests)
+        run: docker compose -f docker-compose.dev.yml up -d postgres
 
-      - name: Wait for Backend
+      - name: Wait for PostgreSQL to be ready
         run: |
-          echo "Waiting for backend to be ready..."
-          while ! curl -s http://localhost:3000/auth/register > /dev/null; do
+          echo "Waiting for postgres..."
+          until docker exec postgres pg_isready -U user -d transcendence_db; do
+            sleep 2
+          done
+          echo "PostgreSQL is ready!"
+
+      - name: Run Prisma Migrations
+        working-directory: ./backend
+        run: npx prisma migrate deploy
+
+      - name: Run E2E Tests
+        working-directory: ./backend
+        run: npm run test:e2e
+
+      - name: Start Backend Service (for GDPR script)
+        run: docker compose -f docker-compose.dev.yml up -d backend
+
+      - name: Wait for Backend API
+        run: |
+          echo "Waiting for backend to be ready on port 3000..."
+          until curl -s http://localhost:3000/auth/register > /dev/null; do
             sleep 2
           done
           echo "Backend is up!"
