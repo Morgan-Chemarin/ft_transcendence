@@ -155,3 +155,27 @@ export async function acceptFriendRequest(
 
   if (!res.ok) throw new Error(await extractError(res));
 }
+
+export async function rejectFriendRequest(
+  token: string,
+  requesterId: number,
+): Promise<void> {
+  const res = await fetch(`/friends/reject/${requesterId}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(token),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+}
+
+export async function removeFriend(
+  token: string,
+  friendId: number,
+): Promise<void> {
+  const res = await fetch(`/friends/${friendId}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(token),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+}
