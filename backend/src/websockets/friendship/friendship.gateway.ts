@@ -1,6 +1,9 @@
 import { Logger } from '@nestjs/common';
-import { SubscribeMessage } from '@nestjs/websockets';
-import { WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import {
+  WebSocketGateway,
+  WebSocketServer,
+  SubscribeMessage,
+} from '@nestjs/websockets';
 import { Server } from 'socket.io';
 
 @WebSocketGateway({

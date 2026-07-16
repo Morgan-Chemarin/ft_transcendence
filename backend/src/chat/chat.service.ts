@@ -9,6 +9,7 @@ import { SendMessageDto } from './dto/send-message.dto';
 import { ChatGateway } from '../websockets/chat/chat.gateway';
 import { Prisma } from '@prisma/client';
 import { getRequestId } from '../common/context/request.context';
+import { read } from 'fs';
 
 @Injectable()
 export class ChatService {
@@ -86,8 +87,6 @@ export class ChatService {
       throw new NotFoundException('User not found');
     }
 
-    await this.throwIfBlocked(userId, otherUserId);
-
     const where: Prisma.MessageWhereInput = {
       OR: [
         { senderId: userId, recipientId: otherUserId },
@@ -121,6 +120,17 @@ export class ChatService {
     );
 
     return { messages, total, limit, offset };
+  }
+
+  async getCountUnreadMessage(userId: number) {
+    const count = await this.prisma.message.count({
+      where: {
+        recipentId: userId,
+        readAt: null,
+      },
+    });
+
+    return { unreadCount: count };
   }
 
   async markAsRead(userId: number, senderId: number) {
