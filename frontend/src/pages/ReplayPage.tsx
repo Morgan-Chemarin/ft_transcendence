@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useSocket } from "../context/SocketContext";
+import { useChessGame } from "../babylon/useChessGame";
 
 interface ReplayData {
   fen: string[];
@@ -16,7 +17,12 @@ export const ReplayPage: React.FC = () => {
   const { socket } = useSocket();
   const [replayData, setReplayData] = useState<ReplayData | null>(null);
   const [currentMoveIndex, setCurrentMoveIndex] = useState<number>(0);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const currentFen = replayData.fen[currentMoveIndex];
+
+  const { canvasRef } = useChessGame({
+    mode: "replay",
+    initialFen: currentFen,
+  });
 
   useEffect(() => {
     if (!socket || !gameId)
