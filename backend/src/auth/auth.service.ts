@@ -3,7 +3,6 @@ import {
   BadRequestException,
   UnauthorizedException,
   NotFoundException,
-  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -123,13 +122,9 @@ export class AuthService {
       where: { email: dto.email },
     });
 
-    /* Check if user exists and has a password (anonymized users do not) */
+    /* Check if user exists and has a password (Google users do not) */
     if (!user || !user.passwordHash) {
       throw new NotFoundException('Invalid ids');
-    }
-
-    if (user.anonymized) {
-      throw new ForbiddenException('This account has been deleted.');
     }
 
     if (!user.emailVerified) {
@@ -165,7 +160,7 @@ export class AuthService {
   async requestPasswordReset(email: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
 
-    if (user && !user.anonymized && user.email) {
+    if (user && user.email) {
       // Delete all old tokens to be sure the used one is the latest
       await this.prisma.verificationToken.deleteMany({
         where: { userId: user.id, type: 'PASSWORD_RESET' },
@@ -212,10 +207,6 @@ export class AuthService {
 
     if (!tokenRecord) {
       throw new BadRequestException('Invalid or expired reset token.');
-    }
-
-    if (tokenRecord.user.anonymized) {
-      throw new ForbiddenException('This account has been deleted.');
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
@@ -340,9 +331,6 @@ export class AuthService {
       where: { googleId: googleUser.googleId },
     });
     if (byGoogleId) {
-      if (byGoogleId.anonymized) {
-        throw new ForbiddenException('This account has been deleted.');
-      }
       return byGoogleId;
     }
 
@@ -351,9 +339,6 @@ export class AuthService {
         where: { email: googleUser.email },
       });
       if (byEmail) {
-        if (byEmail.anonymized) {
-          throw new ForbiddenException('This account has been deleted.');
-        }
         return this.prisma.user.update({
           where: { id: byEmail.id },
           data: { googleId: googleUser.googleId, emailVerified: true },

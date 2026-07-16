@@ -26,7 +26,7 @@ export class ChatService {
 
     const recipient = await this.prisma.user.findUnique({
       where: { id: dto.recipientId },
-      select: { id: true, anonymized: true },
+      select: { id: true },
     });
 
     if (!recipient) {
@@ -34,13 +34,6 @@ export class ChatService {
         `[${getRequestId()}] Recipient not found: ${dto.recipientId}`,
       );
       throw new NotFoundException('Recipient not found');
-    }
-
-    if (recipient.anonymized) {
-      this.logger.warn(
-        `[${getRequestId()}] Cannot message anonymized user: ${dto.recipientId}`,
-      );
-      throw new ForbiddenException('Cannot message this user');
     }
 
     await this.throwIfBlocked(senderId, dto.recipientId);

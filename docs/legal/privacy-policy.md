@@ -50,7 +50,7 @@ No third-party cookies, no ad cookies. [TODO: confirm once the analytics decisio
 
 ## How long we keep it
 
-[TODO: decide and write down retention periods.] The baseline idea: account data stays until you delete your account, and expired tokens get rotated out and dropped along the way.
+[TODO: decide and write down retention periods.] The baseline idea: account data stays for the life of the account, and expired tokens get rotated out and dropped along the way.
 
 ## Who we share it with
 
@@ -60,15 +60,8 @@ Nobody. Your data stays on our server and isn't sold, rented, or passed to third
 
 You can:
 
-- **See your data.** Your profile shows everything we hold, and you can download the whole thing as a JSON file. (Under the hood that's `GET /users/me/gdpr`.)
+- **See your data.** Your profile page shows the information we hold about you.
 - **Correct it.** Edit your username or email from your profile (`PATCH /users/me`).
-- **Delete it.** `DELETE /users/me`. [TODO: still need to wire the delete button on the profile page — the backend side is already done.]
-
-If you're in the EU, you can also complain to a data protection authority. In France that's the CNIL.
-
-## What "delete" actually means here
-
-We don't erase your row from the database, because your games are linked to other players' history and removing them would break theirs. Instead we **anonymize** you: your username becomes `deleted_user_<id>`, your email and password are wiped, the account is flagged as anonymized, and every active session is cut off. After that there's nothing left that points back to you.
 
 ## Keeping it safe
 

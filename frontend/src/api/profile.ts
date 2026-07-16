@@ -1,32 +1,18 @@
-// GDPR calls. Auth = Bearer header (see backend jwt.strategy:
-// ExtractJwt.fromAuthHeaderAsBearerToken). The token is stored at login in localStorage.
+// Profile API — the authenticated user's own account (GET/PATCH /users/me).
+// Auth = Bearer header (see backend jwt.strategy). The token is stored at login in localStorage.
 
-// A game as seen from the export. Depending on the color played, only the
-// opponent's id is present (whiteId OR blackId) — see the backend select (gdpr.service).
-export interface GameRecord {
+// Mirrors UsersService.getMyProfile select. Keep in sync if the select changes.
+export interface MyProfile {
   id: number;
-  result: string;
+  username: string;
+  email: string;
+  avatarUrl: string;
+  status: string;
   createdAt: string;
-  whiteId?: number | null;
-  blackId?: number | null;
 }
 
-// Type mirrors GdprService.exportData. Keep in sync if the select changes.
-export interface MyData {
-  exportedAt: string;
-  user: {
-    id: any;
-    username: string;
-    email: string | null;
-    anonymized: boolean;
-    createdAt: string;
-    gamesAsWhite: GameRecord[];
-    gamesAsBlack: GameRecord[];
-  };
-}
-
-export async function getMyData(token: string): Promise<MyData> {
-  const res = await fetch("/users/me/gdpr", {
+export async function getMyProfile(token: string): Promise<MyProfile> {
+  const res = await fetch("/users/me", {
     headers: { Authorization: "Bearer " + token },
   });
 
@@ -36,17 +22,17 @@ export async function getMyData(token: string): Promise<MyData> {
     throw new Error("Error " + res.status);
   }
 
-  return (await res.json()) as MyData;
+  return (await res.json()) as MyProfile;
 }
 
-// Fields editable via PATCH (GDPR Art. 16, rectification).
+// Fields editable via PATCH /users/me.
 export interface UpdateProfileInput {
   username?: string;
   email?: string;
 }
 
-// PATCH response: same whitelist as the export, without the games relations.
-export type ProfileFields = Omit<MyData["user"], "gamesAsWhite" | "gamesAsBlack">;
+// PATCH response: see UsersService.updateProfile select (no createdAt).
+export type ProfileFields = Omit<MyProfile, "createdAt">;
 
 export async function updateProfile(
   input: UpdateProfileInput,
