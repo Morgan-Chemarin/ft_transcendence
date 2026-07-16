@@ -139,7 +139,7 @@ migrate-dev:
 db-shell:
 	$(COMPOSE_DEV) exec postgres psql -U user -d transcendence_db
 # In psql:
-# \dt             # -> tables users, games, moves
+# \dt             # -> tables User, Game, RefreshToken, Friendship, Message, Block
 # \dT             # -> enum type "GameStatus"
 # \q              # quit
 
