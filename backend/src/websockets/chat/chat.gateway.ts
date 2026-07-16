@@ -1,9 +1,13 @@
 import {
   WebSocketGateway,
   WebSocketServer,
+  SubscribeMessage,
+  ConnectedSocket,
+  MessageBody,
 } from '@nestjs/websockets';
-import { Server } from 'socket.io';
+import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
+
 
 @WebSocketGateway({
   cors: {
@@ -18,7 +22,7 @@ export class ChatGateway {
   @WebSocketServer() server: Server;
   private readonly logger = new Logger(ChatGateway.name);
 
-  constructor() {}
+  constructor() { }
 
   emitNewMessage(recipientId: number, message: any) {
     this.server.to(`user_${recipientId}`).emit('new_message', message);
@@ -43,15 +47,27 @@ export class ChatGateway {
     });
   }
 
-  emitTyping(recipientId: number, senderId: number) {
+  @SubscribeMessage("typing")
+  handleTyping(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { recipientId: number },
+  ) {
+    const senderId = client.data?.user?.id;
+    if (!senderId || !body?.recipientId || senderId === body.recipientId) return;
     this.server
-      .to(`user_${recipientId}`)
+      .to(`user_${body.recipientId}`)
       .emit('user_typing', { userId: senderId });
   }
 
-  emitStopTyping(recipientId: number, senderId: number) {
+  @SubscribeMessage("stop_typing")
+  handleStopTyping(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { recipientId: number },
+  ) {
+    const senderId = client.data?.user?.id;
+    if (!senderId || !body?.recipientId || senderId === body.recipientId) return;
     this.server
-      .to(`user_${recipientId}`)
+      .to(`user_${body.recipientId}`)
       .emit('user_stop_typing', { userId: senderId });
   }
 }
