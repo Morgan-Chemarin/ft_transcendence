@@ -830,7 +830,15 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         return;
       }
       chessInitRef.current = init;
-      if (config.mode === "pvp") {
+      if (isReplay)
+      {
+        init.setEnabled(false);
+        if (replayFen) {
+          boardRef.current = fenToBoard(replayFen);
+          void init.rebuildFromBoard(boardRef.current);
+        }
+      }
+      else if (config.mode === "pvp") {
         // Game already exists: join it by id. White has the first move.
         gameIdRef.current = config.gameId;
         init.setEnabled(isWhite);
