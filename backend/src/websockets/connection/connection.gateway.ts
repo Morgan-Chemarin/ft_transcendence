@@ -110,7 +110,7 @@ export class ConnectionGateway
 
   // when a client close tab, lost connection or manually disconnect
   async handleDisconnect(client: Socket) {
-    const userId = client.data.userId;
+    const userId = client.data.user.id;
     if (!userId)
       return;
 
@@ -125,6 +125,21 @@ export class ConnectionGateway
     try {
       // Remove any temporary bot game left behind by this player.
       await this.gameService.deleteUserBotGames(userId);
+
+      const pendingGames = await this.gameService.getPendingGamesByUser(userId);
+      
+      for (const game of pendingGames) {
+        const opponentId = game.whiteId === userId ? game.blackId : game.whiteId;
+        const opponentSocketIds = this.presenceService.getSocketIds(opponentId);
+
+        await this.gameService.cancelMatch(game.id);
+
+        if (opponentSocketIds.length > 0) {
+          this.server.to(opponentSocketIds).emit('invitation_cancelled', {
+            gameId: game.id,
+            byUserId: userId,
+          });
+        }
 
       const user = await this.prisma.user.findUnique({
         where: { id: userId },

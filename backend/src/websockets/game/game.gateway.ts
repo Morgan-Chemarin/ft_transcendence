@@ -27,7 +27,7 @@ export class GameGateway {
   ) {}
 
   // Invite to play
-  @SubscribeMessage('invite_game') 
+  @SubscribeMessage('invite_game')
   async handleInvite(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { opponentId: number },
@@ -36,58 +36,74 @@ export class GameGateway {
     const opponentId = Number(payload.opponentId);
 
     if (!requesterId || !opponentId) {
-      this.logger.warn(`[WS] Invite failed: Invalid IDs (requester: ${client.data.userId}, opponent: ${payload.opponentId})`);
-      return client.emit('error', 'Authentication error or invalid opponent')
+      this.logger.warn(`[WS] Invite failed: Invalid IDs`);
+      return client.emit('error', 'Authentication error or invalid opponent');
     }
 
     const opponentSocketIds = this.presenceService.getSocketIds(opponentId);
-    const requesterUsername = client.data.user.username;
 
     if (opponentSocketIds.length === 0) {
-      this.logger.warn(
-        `[WS] Invite failed: User ${opponentId} is offline (requested by ${requesterId})`,
-      );
+      this.logger.warn(`[WS] Invite failed: User ${opponentId} is offline`);
       return client.emit('error', 'This user is offline');
     }
 
-    const game = await this.gameService.createPendingMatch(requesterId, opponentId);
+    const existingPending = await this.gameService.getPendingGameByUsers(
+      requesterId,
+      opponentId,
+    );
+    if (existingPending) {
+      return client.emit(
+        'error',
+        'You already have a pending invitation with this player',
+      );
+    }
 
-    console.log("Game created with IDs:", requesterId, opponentId);
+    const game = await this.gameService.createPendingMatch(
+      requesterId,
+      opponentId,
+    );
 
     this.server.to(opponentSocketIds).emit('game_invitation', {
       gameId: game.id,
       fromUserId: requesterId,
-      fromUsername: requesterUsername,
+      fromUsername: client.data.user.username,
     });
   }
 
-  // Accept game (room creation + in_game status)
   @SubscribeMessage('accept_game')
   async handleAccept(
-    @ConnectedSocket() client: Socket, // give access to client datas
-    @MessageBody() payload: { opponentId: number },
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { gameId: number },
   ) {
-    const accepterId = client.data.user.id;
-    const requesterId = payload.opponentId;
-    const requesterSocketIds = this.presenceService.getSocketIds(requesterId);
-
-    if (!requesterSocketIds) {
-      this.logger.warn(
-        `[WS] Accept failed: User ${requesterId} is offline (tried by ${accepterId})`,
-      );
-      return client.emit(
-        'error',
-        'Player who sent you invitation is now offline',
-      );
-    }
+    const accepterId = Number(client.data.user.id);
+    const gameId = payload.gameId;
 
     try {
-      const game = await this.gameService.createMatch(
-        requesterId,
+      const game = await this.gameService.getGameById(gameId);
+      if (!game || game.status !== 'PENDING') {
+        return client.emit('error', 'Game is no longer available');
+      }
+      if (game.blackId !== accepterId) {
+        return client.emit('error', 'You are not invited to this game');
+      }
+
+      const requesterId = game.whiteId;
+      const requesterSocketIds = this.presenceService.getSocketIds(requesterId);
+
+      if (requesterSocketIds.length === 0) {
+        await this.gameService.cancelMatch(gameId);
+        return client.emit(
+          'error',
+          'Player who sent you invitation is now offline',
+        );
+      }
+
+      const updatedGame = await this.gameService.acceptPendingMatch(
+        gameId,
         accepterId,
       );
-      const roomId = `game_${game.id}`;
 
+      const roomId = `game_${updatedGame.id}`;
       client.join(roomId);
 
       let joinedTabsCount = 0;
@@ -101,7 +117,6 @@ export class GameGateway {
 
       if (joinedTabsCount === 0) {
         client.leave(roomId);
-        await this.gameService.cancelMatch(game.id);
         this.logger.warn(
           `[WS] Accept failed: User ${requesterId} crashed right before joining room`,
         );
@@ -111,20 +126,54 @@ export class GameGateway {
         );
       }
 
-      const startPayload = {
-        gameId: game.id,
-        whiteId: requesterId,
-        blackId: accepterId,
-        opponentId: requesterId,
-      };
-
-      this.server.to(roomId).emit('game_start', startPayload);
+      this.server.to(roomId).emit('game_start', {
+        gameId: updatedGame.id,
+        whiteId: updatedGame.whiteId,
+        blackId: updatedGame.blackId,
+      });
     } catch (error) {
       this.logger.error(
-        `[WS] Error accepting game between ${requesterId} and ${accepterId}`,
-        error instanceof Error ? error.stack : String(error),
+        `[WS] Error accepting game ${gameId}: ${error.message}`,
       );
       client.emit('error', error.message);
+    }
+  }
+
+  @SubscribeMessage('decline_game')
+  async handleDecline(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { gameId: number },
+  ) {
+    const declinerId = Number(client.data.user.id);
+    const gameId = payload.gameId;
+
+    try {
+      const game = await this.gameService.getGameById(gameId);
+
+      if (!game || game.status !== 'PENDING') {
+        return;
+      }
+
+      await this.gameService.cancelMatch(gameId);
+
+      const requesterId =
+        game.whiteId === declinerId ? game.blackId : game.whiteId;
+      const requesterSocketIds = this.presenceService.getSocketIds(requesterId);
+
+      this.logger.log(
+        `[WS] User ${declinerId} declined invitation from ${requesterId}`,
+      );
+
+      if (requesterSocketIds.length > 0) {
+        this.server.to(requesterSocketIds).emit('invitation_declined', {
+          gameId: gameId,
+          byUserId: declinerId,
+        });
+      }
+    } catch (error) {
+      this.logger.error(
+        `[WS] Error declining game ${gameId}: ${error.message}`,
+      );
     }
   }
 
@@ -132,7 +181,7 @@ export class GameGateway {
   @SubscribeMessage('game.create')
   async handleCreateBotGame(@ConnectedSocket() client: Socket) {
     try {
-      const userId = Number(client.data.userId);
+      const userId = Number(client.data.user.id);
       const game = await this.gameService.createBotGame(userId);
       client.join(`game_${game.id}`);
       client.emit('game_created', { gameId: game.id, fen: game.fen[0] });
@@ -169,7 +218,7 @@ export class GameGateway {
   ) {
     const gameId =
       typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
-    const userId = Number(client.data.userId);
+    const userId = Number(client.data.user.id);
     const state = await this.gameService.getReconnectState(gameId, userId);
     if (!state) return;
     this.gameService.cancelDisconnectTimer(userId);
@@ -204,7 +253,7 @@ export class GameGateway {
       if (response.status === 'mate' || response.status === 'stalemate') {
         this.server.to(roomId).emit('game_over', {
           reason: response.status,
-          winnerId: response.status === 'mate' ? client.data.userId : null,
+          winnerId: response.status === 'mate' ? client.data.user.id : null,
         });
         this.server.in(roomId).socketsLeave(roomId);
       }
@@ -215,26 +264,7 @@ export class GameGateway {
       client.emit('move_rejected', { reason: error.message });
     }
   }
-  @SubscribeMessage('decline_game')
-  async handleDecline(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { requesterId: number },
-  ) {
-    const declinerId = client.data.userId;
-    const requesterSocketIds = this.presenceService.getSocketIds(
-      payload.requesterId,
-    );
 
-    this.logger.log(
-      `[WS] User ${declinerId} declined invitation from ${payload.requesterId}`,
-    );
-
-    requesterSocketIds.forEach((socketId) => {
-      this.server
-        .to(socketId)
-        .emit('invitation_declined', { byUserId: declinerId });
-    });
-  }
   @SubscribeMessage('claim_timeout')
   async handleClaimTimeout(
     @ConnectedSocket() client: Socket,
@@ -247,14 +277,14 @@ export class GameGateway {
           : data.gameId;
       const response = await this.gameService.claimTimeout(
         gameIdNum,
-        client.data.userId,
+        client.data.user.id,
       );
 
       if (response.success) {
         const roomId = `game_${gameIdNum}`;
         this.server.to(roomId).emit('game_over', {
           reason: 'timeout',
-          winnerId: client.data.userId,
+          winnerId: client.data.user.id,
         });
         this.server.in(roomId).socketsLeave(roomId);
       }
@@ -273,7 +303,7 @@ export class GameGateway {
         typeof data.gameId === 'string'
           ? parseInt(data.gameId, 10)
           : data.gameId;
-      const resigningUserId = client.data.userId;
+      const resigningUserId = client.data.user.id;
       const response = await this.gameService.resignGame(
         gameIdNum,
         resigningUserId,
@@ -304,7 +334,7 @@ export class GameGateway {
         typeof data.gameId === 'string'
           ? parseInt(data.gameId, 10)
           : data.gameId;
-      const acceptingUserId = client.data.userId;
+      const acceptingUserId = client.data.user.id;
 
       await this.gameService.acceptDraw(gameIdNum, acceptingUserId);
       const roomId = `game_${gameIdNum}`;
@@ -332,7 +362,7 @@ export class GameGateway {
       typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
     const roomId = `game_${gameIdNum}`;
 
-    client.to(roomId).emit('draw_offered', { fromUserId: client.data.userId });
+    client.to(roomId).emit('draw_offered', { fromUserId: client.data.user.id });
   }
 
   @SubscribeMessage('decline_draw')
@@ -344,12 +374,12 @@ export class GameGateway {
       typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
     const roomId = `game_${gameIdNum}`;
 
-    client.to(roomId).emit('draw_declined', { byUserId: client.data.userId });
+    client.to(roomId).emit('draw_declined', { byUserId: client.data.user.id });
   }
 
   @SubscribeMessage('game_recover')
   async handleGameRecover(@ConnectedSocket() client: Socket) {
-    const userId = Number(client.data.userId);
+    const userId = Number(client.data.user.id);
     const games = await this.gameService.getUserGames(userId);
 
     for (const game of games) {
