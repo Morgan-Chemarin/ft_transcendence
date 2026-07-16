@@ -146,6 +146,7 @@ enum Color {
 }
 
 enum GameStatus {
+  PENDING
   ACTIVE
   WHITE_DISCONNECTED
   BLACK_DISCONNECTED
@@ -183,7 +184,7 @@ model Game {
   turnStartedAt DateTime
 
   // Disconnection
-  status              GameStatus @default(ACTIVE) // ACTIVE, WHITE_DISCONNECTED, BLACK_DISCONNECTED, ABANDONED, FINISHED
+  status              GameStatus @default(PENDING)
   gracePeriodSecs     Int        @default(30) // 30s to forfeit
   whiteDisconnectedAt DateTime?
   blackDisconnectedAt DateTime?
@@ -217,15 +218,15 @@ model Friendship {
 }
 
 model Message {
-  id          Int       @id @default(autoincrement())
+  id          Int    @id @default(autoincrement())
   senderId    Int
-  sender      User      @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  sender      User   @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   recipientId Int
-  recipient   User      @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
+  recipient   User   @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
   content     String
-  
-  createdAt   DateTime  @default(now())
-  readAt      DateTime? // Null till viewed
+
+  createdAt DateTime  @default(now())
+  readAt    DateTime? // Null till viewed
 
   @@index([senderId, recipientId])
 }
