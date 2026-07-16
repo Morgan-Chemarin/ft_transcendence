@@ -1,16 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { getMyData, updateProfile } from "../api/gdpr";
-import type { MyData, ProfileFields, UpdateProfileInput } from "../api/gdpr";
+import { getMyProfile, updateProfile } from "../api/profile";
+import type { MyProfile, ProfileFields, UpdateProfileInput } from "../api/profile";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { getFriends, type Friend } from "../api/friends";
 
-// Profile page — Privacy section: human-readable view of personal data (GDPR, right of access)
-// plus an edit form (GDPR Art. 16, rectification).
-// Source: GET /users/me/gdpr (the same JSON feeds the download / portability).
+// Profile page — a read-only view of the authenticated user's account details
+// plus an edit form (PATCH /users/me).
 export function ProfilePage(): JSX.Element {
   const { user, login: setAuthUser, accessToken } = useAuth();
-  const [data, setData] = useState<MyData | null>(null);
+  const [profile, setProfile] = useState<MyProfile | null>(null);
   // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,9 +28,9 @@ export function ProfilePage(): JSX.Element {
     setError(null);
 
     // On lance les deux requêtes
-    const p1 = getMyData(accessToken)
-      .then((d) => { if (!cancelled) setData(d); })
-      .catch((e) => { if (!cancelled) setError("Err MyData: " + e.message); });
+    const p1 = getMyProfile(accessToken)
+      .then((d) => { if (!cancelled) setProfile(d); })
+      .catch((e) => { if (!cancelled) setError("Err Profile: " + e.message); });
 
     const p2 = getFriends(accessToken)
       .then((f) => {
@@ -76,9 +75,7 @@ export function ProfilePage(): JSX.Element {
   // }, [data?.user?.id]);
 
   const handleSaved = (updated: ProfileFields) => {
-    setData((prev) =>
-      prev ? { ...prev, user: { ...prev.user, ...updated } } : prev,
-    );
+    setProfile((prev) => (prev ? { ...prev, ...updated } : prev));
 
     if (user) {
       setAuthUser({
@@ -94,22 +91,22 @@ export function ProfilePage(): JSX.Element {
       <h1 style={{ margin: 0 }}>Profile</h1>
 
       <section style={sectionStyle}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Privacy</h2>
+        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Account</h2>
         <p style={{ color: "#aaa", marginTop: 0 }}>
-          The personal data we store about you.
+          Your account details.
         </p>
 
         {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
         {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
-        {data && (
+        {profile && (
           <>
             <DataView
-              data={data}
-              avatarUrl={`/users/${data.user.id}/avatar`}
+              profile={profile}
+              avatarUrl={`/users/${profile.id}/avatar`}
               friends={friends}
             />
             <EditProfile
-              current={{ username: data.user.username, email: data.user.email }}
+              current={{ username: profile.username, email: profile.email }}
               onSaved={handleSaved}
               accessToken={accessToken}
             />
@@ -121,23 +118,14 @@ export function ProfilePage(): JSX.Element {
 }
 
 function DataView({
-  data,
+  profile,
   avatarUrl,
   friends,
 }: {
-  data: MyData;
+  profile: MyProfile;
   avatarUrl: string | null;
   friends: Friend[],
 }): JSX.Element {
-  const { user } = data;
-
-  // Unified view of games: merge both relations (white/black) into one list,
-  // sorted most recent first.
-  const games = [
-    ...user.gamesAsWhite.map((g) => ({ ...g, color: "White" as const })),
-    ...user.gamesAsBlack.map((g) => ({ ...g, color: "Black" as const })),
-  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 12 }}>
@@ -154,41 +142,17 @@ function DataView({
           }}
         />
         <div>
-          <div style={{ fontWeight: 700 }}>{user.username}</div>
-          <div style={{ color: "#aaa", fontSize: 13 }}>{user.email ?? "—"}</div>
+          <div style={{ fontWeight: 700 }}>{profile.username}</div>
+          <div style={{ color: "#aaa", fontSize: 13 }}>{profile.email}</div>
         </div>
       </div>
 
-      <button onClick={() => downloadJson(data)} style={downloadBtnStyle}>
-        Download (JSON)
-      </button>
-
       <h3 style={subTitleStyle}>Identity</h3>
       <dl style={dlStyle}>
-        <Row label="Username" value={user.username} />
-        <Row label="Email" value={user.email ?? "—"} />
-        <Row label="Member since" value={fmtDate(user.createdAt)} />
-        {user.anonymized && <Row label="Status" value="Anonymized account" />}
+        <Row label="Username" value={profile.username} />
+        <Row label="Email" value={profile.email} />
+        <Row label="Member since" value={fmtDate(profile.createdAt)} />
       </dl>
-
-      <h3 style={subTitleStyle}>Games ({games.length})</h3>
-      {games.length === 0 ? (
-        <p style={{ color: "#aaa", margin: 0 }}>No games recorded.</p>
-      ) : (
-        <ul style={listStyle}>
-          {games.map((g) => (
-            <li key={`${g.color}-${g.id}`} style={itemStyle}>
-              <span>{fmtDate(g.createdAt)}</span>
-              <span>{g.color}</span>
-              <span>{g.result}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <p style={{ color: "#666", fontSize: 12, marginBottom: 0 }}>
-        Exported on {fmtDate(data.exportedAt)}.
-      </p>
     </>
   );
 }
@@ -198,12 +162,12 @@ function EditProfile({
   onSaved,
   accessToken,
 }: {
-  current: { username: string; email: string | null };
+  current: { username: string; email: string };
   onSaved: (p: ProfileFields) => void;
   accessToken: string | null;
 }): JSX.Element {
   const [username, setUsername] = useState(current.username);
-  const [email, setEmail] = useState(current.email ?? "");
+  const [email, setEmail] = useState(current.email);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -221,7 +185,7 @@ function EditProfile({
     // Send only the fields that actually changed.
     const input: UpdateProfileInput = {};
     if (username !== current.username) input.username = username;
-    if (email !== (current.email ?? "")) input.email = email;
+    if (email !== current.email) input.email = email;
     if (Object.keys(input).length === 0) return;
 
     setSaving(true);
@@ -274,20 +238,6 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleString("en-GB");
 }
 
-// Portability (GDPR Art. 20): serialize the already-loaded export and trigger a
-// download. No refetch — we reuse the data the page fetched on mount.
-function downloadJson(data: MyData): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], {
-    type: "application/json",
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "my-data.json";
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 const pageStyle: React.CSSProperties = {
   minHeight: "100%",
   background: "#1a1a1a",
@@ -322,36 +272,6 @@ const dlStyle: React.CSSProperties = {
 const rowStyle: React.CSSProperties = {
   display: "flex",
   gap: 12,
-};
-
-const listStyle: React.CSSProperties = {
-  listStyle: "none",
-  margin: 0,
-  padding: 0,
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-};
-
-const itemStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "1fr auto auto",
-  gap: 12,
-  padding: "6px 0",
-  borderBottom: "1px solid #2e2e2e",
-  fontSize: 14,
-};
-
-const downloadBtnStyle: React.CSSProperties = {
-  alignSelf: "flex-start",
-  padding: "8px 14px",
-  borderRadius: 6,
-  border: "none",
-  background: "#646cff",
-  color: "#fff",
-  cursor: "pointer",
-  fontWeight: 600,
-  marginBottom: 8,
 };
 
 const formStyle: React.CSSProperties = {

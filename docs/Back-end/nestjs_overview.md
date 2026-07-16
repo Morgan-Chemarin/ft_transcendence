@@ -3,7 +3,7 @@
 If you're joining the backend and need to add a feature (a new resource, an
 endpoint, some logic), this is the note for you. It explains the three pieces
 every Nest feature is made of — **module, controller, service** — and how they fit
-together, using the **GDPR module** (`backend/src/gdpr/`) as a real, working
+together, using the **Users module** (`backend/src/users/`) as a real, working
 example you can open side by side.
 
 By the end you should be able to scaffold and wire your own feature the same way.
@@ -45,11 +45,11 @@ a controller, it belongs in the service.
 The Nest CLI generates all of it for you:
 
 ```bash
-nest g resource gdpr     # module + controller + service + dto + spec files
+nest g resource users    # module + controller + service + dto + spec files
 # or one piece at a time:
-nest g module gdpr
-nest g controller gdpr
-nest g service gdpr
+nest g module users
+nest g controller users
+nest g service users
 ```
 
 Then you fill in the logic. The recommended order to build a feature:
@@ -63,27 +63,30 @@ it, then plug the group into the app.
 
 > ⚠️ **This project is ESM.** Every relative import ends in **`.js`** (yes, even
 > for `.ts` files — that's how Node resolves ESM). Look at the existing imports:
-> `import { GdprService } from './gdpr.service.js';`. Forget the `.js` and it
+> `import { UsersService } from './users.service.js';`. Forget the `.js` and it
 > won't resolve at runtime.
 
 ---
 
 ## 3. The service — where the logic lives
 
-`gdpr.service.ts`:
+`users.service.ts`:
 
 ```ts
 @Injectable()
-export class GdprService {
-  constructor(private readonly prisma: PrismaService) {}
+export class UsersService {
+  constructor(private prisma: PrismaService) {}
 
-  private async getUserOr404(id: number) {
-    const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) throw new NotFoundException(`User ${id} not found`);
+  async getMyProfile(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, username: true, avatarUrl: true, status: true, createdAt: true },
+    });
+    if (!user) throw new NotFoundException(`User ${userId} not found`);
     return user;
   }
 
-  async exportData(id: number) { /* ...Prisma query... */ }
+  async updateProfile(userId: number, dto: UpdateUserDto) { /* ...Prisma update... */ }
 }
 ```
 
@@ -91,9 +94,9 @@ Two things to understand here:
 
 - **`@Injectable()`** marks the class as something Nest can create and hand to
   others. That's the heart of Nest's *dependency injection*: you never write
-  `new GdprService()` — Nest builds it and injects it where it's needed.
-- **`constructor(private readonly prisma: PrismaService)`** is doing two jobs at
-  once. The `private readonly` shorthand declares *and* assigns `this.prisma` in
+  `new UsersService()` — Nest builds it and injects it where it's needed.
+- **`constructor(private prisma: PrismaService)`** is doing two jobs at
+  once. The `private` shorthand declares *and* assigns `this.prisma` in
   one line (a TypeScript "parameter property"). And Nest reads the parameter's
   **type** (`PrismaService`) to know what to inject. That type-based injection
   only works because `emitDecoratorMetadata` is on in `tsconfig.json` (it is, by
@@ -112,31 +115,29 @@ status code + JSON automatically (`NotFoundException` → 404,
 
 ## 4. The controller — mapping URLs to the service
 
-`gdpr.controller.ts`:
+`users.controller.ts`:
 
 ```ts
 @Controller('users')                       // route PREFIX, not the full path
-export class GdprController {
-  constructor(private readonly gdpr: GdprService) {}   // same DI as the service
+export class UsersController {
+  constructor(private usersService: UsersService) {}   // same DI as the service
 
-  @Get('me/gdpr')                          // final route: GET /users/me/gdpr
-  export(@Req() req: Request) {
-    if (!req.user) throw new UnauthorizedException('User not authenticated');
-    return this.gdpr.exportData(req.user.id);
+  @Get('me')                               // final route: GET /users/me
+  getMyProfile(@Req() req: any) {
+    return this.usersService.getMyProfile(req.user.id);
   }
 
   @Patch('me')
-  update(@Req() req: Request, @Body() dto: UpdateUserDto) {
-    if (!req.user) throw new UnauthorizedException('User not authenticated');
-    return this.gdpr.updateData(req.user.id, dto);
+  updateMyProfile(@Req() req: any, @Body() dto: UpdateUserDto) {
+    return this.usersService.updateProfile(req.user.id, dto);
   }
 }
 ```
 
 The pieces:
 
-- **`@Controller('users')`** sets a route *prefix*. Combined with `@Get('me/gdpr')`
-  the full route is `GET /users/me/gdpr`. The class-level decorator + the
+- **`@Controller('users')`** sets a route *prefix*. Combined with `@Get('me')`
+  the full route is `GET /users/me`. The class-level decorator + the
   method-level decorator concatenate.
 - **`@Get` / `@Patch` / `@Delete`** map HTTP verbs to methods. One controller
   usually has several routes, each doing a different action.
@@ -144,17 +145,18 @@ The pieces:
   - `@Req() req` — the raw request. Here we read `req.user.id`, which the auth
     guard put there from the JWT (see §6).
   - `@Body() dto: UpdateUserDto` — the JSON body, typed and validated (see §5).
-  - `@Param('id', ParseIntPipe) id: number` — a URL param. The `ParseIntPipe`
-    converts the string to a number **and** auto-400s if it isn't a valid integer
-    (`/users/abc` → 400, not a crash). *(We don't use `:id` here on purpose — see
-    the security note below — but you'll see this pattern elsewhere.)*
+  - `@Param('username') username: string` — a URL param (as in the real
+    `@Get(':username')` lookup route). For numeric params, add `ParseIntPipe`:
+    `@Param('id', ParseIntPipe) id: number` converts the string to a number **and**
+    auto-400s if it isn't a valid integer (`/users/abc` → 400, not a crash).
 - **Just `return` the value.** Return a plain object or a Promise and Nest
   serialises it to JSON for you. No `res.json()`, no manual status code for the
   happy path.
 
 > 🔒 **Security pattern worth copying:** notice we take the user id from
-> `req.user.id` (the JWT), **never** from the URL. An endpoint like
-> `GET /users/:id/gdpr` would let anyone export anyone's data by guessing an id.
+> `req.user.id` (the JWT), **never** from the URL. Your own private profile lives
+> at `GET /users/me` — an endpoint like `GET /users/:id` that returned private
+> fields would let anyone read anyone's data by guessing an id.
 > "Identity comes from the token, not the URL" is the rule for anything
 > user-scoped.
 
@@ -195,14 +197,16 @@ it's a 400 before that. **Always type your body as a DTO**; never read raw
 
 ## 6. The module — wiring, and plugging into the app
 
-`gdpr.module.ts` is the smallest piece:
+`users.module.ts` groups the pieces:
 
 ```ts
 @Module({
-  controllers: [GdprController],
-  providers: [GdprService],
+  imports: [PrismaModule],
+  controllers: [UsersController],
+  providers: [UsersService],
+  exports: [UsersService],   // so other modules can inject UsersService
 })
-export class GdprModule {}
+export class UsersModule {}
 ```
 
 It just says "these controllers and these providers (services) belong together".
@@ -211,10 +215,8 @@ But a module does nothing until it's **imported into `AppModule`**:
 ```ts
 // app.module.ts
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule, UsersModule, GdprModule],
-  controllers: [AppController],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule, UsersModule, MailModule],
   providers: [
-    AppService,
     { provide: APP_GUARD, useClass: JwtAuthGuard },  // ← global auth guard
   ],
 })
@@ -227,7 +229,7 @@ export class AppModule {}
 > you once — now you'll recognise it.
 
 **The global guard.** `{ provide: APP_GUARD, useClass: JwtAuthGuard }` registers
-`JwtAuthGuard` for **every** route in the app. That's why the GDPR controller can
+`JwtAuthGuard` for **every** route in the app. That's why the users controller can
 trust `req.user` exists without importing or applying a guard itself — the global
 guard ran first, validated the JWT, and attached the user. Routes that should be
 public (login, register) opt out with a `@Public()` decorator. So:
@@ -249,4 +251,5 @@ public (login, register) opt out with a `@Public()` decorator. So:
 5. Declare both in your **module**, then **import the module into `AppModule`**.
 6. Remember: ESM `.js` imports, and your routes are guarded by default.
 
-For a fully worked feature built exactly like this, read [`gdpr.md`](./gdpr.md).
+For a fully worked feature built exactly like this, read the real files in
+[`backend/src/users/`](../../backend/src/users/).

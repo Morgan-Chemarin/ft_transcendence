@@ -256,9 +256,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: JwtPayload) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, username: true, email: true, anonymized: true },
+      select: { id: true, username: true, email: true },
     });
-    if (!user || user.anonymized) throw new UnauthorizedException();
+    if (!user) throw new UnauthorizedException();
     return user; // devient req.user dans les controllers
   }
 }
@@ -344,7 +344,7 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({
       where: { username: dto.username },
     });
-    if (!user || !user.passwordHash || user.anonymized) {
+    if (!user || !user.passwordHash) {
       throw new UnauthorizedException('Invalid credentials');
     }
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
@@ -358,7 +358,7 @@ export class AuthService {
       where: { tokenHash },
       include: { user: true },
     });
-    if (!stored || stored.expiresAt < new Date() || stored.user.anonymized) {
+    if (!stored || stored.expiresAt < new Date()) {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
     await this.prisma.refreshToken.delete({ where: { id: stored.id } });
