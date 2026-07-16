@@ -1,8 +1,4 @@
-# Architecture ft_transcendence — Chess
-
-> Diagrammes Mermaid — rendus sur GitHub, VS Code (extension Mermaid), ou mermaid.live
-
----
+# Schémas Mermaid — ft_transcendence (Chess)
 
 ## 1. Architecture globale
 
@@ -106,10 +102,6 @@ sequenceDiagram
 
 ## 4. Modèle de données (Prisma)
 
-> Référence complète et à jour : [`../Database/prisma-and-db.md`](../Database/prisma-and-db.md).
-> Le schéma faisant foi est `backend/prisma/schema.prisma`. Ce diagramme en est une
-> vue simplifiée (relations principales seulement).
-
 ```mermaid
 erDiagram
     USER {
@@ -169,66 +161,6 @@ erDiagram
     USER ||--o{ BLOCK : "bloque"
 ```
 
-> ⚠️ Il n'y a **pas de table `Move`** : l'historique d'une partie vit dans les
-> tableaux Postgres `Game.fen[]` / `Game.moves[]`. Les parties **contre le bot ne
-> sont pas persistées** (pas de joueur noir humain), d'où `blackId` non-nullable.
-
----
-
-## 4bis. Choix techniques — le *pourquoi* (à savoir défendre en éval)
-
-### PostgreSQL (la base de données)
-
-- **Relationnel** : nos données sont fortement liées (un User a des Games, des
-  RefreshTokens, des Friendships, des Messages…). Un modèle relationnel avec clés
-  étrangères et contraintes `@unique` exprime ça naturellement et garantit
-  l'intégrité côté DB (un doublon email est rejeté par la base, pas seulement par
-  le code → **P2002**).
-- **Contraintes & transactions ACID** : le multi-utilisateur simultané (exigence
-  obligatoire du sujet) impose de ne pas corrompre l'état sous des actions
-  concurrentes. Postgres nous donne des transactions atomiques (`$transaction`) et
-  des contraintes d'unicité qui tiennent même en cas de course.
-- **Types riches** : on utilise les **`enum`** natifs (GameResult, GameStatus,
-  Status…) et les **tableaux** (`String[]` pour `fen`/`moves`) — deux features
-  Postgres qui évitent des tables annexes.
-- Pourquoi pas du NoSQL (Mongo…) ? Nos accès sont surtout des jointures et des
-  contraintes d'intégrité, pas du document semi-structuré : le relationnel colle
-  mieux au domaine.
-
-### Prisma (l'ORM) — *module minor revendiqué*
-
-- **Type-safety de bout en bout** : le schéma génère un client TypeScript typé.
-  Les fautes de champ/typage sont attrapées à la compilation, pas à l'exécution —
-  on n'écrit jamais de SQL brut sujet aux typos et aux injections.
-- **Migrations versionnées** : `prisma migrate` génère des migrations SQL
-  ordonnées et commitées → tout coéquipier obtient exactement le même schéma en
-  lançant l'app, et la prod applique les migrations au démarrage
-  (`migrate deploy`). Pas de « ça marche chez moi ».
-- **Une seule source de vérité** : `schema.prisma` pilote à la fois la structure
-  de la base **et** les types TS. Changer un champ = migration + types à jour d'un
-  coup.
-- **Driver adapter Postgres** (`@prisma/adapter-pg`) : la connexion est passée en
-  code depuis `DATABASE_URL`, `PrismaService` (thin wrapper `@Global`) est injecté
-  partout dans NestJS. Détails dans [`../Database/prisma-and-db.md`](../Database/prisma-and-db.md).
-
-### Rust → WebAssembly (le bot d'échecs) — *module AI Opponent (major)*
-
-- **Performance** : un moteur d'échecs explore des millions de nœuds par coup
-  (minimax + alpha-beta). Rust compile en code natif rapide, sans garbage
-  collector — indispensable pour chercher profond (depth ~12) dans un budget de
-  quelques secondes.
-- **WASM pour tourner dans le navigateur** : le bot est **100% côté client**. Rust
-  compilé en WebAssembly s'exécute à vitesse quasi-native dans l'onglet, sans
-  serveur de calcul dédié. Le contrat au bord JS↔Rust est volontairement minimal :
-  **une FEN entre, un coup UCI sort** (seules des strings traversent la frontière).
-- **Web Worker** : la recherche tourne dans un thread séparé pour ne pas geler
-  l'UI (React + scène 3D Babylon) pendant que le bot réfléchit.
-- **Sécurité / confiance** : même contre le bot, le **serveur reste l'autorité**
-  sur la validité des coups. Le bot n'est qu'un générateur de coups que le client
-  consulte — il ne peut pas écrire un résultat de partie.
-- Détails algo (minimax, alpha-beta, TT/Zobrist, PVS, LMR, quiescence…) :
-  [`chess-bot.md`](./chess-bot.md).
-
 ---
 
 ## 5. Communication Babylon ↔ WASM ↔ Serveur
@@ -252,15 +184,3 @@ graph LR
     WS -->|"board_update(newFen)"| State
     State -->|"renderFen()"| Bab
 ```
-
----
-
-## Décisions d'architecture (tranchées)
-
-| Question | Décision |
-|---|---|
-| Validation des coups | **Toujours côté serveur** (validateur TS maison, `backend/src/validation-moove/`), y compris en PvBot. Le serveur est l'autorité, le client ne fait qu'afficher. |
-| Coup du bot | Le client calcule le coup via le WASM puis l'**envoie au serveur pour validation**, exactement comme un coup humain. |
-| Timer | **Source de vérité côté serveur** (temps stockés sur `Game`, `turnStartedAt` + `whiteTimeMs`/`blackTimeMs`), tick diffusé via WebSocket. |
-| Auth | JWT HTTP (access + refresh, refresh hashé en base), token passé au WebSocket à la connexion. |
-| Persistance des parties vs bot | **Non persistées** (pas de joueur noir humain → `Game.blackId` non-nullable). |

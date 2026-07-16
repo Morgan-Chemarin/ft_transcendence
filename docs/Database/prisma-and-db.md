@@ -37,6 +37,39 @@ typos before the code even runs.
 
 ---
 
+## 1bis. Why Postgres + Prisma (the technical choice — to defend in eval)
+
+### Why PostgreSQL
+
+- **Relational fit** — our data is heavily linked (a User has Games, RefreshTokens,
+  Friendships, Messages…). Foreign keys and `@unique` constraints express that
+  naturally and enforce integrity **in the database**, not just in code (a duplicate
+  email is rejected by Postgres → error **P2002**).
+- **ACID transactions & constraints** — the mandatory *simultaneous multi-user*
+  requirement means state must not corrupt under concurrent actions. Postgres gives
+  us atomic transactions (`$transaction`) and uniqueness constraints that hold even
+  under a race.
+- **Rich types** — we lean on native **`enum`s** (GameResult, GameStatus, Status,
+  Activity, TokenType…) and **arrays** (`String[]` for `Game.fen` / `Game.moves`) —
+  two Postgres features that let us avoid extra join tables.
+- **Why not NoSQL (Mongo…)?** Our access patterns are joins and integrity
+  constraints, not semi-structured documents — the relational model fits the domain.
+
+### Why Prisma (the ORM — *minor module claimed*)
+
+- **End-to-end type-safety** — the schema generates a typed TS client; field/type
+  mistakes are caught at compile time, and we never hand-write SQL exposed to typos
+  or injection.
+- **Versioned migrations** — `prisma migrate` writes ordered, committed SQL
+  migrations, so every teammate gets the exact same schema by running the app, and
+  prod applies them on container start (`migrate deploy`). No "works on my machine".
+- **One source of truth** — `schema.prisma` drives both the DB structure **and** the
+  TS types; change a field once → migration + types update together.
+- **Postgres driver adapter** (`@prisma/adapter-pg`) — the connection string is
+  passed in code from `DATABASE_URL` (see §5), not baked in the schema.
+
+---
+
 ## 2. How everything connects
 
 ```
