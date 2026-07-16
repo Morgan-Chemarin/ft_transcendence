@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { 
       getConversation,
       sendMessage,
@@ -34,6 +34,8 @@ type ChatSectionProps = {
   forcedFriendId?: number | null;
 };
 
+const TYPING_TIMEOUT_MS = 1500;
+
 function toMessage(dto: ChatMessage, friendId: number): Message {
   return {
     id: dto.id,
@@ -64,6 +66,10 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
   // pour block/unblock
   const [isBlockedByMe, setIsBlockedByMe] = useState(false);
   const [amIBlocked, setAmIBlocked] = useState(false);
+
+  const [isFriendTyping, setIsFriendTyping] = useState(false);
+  const isMeTypingRef = useRef(false);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 
   useEffect(() => {
@@ -119,7 +125,17 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
     };
   }, [selectedFriendId, accessToken]);
 
-  // useEffect for on ws ( pour recevoir un message )
+  //  quand on change de conversation on reset isTyping
+  useEffect(() => {
+    setIsFriendTyping(false);
+    isMeTypingRef.current = false;
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+  }, [selectedFriendId]);
+
+  // useEffect for on ws ( pour recevoir socket)
   useEffect(() => {
     if (!socket || !selectedFriendId) return;
 
@@ -142,22 +158,38 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
       }
     };
 
+    const onUserTyping = (dto: { userId: number }) => {
+      if (dto.userId === selectedFriendId) {
+        setIsFriendTyping(true);
+      }
+    };
+
+    const onUserStopTyping = (dto: { userId: number }) => {
+      if (dto.userId === selectedFriendId) {
+        setIsFriendTyping(false);
+      }
+    };
+
     // new_message
     // user_blocked
     // user_unblocked
-
-    // message_read
     // user_typing
     // user_stop_typing
+
+    // message_read
 
     socket.on("new_message", msg);
     socket.on("user_blocked", onBlocked);
     socket.on("user_unblocked", onUnblocked);
+    socket.on("user_typing", onUserTyping);
+    socket.on("user_stop_typing", onUserStopTyping);
 
     return () => {
       socket.off("new_message", msg);
       socket.off("user_blocked", onBlocked);
       socket.off("user_unblocked", onUnblocked);
+      socket.off("user_typing", onUserTyping);
+      socket.off("user_stop_typing", onUserStopTyping);
     }
   }, [socket, selectedFriendId]) //! selectefFriendId ?
 
