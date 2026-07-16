@@ -5,10 +5,12 @@ import {
       blockUser,
       unblockUser,
       getBlockStatus,
+      markAsRead,
       type ChatMessage,
     } from "../../../api/chat";
 import { useAuth } from "../../../context/AuthContext";
 import { useSocket } from "../../../context/SocketContext";
+import type { GameInvitation } from "../social.types";
 
 export type MessageStatus = "sending" | "sent" | "failed";
 
@@ -32,6 +34,11 @@ export type Message = {
 
 type ChatSectionProps = {
   forcedFriendId?: number | null;
+  incomingGameInvite?: GameInvitation | null;
+  onInviteGame?: (friendId: number) => void;
+  onAcceptGameInvite?: () => void;
+  onDeclineGameInvite?: () => void;
+  gameActionPending?: boolean;
 };
 
 const TYPING_TIMEOUT_MS = 2500;
@@ -47,7 +54,14 @@ function toMessage(dto: ChatMessage, friendId: number): Message {
   };
 }
 
-export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.Element {
+export function ChatSection({
+  forcedFriendId = null,
+  incomingGameInvite = null,
+  onInviteGame,
+  onAcceptGameInvite,
+  onDeclineGameInvite,
+  gameActionPending = false,
+}: ChatSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
   
@@ -107,7 +121,13 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
           
         setMessages(conversationMapped);
 
-        // markAsRead
+        // dans son propre try/catch pour afficher la discussion meme si markAsRead retourne une erreur
+        try {
+          await markAsRead(accessToken, selectedFriendId);
+        } catch (readError) {
+          console.warn("markAsRead failed", readError);
+        }
+
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : "Erreur chargement chat");
@@ -292,6 +312,11 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
     }
   }
 
+  const invitationForCurrentConversation =
+  incomingGameInvite?.fromUserId === selectedFriendId
+    ? incomingGameInvite
+    : null;
+
   return (
     <section className="w-full max-w-3xl rounded-xl border border-white/10 bg-white/5 p-4">
       
@@ -318,6 +343,17 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
 
       {error && <p className="text-red-400 mb-2">{error}</p>}
 
+      
+      {/* proposer match */}
+      <button
+        type="button"
+        disabled={gameActionPending}
+        onClick={() => onInviteGame?.(selectedFriendId!)}
+        className="rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+      >
+        {gameActionPending ? "Invitation..." : "Proposer un match"}
+      </button>
+
       {selectedFriendId && !loading && messages.length === 0 && (
         <p className="text-gray-400">Pas encore de messages.</p>
       )}
@@ -336,6 +372,37 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {invitationForCurrentConversation && (
+        <div className="mt-4 rounded-lg border border-emerald-400/40 bg-emerald-500/10 p-3">
+          <p className="text-sm text-emerald-100">
+            <span className="font-semibold">
+              {invitationForCurrentConversation.fromUsername}
+            </span>{" "}
+            vous propose une partie.
+          </p>
+
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              disabled={gameActionPending}
+              onClick={onAcceptGameInvite}
+              className="rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-emerald-500/40"
+            >
+              {gameActionPending ? "Connexion..." : "Accepter"}
+            </button>
+
+            <button
+              type="button"
+              disabled={gameActionPending}
+              onClick={onDeclineGameInvite}
+              className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400 disabled:cursor-not-allowed disabled:bg-red-500/40"
+            >
+              Refuser
+            </button>
           </div>
         </div>
       )}

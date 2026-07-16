@@ -16,20 +16,18 @@ import {
 import { AddFriendForm } from "./AddFriendForm";
 import { PendingRequestsList } from "./PendingRequestsList";
 import { FriendsList } from "./FriendsList";
-import { useNavigate } from "react-router-dom";
-
-type IncomingInvite = {
-  fromUserId: number;
-};
 
 type FriendSectionProps = {
   onOpenChat?: (friendId: number) => void;
+  invitingFriendId?: number | null;
 };
 
-export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
+export function FriendSection({
+  onOpenChat,
+  invitingFriendId = null,
+}: FriendSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
-  const navigate = useNavigate();
 
   const [friends, setFriends] = useState<Friend[]>([]);
   const [pending, setPending] = useState<PendingFriendRequest[]>([]);
@@ -42,9 +40,6 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-
-  const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
-  const [incomingInvite, setIncomingInvite] = useState<IncomingInvite | null>(null);
 
   const refreshAll = async () => {
     if (!accessToken) return;
@@ -92,28 +87,6 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
   useEffect(() => {
     if (!socket) return;
 
-    //! handleGameInvitation
-    socket.on("game_invitation", (data: any) => {
-      console.log("[WS] game_invitation reçu:", data);
-      setIncomingInvite({
-        fromUserId: data.fromUserId,
-      });
-    });
-
-    socket.on("game_start", (data: any) => {
-      console.log("[WS] game_start reçu, gameId:", data.gameId);
-      setInvitingFriendId(null);
-      setIncomingInvite(null);
-      // Pass whiteId so the game page knows which side we play.
-      navigate(`/game/${data.gameId}`, { state: { whiteId: data.whiteId } });
-    });
-
-    socket.on("error", (error: any) => {
-      console.error("[WS] Erreur:", error);
-      setInvitingFriendId(null);
-      setMessage(error?.message || "Erreur websocket");
-    });
-
     socket.on("connect", () => {
       console.log("WS connected", socket.id);
     });
@@ -138,39 +111,20 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
       refreshAll();
     };
 
-    const handleInvitationDeclined = (data: { byUserId: number }) => {
-      console.log("invitation_declined", data);
-      setInvitingFriendId(null);
-      setMessage("Invitation de match refusée.");
-    };
-    
-    const handleGameRecover = (data: any) => {
-      console.log("friend:removed", data);
-    };
-
     socket.on("friend_request:new", handleFriendRequestNew);
     socket.on("friend_request:accepted", handleFriendRequestAccepted);
     socket.on("friend_request:rejected", handleFriendRequestRejected);
     socket.on("friend:removed", handleFriendRemoved);
 
-    socket.on("invitation_declined", handleInvitationDeclined);
-    socket.on("game_recover", handleGameRecover);
-
     return () => {
-      socket.off("game_invitation");
-      socket.off("game_start");
-      socket.off("error");
       socket.off("connect");
       
       socket.off("friend_request:new", handleFriendRequestNew);
       socket.off("friend_request:accepted", handleFriendRequestAccepted);
       socket.off("friend_request:rejected", handleFriendRequestRejected);
       socket.off("friend:removed", handleFriendRemoved);
-
-      socket.off("invitation_declined", handleInvitationDeclined);
-      socket.off("game_recover:removed", handleGameRecover);
     };
-  }, [socket, navigate]);
+  }, [socket]);
 
   const onSearchUsername = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -226,37 +180,6 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
     }
   };
   
-  //! handler game invite
-  const onInvite = (friendId: number) => {
-    if (!socket) {
-      setMessage("Connexion websocket non disponible");
-      return;
-    }
-    console.log("[UI] Envoi invite_game pour friendId:", friendId);
-    setInvitingFriendId(friendId);
-    socket.emit("invite_game", { opponentId: friendId });
-  };
-
-  const onAcceptInvite = (fromUserId: number) => {
-    if (!socket) {
-      setMessage("Connexion websocket non disponible");
-      return;
-    }
-    console.log("[UI] Envoi accept_game pour userId:", fromUserId);
-    socket.emit("accept_game", { opponentId: fromUserId });
-    setIncomingInvite(null);
-  };
-
-  const onDeclineInvite = (fromUserId: number) => {
-    if (!socket) {
-      setMessage("Connexion websocket non disponible");
-      return;
-    }
-    console.log("[UI] Envoi decline_game pour userId:", fromUserId);
-    socket.emit("decline_game", { requesterId: fromUserId });
-    setIncomingInvite(null);
-  };
-
   // reject friends request
   const onReject = async (requesterId: number) => {
     if (!accessToken) return;
@@ -316,12 +239,8 @@ export function FriendSection({ onOpenChat }: FriendSectionProps): JSX.Element {
           friends={friends}
           loading={loading}
           error={error}
-          onInvite={onInvite}
           invitingFriendId={invitingFriendId}
           onOpenChat={onOpenChat}
-          incomingInvite={incomingInvite}
-          onAcceptInvite={onAcceptInvite}
-          onDeclineInvite={onDeclineInvite}
           onRemove={onRemoveFriend}
         />
         
