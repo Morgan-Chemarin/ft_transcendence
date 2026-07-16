@@ -1,10 +1,20 @@
-import { useState } from "react";
-import { FriendSection } from "./friends/FriendSection";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useSocket } from "../../context/SocketContext";
 import { ChatSection } from "./chat/ChatSection";
+import { FriendSection } from "./friends/FriendSection";
+import type { GameInvitation } from "./social.types";
 
 type SocialTab = "friends" | "chats";
 
 export function SocialModule(): JSX.Element {
+  const { socket } = useSocket();
+  const navigate = useNavigate();
+  
+  const [incomingGameInvite, setIncomingGameInvite] = useState<GameInvitation | null>(null);
+  const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
+  const [gameActionPending, setGameActionPending] = useState(false);
+
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SocialTab>("friends");
   const [chatTargetFriendId, setChatTargetFriendId] = useState<number | null>(null);
@@ -14,6 +24,86 @@ export function SocialModule(): JSX.Element {
     setActiveTab("chats");
     setIsOpen(true);
   };
+
+  const handleInviteGame = (friendId: number) => {
+    if (!socket) return;
+
+    setInvitingFriendId(friendId);
+    socket.emit("invite_game", { opponentId: friendId });
+  };
+
+  const handleAcceptGameInvite = () => {
+    if (!socket || !incomingGameInvite) return;
+
+    setGameActionPending(true);
+    socket.emit("accept_game", {
+      opponentId: incomingGameInvite.fromUserId,
+    });
+  };
+
+  const handleDeclineGameInvite = () => {
+    if (!socket || !incomingGameInvite) return;
+
+    socket.emit("decline_game", {
+      requesterId: incomingGameInvite.fromUserId,
+    });
+
+    setIncomingGameInvite(null);
+  };
+
+  //!!!!!!!!!!!!!!!!! 
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const recoverPendingGames = () => {
+      socket.emit("game_recover");
+    };
+
+    const handleGameInvitation = (data: GameInvitation) => {
+      setIncomingGameInvite(data);
+    };
+
+    const handleGameStart = (data: {
+      gameId: number;
+      whiteId: number;
+    }) => {
+      setIncomingGameInvite(null);
+      setInvitingFriendId(null);
+      setGameActionPending(false);
+      navigate(`/game/${data.gameId}`, {
+        state: { whiteId: data.whiteId },
+      });
+    };
+
+    const handleInvitationDeclined = () => {
+      setInvitingFriendId(null);
+      setGameActionPending(false);
+    };
+
+    const handleSocketError = () => {
+      setInvitingFriendId(null);
+      setGameActionPending(false);
+    };
+
+    socket.on("connect", recoverPendingGames);
+    socket.on("game_invitation", handleGameInvitation);
+    socket.on("game_start", handleGameStart);
+    socket.on("invitation_declined", handleInvitationDeclined);
+    socket.on("error", handleSocketError);
+
+    if (socket.connected) {
+      recoverPendingGames();
+    }
+
+    return () => {
+      socket.off("connect", recoverPendingGames);
+      socket.off("game_invitation", handleGameInvitation);
+      socket.off("game_start", handleGameStart);
+      socket.off("invitation_declined", handleInvitationDeclined);
+      socket.off("error", handleSocketError);
+    };
+  }, [socket, navigate]);
 
   const tabClass = (tab: SocialTab) =>
     "px-3 py-1.5 rounded-lg text-sm font-medium border " +
@@ -60,10 +150,26 @@ export function SocialModule(): JSX.Element {
 
           {/* afficher l'onglet actif */}
           <div className="flex-1 overflow-y-auto pr-1">
-            {activeTab === "friends" && <FriendSection onOpenChat={handleOpenChat} />}
-            {activeTab === "chats" && <ChatSection forcedFriendId={chatTargetFriendId} />}
-          </div>
 
+            {activeTab === "friends" && (
+              <FriendSection
+                onOpenChat={handleOpenChat}
+                invitingFriendId={invitingFriendId}
+              />
+            )}
+
+            {activeTab === "chats" && (
+              <ChatSection
+                forcedFriendId={chatTargetFriendId}
+                onInviteGame={handleInviteGame}
+                incomingGameInvite={incomingGameInvite}
+                onAcceptGameInvite={handleAcceptGameInvite}
+                onDeclineGameInvite={handleDeclineGameInvite}
+                gameActionPending={gameActionPending}
+              />
+            )}
+
+          </div>
         </div>
       </aside>
     </>
