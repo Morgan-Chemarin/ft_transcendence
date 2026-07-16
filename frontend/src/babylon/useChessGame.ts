@@ -146,7 +146,8 @@ function fenToBoard(fen: string): Record<string, string> {
 
 export type GameConfig =
   | { mode: "bot" }
-  | { mode: "pvp"; gameId: number; playerIsWhite: boolean | null; myUserId: number };
+  | { mode: "pvp"; gameId: number; playerIsWhite: boolean | null; myUserId: number }
+  | { mode: "replay"; initialFen: string };
 
 export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // Backend is the arbiter: moves are validated server-side over the socket,

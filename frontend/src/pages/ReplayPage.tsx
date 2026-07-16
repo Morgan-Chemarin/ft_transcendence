@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useSocket } from "../context/SocketContext"; // <-- On importe ton hook de socket !
+import { useSocket } from "../context/SocketContext";
 
 interface ReplayData {
   fen: string[];
