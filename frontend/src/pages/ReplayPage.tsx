@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useSocket } from "../context/SocketContext";
 import { useChessGame } from "../babylon/useChessGame";
@@ -19,6 +19,46 @@ export const ReplayPage = () => {
   const { socket } = useSocket();
   const [replayData, setReplayData] = useState<ReplayData | null>(null);
   const [currentMoveIndex, setCurrentMoveIndex] = useState<number>(0);
+  const windowRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) windowRef.current?.requestFullscreen();
+    else document.exitFullscreen();
+  };
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const [idle, setIdle] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) {
+      setIdle(false);
+      return;
+    }
+    let timer: number;
+    const wake = () => {
+      setIdle((prev) => (prev ? false : prev));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), 5000);
+    };
+    const events = ["pointermove", "pointerdown", "keydown", "wheel"];
+    events.forEach((e) => window.addEventListener(e, wake, { passive: true }));
+    wake();
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, wake));
+    };
+  }, [isFullscreen]);
+
+  const controlsHidden = isFullscreen && idle;
+  const fade = `transition-opacity duration-500 ${
+    controlsHidden ? "opacity-0 pointer-events-none" : "opacity-100"
+  }`;
 
   const currentFen = replayData?.fen[currentMoveIndex] ?? DEFAULT_FEN;
 
@@ -67,32 +107,37 @@ export const ReplayPage = () => {
         <div className="w-20" />
       </div>
 
-      <div className="relative w-full max-w-[80vh] aspect-square rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+      <div ref={windowRef} className={`relative w-full max-w-[80vh] aspect-square rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] bg-[#1a1a1a]${controlsHidden ? " cursor-none" : ""}`}>
         <canvas ref={canvasRef} className="w-full h-full block touch-none" />
         {!replayData && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-white">
             Loading archive over WebSocket...
           </div>
         )}
-      </div>
-      <div className="mt-6 flex items-center justify-center gap-4 bg-black/60 p-4 rounded-xl border border-white/20 w-full max-w-[80vh]">
-        <button onClick={firstMove} disabled={currentMoveIndex === 0} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
-          ⏪
-        </button>
-        <button onClick={prevMove} disabled={currentMoveIndex === 0} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
-          ◀
-        </button>
-        
-        <span className="font-mono text-lg min-w-[80px] text-center">
-          {currentMoveIndex} / {maxIndex}
-        </span>
 
-        <button onClick={nextMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
-          ▶
+        <button onClick={toggleFullscreen} className={`absolute top-3 right-3 z-30 px-4 py-2 border border-white/30 rounded bg-black/40 hover:bg-white/10 ${fade}`}>
+          {isFullscreen ? "⤢ Exit" : "⛶ Fullscreen"}
         </button>
-        <button onClick={lastMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
-          ⏩
-        </button>
+
+        <div className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center gap-4 bg-black/60 p-4 rounded-xl border border-white/20 ${fade}`}>
+          <button onClick={firstMove} disabled={currentMoveIndex === 0} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
+            ⏪
+          </button>
+          <button onClick={prevMove} disabled={currentMoveIndex === 0} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
+            ◀
+          </button>
+
+          <span className="font-mono text-lg min-w-[80px] text-center">
+            {currentMoveIndex} / {maxIndex}
+          </span>
+
+          <button onClick={nextMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
+            ▶
+          </button>
+          <button onClick={lastMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
+            ⏩
+          </button>
+        </div>
       </div>
     </div>
   );

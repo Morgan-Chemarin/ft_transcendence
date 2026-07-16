@@ -815,13 +815,17 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onUp = () => {
       dragging = false;
     };
-    const onWheel = () => {
-      if (cameraIsFree()) setCameraMoved(true);
+    const onWheel = (e: WheelEvent) => {
+      // The wheel zooms the 3D camera, so keep it from scrolling/zooming the page.
+      if (cameraIsFree()) {
+        e.preventDefault();
+        setCameraMoved(true);
+      }
     };
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
-    canvas.addEventListener("wheel", onWheel);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
 
     const startId = requestAnimationFrame(async () => {
       const init = await initChess(canvas, isWhite);
