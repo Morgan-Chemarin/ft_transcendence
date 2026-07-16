@@ -126,10 +126,15 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
       console.log("friend:removed", data);
     };
 
+    const handleGameRecover = (data: any) => {
+      console.log("friend:removed", data);
+    };
+
     socket.on("friend_request:new", handleFriendRequestNew);
     socket.on("friend_request:accepted", handleFriendRequestAccepted);
     socket.on("friend_request:rejected", handleFriendRequestRejected);
     socket.on("friend:removed", handleFriendRemoved);
+    socket.on("game_recover", handleGameRecover)
 
     return () => {
       socket.off("game_invitation");
@@ -140,6 +145,7 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
       socket.off("friend_request:accepted", handleFriendRequestAccepted);
       socket.off("friend_request:rejected", handleFriendRequestRejected);
       socket.off("friend:removed", handleFriendRemoved);
+      socket.off("game_recover:removed", handleGameRecover);
     };
   }, [socket, navigate]);
 
@@ -177,16 +183,8 @@ export function FriendSection({ onOpenChat, view = "friends" }: FriendSectionPro
       setError(msg);
       setMessage(null);
     }
-  }; socket.on(
-    "connect",
-    () => {
-      console.log(
-        "WS connected",
-        socket.id
-      );
-    }
-  );
-
+  };
+  
   //! handler game invite
   const handleInvite = (friendId: number) => {
     if (!socket) {

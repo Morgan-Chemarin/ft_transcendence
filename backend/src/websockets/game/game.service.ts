@@ -11,6 +11,26 @@ export class GameService {
   constructor(private prisma: PrismaService) {}
   private disconnectionTimers = new Map<number, NodeJS.Timeout>();
 
+  async createPendingMatch(requesterId: number, receiverId: number) {
+    return this.prisma.game.create({
+      data: {
+        whiteId: requesterId,
+        blackId: receiverId,
+        result: 'ONGOING',
+        status: 'PENDING',
+        fen: [
+          'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        ],
+        moves: [],
+        initialTimeSecs: 600,
+        whiteTimeMs: 600000,
+        blackTimeMs: 600000,
+        activeColor: 'WHITE',
+        turnStartedAt: new Date(),
+      },
+    });
+  }
+
   async createMatch(requesterId: number, receiverId: number) {
     return await this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.updateMany({
@@ -36,6 +56,7 @@ export class GameService {
           whiteId: requesterId,
           blackId: receiverId,
           result: 'ONGOING',
+          status: 'ACTIVE',
           fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
           moves: [],
           initialTimeSecs: 600, // 10 minutes
@@ -51,6 +72,15 @@ export class GameService {
       );
 
       return game;
+    });
+  }
+
+  async getUserGames(userId: number) {
+    return this.prisma.game.findMany({
+      where: {
+        result: 'ONGOING',
+        OR: [{ whiteId: userId }, { blackId: userId }],
+      },
     });
   }
 
@@ -191,8 +221,19 @@ export class GameService {
     if (!game || game.result !== 'ONGOING') return null;
     if (game.whiteId === game.blackId) return null;
     if (game.whiteId !== userId && game.blackId !== userId) return null;
+
+    if (game.status === 'PENDING') {
+      return {
+        gameId: game.id,
+        status: 'PENDING',
+        whiteId: game.whiteId,
+        blackId: game.blackId,
+      };
+    }
+
     return {
       gameId: game.id,
+      status: 'ACTIVE',
       fen: game.fen[game.fen.length - 1],
       moves: game.moves,
       whiteId: game.whiteId,
