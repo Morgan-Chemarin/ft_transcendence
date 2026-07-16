@@ -538,6 +538,9 @@ export type ChessInit = {
   setCheckedSquare: (sq: string | null) => void;
   // Wipe every piece and recreate the position from a { square: pieceCode } map.
   rebuildFromBoard: (board: Record<string, string>) => Promise<void>;
+  // Move the board to a target position by only touching squares that changed,
+  // reusing existing meshes instead of reloading every model (no flash).
+  reconcileFromBoard: (board: Record<string, string>) => Promise<void>;
   cleanup: () => void;
 };
 
@@ -594,6 +597,58 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     if (!scene.isDisposed) sprites.syncSprites();
   };
 
+  // The current piece code (e.g. "N" white knight, "q" black queen) of a mesh.
+  const codeOf = (m: Mesh): string => {
+    const meta = m.metadata as { isWhite: boolean; type: string };
+    return meta.isWhite ? meta.type : meta.type.toLowerCase();
+  };
+
+  const reconcileFromBoard = async (board: Record<string, string>): Promise<void> => {
+    // 1. Keep every square that already holds the right piece; detach the rest
+    //    into a pool of reusable meshes grouped by piece code.
+    const freeByCode = new Map<string, Mesh[]>();
+    for (const [sq, mesh] of [...pieceMap.entries()]) {
+      if (board[sq] === codeOf(mesh)) continue;
+      pieceMap.delete(sq);
+      const code = codeOf(mesh);
+      const pool = freeByCode.get(code);
+      if (pool) pool.push(mesh);
+      else freeByCode.set(code, [mesh]);
+    }
+
+    // 2. Fill squares that need a piece, reusing a pooled mesh when possible.
+    const toLoad: [string, string][] = [];
+    for (const [sq, code] of Object.entries(board)) {
+      if (pieceMap.has(sq)) continue;
+      const mesh = freeByCode.get(code)?.pop();
+      if (mesh) {
+        mesh.position = new Vector3(sq.charCodeAt(0) - 96, mesh.position.y, parseInt(sq[1]));
+        mesh.name = `piece_${sq}`;
+        mesh.setEnabled(!currentIs2D);
+        pieceMap.set(sq, mesh);
+      } else {
+        toLoad.push([sq, code]);
+      }
+    }
+
+    // 3. Dispose meshes left unused (captured pieces).
+    for (const pool of freeByCode.values())
+      for (const mesh of pool) mesh.dispose();
+
+    // 4. Load only the pieces that had no reusable mesh (e.g. promotions).
+    await Promise.all(
+      toLoad.map(async ([sq, code]) => {
+        const { root, yOffset } = await loadPiece(sq, code, scene);
+        if (scene.isDisposed) { root.dispose(); return; }
+        root.position = new Vector3(sq.charCodeAt(0) - 96, yOffset, parseInt(sq[1]));
+        root.setEnabled(!currentIs2D);
+        pieceMap.set(sq, root);
+      }),
+    );
+
+    if (!scene.isDisposed) sprites.syncSprites();
+  };
+
   return {
     pieceMap,
     scene,
@@ -603,6 +658,7 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     syncSprites: sprites.syncSprites,
     setCheckedSquare: sprites.setCheckedSquare,
     rebuildFromBoard,
+    reconcileFromBoard,
     cleanup: () => {
       cleanupMove();
       cleanupRender();

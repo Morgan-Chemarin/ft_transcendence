@@ -414,7 +414,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         boardRef.current = fenToBoard(replayFen);
         clearHintHighlight();
         clearCheckHighlight();
-        void init.rebuildFromBoard(boardRef.current); 
+        void init.reconcileFromBoard(boardRef.current);
       }
     }
     if (config.mode !== "pvp" || playerIsWhite !== null || !socket) return;
@@ -835,7 +835,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         init.setEnabled(false);
         if (replayFen) {
           boardRef.current = fenToBoard(replayFen);
-          void init.rebuildFromBoard(boardRef.current);
+          void init.reconcileFromBoard(boardRef.current);
         }
       }
       else if (config.mode === "pvp") {
