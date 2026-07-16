@@ -4,6 +4,7 @@ import type { MyData, ProfileFields, UpdateProfileInput } from "../api/gdpr";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { getFriends, type Friend } from "../api/friends";
+import { useNavigate } from "react-router-dom";
 
 // Profile page — Privacy section: human-readable view of personal data (GDPR, right of access)
 // plus an edit form (GDPR Art. 16, rectification).
@@ -130,7 +131,7 @@ function DataView({
   friends: Friend[],
 }): JSX.Element {
   const { user } = data;
-
+  const navigate = useNavigate();
   // Match history: finished PvP games only (bot games — where the opponent is
   // ourselves are excluded).
   const matches = [
@@ -212,7 +213,10 @@ function DataView({
                 <span style={{ color: "#888" }}>
                   {Math.ceil(m.moves / 2)} moves
                 </span>
-                <button style={replayBtnStyle} disabled title="Replay coming soon">
+                <button 
+                  style={replayBtnStyle} 
+                  onClick={() => navigate(`/game/${m.id}/replay`)}
+                >
                   ▶ Replay
                 </button>
               </li>
@@ -395,7 +399,7 @@ const replayBtnStyle: React.CSSProperties = {
   background: "#2a2a2a",
   color: "#888",
   fontSize: 12,
-  cursor: "not-allowed",
+  cursor: "pointer",
 };
 
 const downloadBtnStyle: React.CSSProperties = {
