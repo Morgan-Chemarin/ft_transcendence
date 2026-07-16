@@ -34,7 +34,7 @@ type ChatSectionProps = {
   forcedFriendId?: number | null;
 };
 
-const TYPING_TIMEOUT_MS = 1500;
+const TYPING_TIMEOUT_MS = 2500;
 
 function toMessage(dto: ChatMessage, friendId: number): Message {
   return {
@@ -193,6 +193,60 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
     }
   }, [socket, selectedFriendId]) //! selectefFriendId ?
 
+
+  // nettoyer timer quand composant detruit
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  //! Fonctions pour envoyer aux back ( REST / ws )
+
+  // foncction pour envoyer par ws  stop_typing au back et  reset letat de isTyping
+  function stopTyping() {
+    if (!socket || !selectedFriendId) return;
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+
+    if (isMeTypingRef.current) {
+      isMeTypingRef.current = false;
+      socket.emit("stop_typing", { recipientId: selectedFriendId });
+    }
+  }
+
+  // fonction appelle a chaque caractere ecrit dans linput
+  function handleTextChange(value: string) {
+    setText(value);
+
+    if (!socket || !selectedFriendId) return;
+    if (isBlockedByMe || amIBlocked) return;
+
+    if (!value.trim()) {
+      stopTyping();
+      return;
+    }
+
+    if (!isMeTypingRef.current) {
+      isMeTypingRef.current = true;
+      socket.emit("typing", { recipientId: selectedFriendId });
+    }
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+
+    //  pour definir au bout de combien de temps on dit au back jarrete decrire
+    typingTimeoutRef.current = setTimeout(() => {
+      stopTyping();
+    }, TYPING_TIMEOUT_MS);
+  }
+
   // fonction pour envoyer le message par REST
   async function onSend() {
     if (!selectedFriendId || !accessToken) return;
@@ -207,6 +261,7 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
       const dto = await sendMessage(accessToken, selectedFriendId, content);
       setMessages((prev) => [...prev, toMessage(dto, selectedFriendId)]);
       setText("");
+      stopTyping();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur envoi message");
     } finally {
@@ -218,6 +273,7 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
   async function handleBlockClick() {
     if (!selectedFriendId || !accessToken) return;
     try {
+      stopTyping();
       await blockUser(accessToken, selectedFriendId);
       setIsBlockedByMe(true);
     } catch(e) {
@@ -285,6 +341,14 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
       )}
 
       {selectedFriendId && (
+        <div className="mt-2 h-5">
+          {isFriendTyping && !isBlockedByMe && !amIBlocked && (
+            <p className="text-xs italic text-gray-400">En train d'écrire...</p>
+          )}
+        </div>
+      )}
+
+      {selectedFriendId && (
         <div className="mt-4 flex gap-2">
           {isBlockedByMe ? (
             <p className="text-sm text-red-400 w-full text-center p-2 bg-red-900/10 rounded">Vous avez bloqué cet utilisateur.</p>
@@ -295,7 +359,8 @@ export function ChatSection({ forcedFriendId = null }: ChatSectionProps): JSX.El
               <input
                 type="text"
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => handleTextChange(e.target.value)}
+                onBlur={stopTyping}
                 placeholder="Ecris un message..."
                 className="flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm text-white outline-none"
               />
