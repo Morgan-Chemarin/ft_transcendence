@@ -409,6 +409,7 @@ export class GameService {
 
     return {
       status: 'finished' as const,
+      whiteId: game.whiteId,
       // The row only keeps the outcome, not how it was reached, so the client
       // can say who won but not whether it was a mate, a resign or a timeout.
       winnerId:
