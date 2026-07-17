@@ -76,7 +76,12 @@ export class GameGateway {
     @MessageBody() payload: { gameId: number },
   ) {
     const accepterId = Number(client.data.user.id);
-    const gameId = payload.gameId;
+    const gameId = payload?.gameId;
+
+    if (!accepterId || !gameId) {
+      this.logger.warn(`[WS] Accept failed: Invalid payload received`);
+      return client.emit('error', 'Invalid payload: missing gameId');
+    }
 
     try {
       const game = await this.gameService.getGameById(gameId);
@@ -393,7 +398,7 @@ export class GameGateway {
           client.emit('game_invitation', {
             gameId: game.id,
             fromUserId: game.whiteId,
-            fromUsername: client.data.username,
+            fromUsername: client.data.user.username,
           });
         }
       } else {
