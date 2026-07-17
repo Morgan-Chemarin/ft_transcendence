@@ -11,6 +11,18 @@ export class GameService {
   constructor(private prisma: PrismaService) {}
   private disconnectionTimers = new Map<number, NodeJS.Timeout>();
 
+  /*
+    Connection stage: between game_start and the moment both clients have
+    finished loading the 3D scene. A game present in this map has not started
+    yet, so a player leaving is cancelled instead of forfeited.
+  */
+  private readyStages = new Map<
+    number,
+    { expected: Set<number>; ready: Set<number> }
+  >();
+  private readyTimers = new Map<number, NodeJS.Timeout>();
+  private static readonly READY_TIMEOUT_MS = 30000;
+
   async createMatch(requesterId: number, receiverId: number) {
     return await this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.updateMany({
@@ -55,22 +67,95 @@ export class GameService {
   }
 
   async cancelMatch(gameId: number) {
-    // try to delete ONLY IF game is ongoing
-    // Usage of 'Many' allows us to to this
-    const deleted = await this.prisma.game.deleteMany({
-      where: { id: gameId, result: 'ONGOING' },
+    return await this.prisma.$transaction(async (tx) => {
+      const game = await tx.game.findUnique({
+        where: { id: gameId },
+        select: { whiteId: true, blackId: true },
+      });
+
+      if (!game) {
+        return false;
+      }
+
+      // try to delete ONLY IF game is ongoing
+      // Usage of 'Many' allows us to to this
+      const deleted = await tx.game.deleteMany({
+        where: { id: gameId, result: 'ONGOING' },
+      });
+
+      // Case where other user updated db faster
+      if (deleted.count === 0) {
+        // Everything already handled, no need to modify db
+        return false;
+      }
+
+      // createMatch flipped both players to IN_GAME: release them, otherwise
+      // they stay stuck and can never start another game.
+      await tx.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+
+      this.logger.log(`Match cancelled gameId=${gameId}`);
+
+      // Need to modify db
+      return true;
+    });
+  }
+
+  /*
+    Opens the connection stage for a freshly created match. onExpire fires if
+    the two clients have not both reported their scene loaded in time.
+  */
+  openReadyStage(gameId: number, playerIds: number[], onExpire: () => void): void {
+    this.readyStages.set(gameId, {
+      expected: new Set(playerIds),
+      ready: new Set(),
     });
 
-    // Case where other user updated db faster
-    if (deleted.count === 0) {
-      // Everything already handled, no need to modify db
-      return false;
+    const timer = setTimeout(() => {
+      this.readyTimers.delete(gameId);
+      this.readyStages.delete(gameId);
+      this.logger.warn(`[WS] Connection stage timed out gameId=${gameId}`);
+      onExpire();
+    }, GameService.READY_TIMEOUT_MS);
+
+    this.readyTimers.set(gameId, timer);
+  }
+
+  /*
+    'ignored' covers both the unknown/foreign player and the already-started
+    game: once the stage is closed it can never be reopened, so a client
+    re-announcing itself after an F5 cannot replay the stage.
+  */
+  markReady(gameId: number, userId: number): 'waiting' | 'both' | 'ignored' {
+    const stage = this.readyStages.get(gameId);
+    if (!stage || !stage.expected.has(userId)) {
+      return 'ignored';
     }
 
-    this.logger.log(`Match cancelled gameId=${gameId}`);
+    stage.ready.add(userId);
+    if (stage.ready.size < stage.expected.size) {
+      this.logger.log(`[WS] Player ${userId} ready gameId=${gameId}`);
+      return 'waiting';
+    }
 
-    // Need to modify db
-    return true;
+    this.closeReadyStage(gameId);
+    this.logger.log(`[WS] Both players ready gameId=${gameId}`);
+    return 'both';
+  }
+
+  closeReadyStage(gameId: number): void {
+    const timer = this.readyTimers.get(gameId);
+    if (timer) {
+      clearTimeout(timer);
+      this.readyTimers.delete(gameId);
+    }
+    this.readyStages.delete(gameId);
+  }
+
+  isInReadyStage(gameId: number): boolean {
+    return this.readyStages.has(gameId);
   }
 
   cancelDisconnectTimer(userID: number): void {
@@ -92,6 +177,19 @@ export class GameService {
 
     if (!game)
       return null;
+
+    /*
+      Still in the connection stage: no move has been played yet, so cancel the
+      match instead of arming a forfeit. Nobody loses a game they never played.
+    */
+    if (this.isInReadyStage(game.id)) {
+      this.closeReadyStage(game.id);
+      await this.cancelMatch(game.id);
+      this.logger.log(
+        `[WS] Player ${userId} left during connection stage, match cancelled gameId=${game.id}`,
+      );
+      return { gameId: game.id, cancelled: true };
+    }
 
     const now = new Date();
     const isWhite = game.whiteId === userId;
@@ -126,7 +224,7 @@ export class GameService {
     }, 30000);
 
     this.disconnectionTimers.set(userId, timer);
-    return { gameId: game.id };
+    return { gameId: game.id, cancelled: false };
   }
 
   /*
