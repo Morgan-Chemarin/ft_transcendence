@@ -149,7 +149,7 @@ export const ReplayPage = () => {
           </div>
         )}
 
-        <button onClick={toggleFullscreen} className={`absolute top-3 right-3 z-30 px-4 py-2 border border-white/30 rounded bg-black/40 hover:bg-white/10 ${fade}`}>
+        <button onClick={toggleFullscreen} className={`absolute top-3 left-3 z-30 px-4 py-2 border border-white/30 rounded bg-black/40 hover:bg-white/10 ${fade}`}>
           {isFullscreen ? "⤢ Exit" : "⛶ Fullscreen"}
         </button>
 
