@@ -20,6 +20,8 @@ export function SocialModule(): JSX.Element {
   const [activeTab, setActiveTab] = useState<SocialTab>("friends");
   const [chatTargetFriendId, setChatTargetFriendId] = useState<number | null>(null);
 
+  const [toastError, setToastError] = useState<string | null>(null);
+
   const handleOpenChat = (friendId: number) => {
     setChatTargetFriendId(friendId);
     setActiveTab("chats");
@@ -98,12 +100,17 @@ export function SocialModule(): JSX.Element {
       setGameActionPending(false);
     };
 
-    const handleSocketError = () => {
+    const handleSocketError = (errorMessage: string) => {
+      console.log("Erreur WS reçue :", errorMessage);
+      setToastError(errorMessage);
+      setTimeout(() => {
+        setToastError(null);
+      }, 4000);
       setInvitingFriendId(null);
       setPendingGameId(null);
       setGameActionPending(false);
+      setIncomingGameInvite(null);
     };
-
     socket.on("connect", recoverPendingGames);
     socket.on("game_invitation", handleGameInvitation);
     socket.on("game_start", handleGameStart);
@@ -111,7 +118,7 @@ export function SocialModule(): JSX.Element {
     socket.on("game_invitation:sent", handleInviteSent);
     socket.on("invitation_pending", handleInvitationPending);
     socket.on("invitation_cancelled", handleInvitationCancelled);
-    socket.on("error", handleSocketError);
+    socket.on("socket_error", handleSocketError);
 
     if (socket.connected) {
       recoverPendingGames();
@@ -125,7 +132,7 @@ export function SocialModule(): JSX.Element {
       socket.off("game_invitation:sent", handleInviteSent);
       socket.off("invitation_pending", handleInvitationPending);
       socket.off("invitation_cancelled", handleInvitationCancelled);
-      socket.off("error", handleSocketError);
+      socket.off("socket_error", handleSocketError);
     };
   }, [socket, navigate]);
 
@@ -137,6 +144,13 @@ export function SocialModule(): JSX.Element {
 
   return (
     <>
+      {/* toast d'erreur */}
+      {toastError && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[1000] bg-red-600 text-white px-6 py-3 rounded-lg shadow-2xl border border-red-400 animate-pulse">
+          {toastError}
+        </div>
+      )}
+
       {/* bouton open/close socialModule */}
       <button
         type="button"
@@ -179,6 +193,7 @@ export function SocialModule(): JSX.Element {
               <FriendSection
                 onOpenChat={handleOpenChat}
                 invitingFriendId={invitingFriendId}
+                onCancelInvite={handleCancelInvite}
               />
             )}
 

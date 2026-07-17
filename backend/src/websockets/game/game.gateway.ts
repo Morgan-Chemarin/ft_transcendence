@@ -39,7 +39,10 @@ export class GameGateway {
 
     if (!requesterId || !opponentId) {
       this.logger.warn(`[WS] Invite failed: Invalid IDs`);
-      return client.emit('error', 'Authentication error or invalid opponent');
+      return client.emit(
+        'socket_error',
+        "Problème d'authentification, ou adversaire inconnu",
+      );
     }
 
     const [requester, opponent] = await Promise.all([
@@ -48,17 +51,17 @@ export class GameGateway {
     ]);
 
     if (requester?.activity === 'IN_GAME') {
-      return client.emit('error', 'You are already in a game');
+      return client.emit('socket_error', 'Vous êtes ddéjà en partie');
     }
     if (opponent?.activity === 'IN_GAME') {
-      return client.emit('error', 'This user is already in a game');
+      return client.emit('socket_error', 'Cet utilisateur est déjà en partie');
     }
 
     const opponentSocketIds = this.presenceService.getSocketIds(opponentId);
 
     if (opponentSocketIds.length === 0) {
       this.logger.warn(`[WS] Invite failed: User ${opponentId} is offline`);
-      return client.emit('error', 'This user is offline');
+      return client.emit('socket_error', 'Cet utilisateur est déconnecté');
     }
 
     const existingPending = await this.gameService.getPendingGameByUsers(
@@ -68,7 +71,7 @@ export class GameGateway {
     if (existingPending) {
       return client.emit(
         'error',
-        'You already have a pending invitation with this player',
+        'Vous avez déjà une invitation en cours avec ce joueur',
       );
     }
 
@@ -99,26 +102,26 @@ export class GameGateway {
     const gameId = payload?.gameId;
 
     if (!requesterId || !gameId) {
-      return client.emit('error', 'Invalid payload');
+      return client.emit('socket_error', 'Payload invalide');
     }
 
     try {
       const game = await this.gameService.getGameById(gameId);
 
       if (!game || game.status !== 'PENDING') {
-        return client.emit('error', 'Invitation is no longer available');
+        return client.emit('socket_error', "L'invitation n'existe plus");
       }
       if (game.whiteId !== requesterId) {
         return client.emit(
           'error',
-          'Only the sender can cancel the invitation',
+          "Seul celui qui a envoyé la demande peut l'annuler",
         );
       }
 
       const deleted = await this.gameService.cancelMatch(gameId);
 
       if (!deleted) {
-        return client.emit('error', 'Invitation was already handled');
+        return client.emit('socket_error', 'Invitation déjà gérée');
       }
 
       const receiverId = game.blackId;
@@ -138,7 +141,7 @@ export class GameGateway {
       this.logger.error(
         `[WS] Error cancelling invitation ${gameId}: ${error.message}`,
       );
-      client.emit('error', error.message);
+      client.emit('socket_error', error.message);
     }
   }
 
@@ -152,16 +155,22 @@ export class GameGateway {
 
     if (!accepterId || !gameId) {
       this.logger.warn(`[WS] Accept failed: Invalid payload received`);
-      return client.emit('error', 'Invalid payload: missing gameId');
+      return client.emit(
+        'socket_error',
+        "Payload invalide: Pas d'id de partie",
+      );
     }
 
     try {
       const game = await this.gameService.getGameById(gameId);
       if (!game || game.status !== 'PENDING') {
-        return client.emit('error', 'Game is no longer available');
+        return client.emit('socket_error', "La partie n'existe plus");
       }
       if (game.blackId !== accepterId) {
-        return client.emit('error', 'You are not invited to this game');
+        return client.emit(
+          'socket_error',
+          "Vous n'avez pas été invité à cette partie",
+        );
       }
 
       const requesterId = game.whiteId;
@@ -169,10 +178,7 @@ export class GameGateway {
 
       if (requesterSocketIds.length === 0) {
         await this.gameService.cancelMatch(gameId);
-        return client.emit(
-          'error',
-          'Player who sent you invitation is now offline',
-        );
+        return client.emit('error', "L'adversaire est déconnecté");
       }
 
       const updatedGame = await this.gameService.acceptPendingMatch(
@@ -199,7 +205,7 @@ export class GameGateway {
         );
         return client.emit(
           'error',
-          'Opponent disconnected during room creation',
+          "L'adversaire s'est déconnecté pendant la création de la partie",
         );
       }
 
@@ -212,7 +218,7 @@ export class GameGateway {
       this.logger.error(
         `[WS] Error accepting game ${gameId}: ${error.message}`,
       );
-      client.emit('error', error.message);
+      client.emit('socket_error', error.message);
     }
   }
 
@@ -366,7 +372,7 @@ export class GameGateway {
         this.server.in(roomId).socketsLeave(roomId);
       }
     } catch (error) {
-      client.emit('error', error.message);
+      client.emit('socket_error', error.message);
     }
   }
 
@@ -397,7 +403,7 @@ export class GameGateway {
       this.logger.error(
         `[WS] Resign failed for gameId=${data.gameId}: ${error.message}`,
       );
-      client.emit('error', error.message);
+      client.emit('socket_error', error.message);
     }
   }
 
@@ -426,7 +432,7 @@ export class GameGateway {
       this.logger.error(
         `[WS] Accept draw failed for gameId=${data.gameId}: ${error.message}`,
       );
-      client.emit('error', error.message);
+      client.emit('socket_error', error.message);
     }
   }
 
