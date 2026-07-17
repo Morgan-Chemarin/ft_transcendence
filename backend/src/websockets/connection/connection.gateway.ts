@@ -137,13 +137,8 @@ export class ConnectionGateway
         const opponentId = game.whiteId === userId ? game.blackId : game.whiteId;
         const opponentSocketIds = this.presenceService.getSocketIds(opponentId);
 
-        await this.gameService.cancelMatch(game.id);
-
         if (opponentSocketIds.length > 0) {
-          this.server.to(opponentSocketIds).emit('invitation_cancelled', {
-            gameId: game.id,
-            byUserId: userId,
-          });
+          this.server.to(opponentSocketIds).emit('error', 'Your opponent went offline, but the invitation is still pending.');
         }
       }
 

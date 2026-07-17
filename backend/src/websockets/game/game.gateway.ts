@@ -44,7 +44,7 @@ export class GameGateway {
 
     const [requester, opponent] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: requesterId } }),
-      this.prisma.user.findUnique({ where: { id: opponentId } })
+      this.prisma.user.findUnique({ where: { id: opponentId } }),
     ]);
 
     if (requester?.activity === 'IN_GAME') {
@@ -104,12 +104,15 @@ export class GameGateway {
 
     try {
       const game = await this.gameService.getGameById(gameId);
-      
+
       if (!game || game.status !== 'PENDING') {
         return client.emit('error', 'Invitation is no longer available');
       }
       if (game.whiteId !== requesterId) {
-        return client.emit('error', 'Only the sender can cancel the invitation');
+        return client.emit(
+          'error',
+          'Only the sender can cancel the invitation',
+        );
       }
 
       const deleted = await this.gameService.cancelMatch(gameId);
@@ -128,13 +131,16 @@ export class GameGateway {
         });
       }
 
-      this.logger.log(`[WS] User ${requesterId} cancelled invitation to ${receiverId}`);
+      this.logger.log(
+        `[WS] User ${requesterId} cancelled invitation to ${receiverId}`,
+      );
     } catch (error) {
-      this.logger.error(`[WS] Error cancelling invitation ${gameId}: ${error.message}`);
+      this.logger.error(
+        `[WS] Error cancelling invitation ${gameId}: ${error.message}`,
+      );
       client.emit('error', error.message);
     }
   }
-  
 
   @SubscribeMessage('accept_game')
   async handleAccept(
@@ -461,10 +467,15 @@ export class GameGateway {
             opponentId: game.blackId,
           });
         } else {
+          const sender = await this.prisma.user.findUnique({
+            where: { id: game.whiteId },
+            select: { username: true },
+          });
+
           client.emit('game_invitation', {
             gameId: game.id,
             fromUserId: game.whiteId,
-            fromUsername: 'Adversaire',
+            fromUsername: sender?.username ?? 'Adversaire',
           });
         }
       } else if (game.status === 'ACTIVE') {
