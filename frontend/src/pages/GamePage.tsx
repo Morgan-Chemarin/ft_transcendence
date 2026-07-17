@@ -212,9 +212,19 @@ const CONNECTION_TEXT = {
 // the opponent's own loading, then a drop mid-game (PvP only).
 function ConnectionBanner({
   stage,
+  secsLeft,
 }: {
   stage: keyof typeof CONNECTION_TEXT;
+  secsLeft: number | null;
 }): JSX.Element {
+  // Both countdowns are backed by a real 30s server timer, so they say what
+  // actually happens when they hit zero.
+  const countdown =
+    secsLeft === null
+      ? null
+      : stage === "opponent_gone"
+        ? `Forfeit in ${secsLeft}s`
+        : `Match cancelled in ${secsLeft}s`;
   return (
     <ParchmentPanel
       dark
@@ -235,7 +245,14 @@ function ConnectionBanner({
       </span>
       <div className="h-px w-40 sm:w-56 bg-[#c9a84c]/30" />
       <div className="w-5 h-5 border-2 border-[#c9a84c]/70 border-t-transparent rounded-full animate-spin" />
-      {stage === "opponent_gone"}
+      {countdown && (
+        <span
+          className="text-[12px] sm:text-[14px] text-[#d4b483]/60 tabular-nums"
+          style={{ fontFamily: "'Exo 2', sans-serif" }}
+        >
+          {countdown}
+        </span>
+      )}
     </ParchmentPanel>
   );
 }
@@ -418,6 +435,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     drawOfferSent,
     notice,
     connectionStage,
+    stageSecsLeft,
     gameCancelled,
   } = useChessGame(pvpConfig ?? { mode: "bot" });
 
@@ -517,7 +535,9 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         {gameCancelled ? (
           <GameCancelledBanner reason={gameCancelled} onBack={onBack} />
         ) : (
-          connectionStage && <ConnectionBanner stage={connectionStage} />
+          connectionStage && (
+            <ConnectionBanner stage={connectionStage} secsLeft={stageSecsLeft} />
+          )
         )}
 
         {checkmatePending && !gameOver && (

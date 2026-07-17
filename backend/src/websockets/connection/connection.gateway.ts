@@ -86,6 +86,7 @@ export class ConnectionGateway
           turnStartedAt: activeGame.turnStartedAt,
           activeColor: activeGame.activeColor,
           inConnectionStage: this.gameService.isInReadyStage(activeGame.id),
+          readyMsLeft: this.gameService.readyMsLeft(activeGame.id),
         });
         client.broadcast.to(roomId).emit('opponent_reconnected', { userId: userId });
       }

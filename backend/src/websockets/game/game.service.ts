@@ -14,7 +14,7 @@ export class GameService {
   // Connection stage : now we have game_start but also a "finished loading 3d" from the clients. So a game in map not started yet is cancelled instead of forfeit
   private readyStages = new Map<
     number,
-    { expected: Set<number>; ready: Set<number> }
+    { expected: Set<number>; ready: Set<number>; deadline: number }
   >();
   private readyTimers = new Map<number, NodeJS.Timeout>();
   private static readonly READY_TIMEOUT_MS = 30000;
@@ -112,6 +112,7 @@ export class GameService {
     this.readyStages.set(gameId, {
       expected: new Set(playerIds),
       ready: new Set(),
+      deadline: Date.now() + GameService.READY_TIMEOUT_MS,
     });
 
     const timer = setTimeout(() => {
@@ -157,6 +158,14 @@ export class GameService {
 
   isInReadyStage(gameId: number): boolean {
     return this.readyStages.has(gameId);
+  }
+
+  // Time left before the stage cancels the match. The deadline runs from
+  // game_start, not from a client's own load, so only the server can tell.
+  readyMsLeft(gameId: number): number | null {
+    const stage = this.readyStages.get(gameId);
+    if (!stage) return null;
+    return Math.max(0, stage.deadline - Date.now());
   }
 
   cancelDisconnectTimer(userID: number): void {

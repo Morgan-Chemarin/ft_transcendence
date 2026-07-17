@@ -183,6 +183,7 @@ export class GameGateway {
     client.emit('game_reconnected', {
       ...state,
       inConnectionStage: this.gameService.isInReadyStage(gameId),
+      readyMsLeft: this.gameService.readyMsLeft(gameId),
     });
   }
 

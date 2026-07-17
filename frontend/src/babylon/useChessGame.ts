@@ -208,6 +208,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   const [opponentReady, setOpponentReady] = useState(false);
   const [opponentGone, setOpponentGone] = useState(false);
   const [gameCancelled, setGameCancelled] = useState<string | null>(null);
+  // Absolute epoch ms, not a tick counter: a countdown that survives a stalled
+  // tab or a slow frame without drifting away from the server's own timer.
+  const [stageDeadline, setStageDeadline] = useState<number | null>(null);
+  const [stageSecsLeft, setStageSecsLeft] = useState<number | null>(null);
   const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(
     config.mode === "pvp" ? config.playerIsWhite : null,
   );
@@ -635,6 +639,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       fen: string;
       moves?: string[];
       inConnectionStage?: boolean;
+      readyMsLeft?: number | null;
     };
     const applyReconnect = (r: ReconnectData) => {
       const ci = chessInitRef.current;
@@ -662,17 +667,33 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       // On an F5 mid-game the stage is already closed server-side and game_ready
       // will never come again: unblock the overlay from the payload itself.
       if (r.inConnectionStage === false) setOpponentReady(true);
+      // The stage deadline runs from game_start, so only the server knows how
+      // much of it is actually left by the time our scene is up.
+      else if (r.readyMsLeft != null) setStageDeadline(Date.now() + r.readyMsLeft);
       if (!chessInitRef.current || chessInitRef.current.scene.isDisposed) {
         pendingReconnectRef.current = r;
         return;
       }
       applyReconnect(r);
     };
-    const onGameReady = () => setOpponentReady(true);
-    const onOpponentDisconnected = () => setOpponentGone(true);
-    const onOpponentReconnected = () => setOpponentGone(false);
-    const onGameCancelled = (data: { reason: string }) =>
+    const onGameReady = () => {
+      setOpponentReady(true);
+      setStageDeadline(null);
+    };
+    const onOpponentDisconnected = (data: { timeout?: number }) => {
+      setOpponentGone(true);
+      // The server arms its forfeit timer as it emits, so counting from now is
+      // as accurate as the round-trip.
+      setStageDeadline(Date.now() + (data?.timeout ?? 30) * 1000);
+    };
+    const onOpponentReconnected = () => {
+      setOpponentGone(false);
+      setStageDeadline(null);
+    };
+    const onGameCancelled = (data: { reason: string }) => {
       setGameCancelled(data.reason);
+      setStageDeadline(null);
+    };
     socketRef.current?.on("board_update", onBoardUpdate);
     socketRef.current?.on("move_rejected", onMoveRejected);
     if (isPvp) {
@@ -809,6 +830,20 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     });
   };
 
+  // Recompute from the deadline on every tick rather than decrementing, so a
+  // throttled background tab resumes on the right number instead of lagging.
+  useEffect(() => {
+    if (stageDeadline === null) {
+      setStageSecsLeft(null);
+      return;
+    }
+    const tick = () =>
+      setStageSecsLeft(Math.max(0, Math.ceil((stageDeadline - Date.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [stageDeadline]);
+
   /*
     Connection stage shown to the player. Loading covers both modes (the GLB
     assets weigh ~24MB); the opponent states are PvP-only. A finished game never
@@ -835,6 +870,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   return {
     canvasRef,
     connectionStage,
+    stageSecsLeft,
     gameCancelled,
     botThinking,
     hintPending,
