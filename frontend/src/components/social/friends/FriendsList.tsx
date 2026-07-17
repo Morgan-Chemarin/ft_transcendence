@@ -15,6 +15,7 @@ type FriendsListProps = {
 
   incomingInvite?: IncomingInvite | null;
   onAcceptInvite?: (fromUserId: number) => void;
+  onDeclineInvite?: (fromUserId: number) => void;
 };
 
 export function FriendsList({
@@ -26,6 +27,7 @@ export function FriendsList({
   onOpenChat,
   incomingInvite = null,
   onAcceptInvite,
+  onDeclineInvite,
 }: FriendsListProps): JSX.Element {
   if (loading) {
     return <p className="text-gray-400">Chargement...</p>;
@@ -54,6 +56,13 @@ export function FriendsList({
               className="rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-400"
             >
               Accepter
+            </button>
+            <button
+              type="button"
+              onClick={() => onDeclineInvite?.(incomingInvite.fromUserId)}
+              className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+            >
+              Refuser
             </button>
           </div>
         </div>

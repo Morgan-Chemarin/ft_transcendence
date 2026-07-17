@@ -1,5 +1,6 @@
-import { Routes, Route, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Routes, Route, Navigate, useNavigate, useSearchParams, useParams, useLocation } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
+import { useSocket } from "./context/SocketContext";
 import { HomePage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/auth/LoginPage";
@@ -12,6 +13,7 @@ import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
 import { useEffect, useState } from "react";
+import { ReplayPage } from "./pages/ReplayPage";
 
 function PublicRoute({
   authed,
@@ -21,6 +23,31 @@ function PublicRoute({
   children: React.ReactNode;
 }) {
   return authed ? <Navigate to="/dashboard" replace /> : <>{children}</>;
+}
+
+// Continuously reports to the backend which game page we are on 
+function GamePresence(): null {
+  const location = useLocation();
+  const { socket } = useSocket();
+  useEffect(() => {
+    if (!socket) return;
+    const m = location.pathname.match(/^\/game\/(\d+)/);
+    const gameId = m ? Number(m[1]) : null;
+    const report = () => socket.emit("presence_game", { gameId });
+    report();
+    socket.on("connect", report); // re-report after a reconnect
+    return () => {
+      socket.off("connect", report);
+    };
+  }, [location.pathname, socket]);
+  return null;
+}
+
+// Same route (/game/:gameId) for every game, so React Router reuses the component
+// when only the id changes.
+function KeyedGamePage({ onBack }: { onBack: () => void }) {
+  const { gameId } = useParams();
+  return <GamePage key={gameId ?? "bot"} onBack={onBack} />;
 }
 
 function PrivateRoute({
@@ -121,6 +148,7 @@ export function App(): JSX.Element {
   return (
 
     <div className="relative min-h-screen">
+      <GamePresence />
       <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-primary">
         <img
           src="/bg-pion.webp"
@@ -220,7 +248,7 @@ export function App(): JSX.Element {
                 username={user?.username ?? null}
                 onLogout={handleLogout}
               >
-                <GamePage onBack={() => navigate("/dashboard")} />
+                <KeyedGamePage onBack={() => navigate("/dashboard")} />
               </PrivateLayout>
             </PrivateRoute>
           }
@@ -234,7 +262,7 @@ export function App(): JSX.Element {
                 username={user?.username ?? null}
                 onLogout={handleLogout}
               >
-                <GamePage onBack={() => navigate("/dashboard")} />
+                <KeyedGamePage onBack={() => navigate("/dashboard")} />
               </PrivateLayout>
             </PrivateRoute>
           }
@@ -263,6 +291,20 @@ export function App(): JSX.Element {
                 onLogout={handleLogout}
               >
                 <BotTrainingPage />
+              </PrivateLayout>
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/game/:gameId/replay"
+          element={
+            <PrivateRoute>
+              <PrivateLayout
+                username={user?.username ?? null}
+                onLogout={handleLogout}
+              >
+                <ReplayPage /> 
               </PrivateLayout>
             </PrivateRoute>
           }

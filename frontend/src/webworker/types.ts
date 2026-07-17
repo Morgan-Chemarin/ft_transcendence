@@ -6,13 +6,20 @@
 // drop results from a hint it has already superseded.
 
 export type WorkerRequest =
-  | { type: "move"; fen: string; budgetMs: number; maxDepth: number; randomProb: number }
+  | {
+      type: "move";
+      fen: string;
+      budgetMs: number;
+      maxDepth: number;
+      temperature: number;
+      seed: number;
+    }
   | { type: "hint"; fen: string; maxDepth: number; stepBudgetMs: number; id: number }
   | { type: "cancel" }
   | { type: "reset" };
 
 export type WorkerResponse =
-  | { type: "move"; move: string; random: boolean }
+  | { type: "move"; move: string; sampled: boolean }
   | {
       type: "hint";
       id: number;

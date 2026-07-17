@@ -3,6 +3,8 @@ import { useLocation, useParams } from "react-router-dom";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
 import { useChessGame, type Difficulty, type GameConfig } from "../babylon/useChessGame";
 import { useAuth } from "../context/AuthContext";
+import { TimerChip } from "../components/GameTimers";
+import { useGameClock } from "../timer/useGameClock";
 
 function TavernButton({
   children,
@@ -288,12 +290,15 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const { gameId } = useParams();
   const { user } = useAuth();
   const { whiteId } = (useLocation().state ?? {}) as { whiteId?: number };
+  // A gameId in the URL always means PvP. whiteId (our color) may be missing when
+  // the URL is opened directly or the router state was lost on back-navigation; in
+  // that case we pass null and the hook resolves our side from the backend.
   const pvpConfig: GameConfig | null =
-    gameId !== undefined && whiteId !== undefined && user
+    gameId !== undefined && user
       ? {
           mode: "pvp",
           gameId: Number(gameId),
-          playerIsWhite: whiteId === user.id,
+          playerIsWhite: whiteId !== undefined ? whiteId === user.id : null,
           myUserId: user.id,
         }
       : null;
@@ -302,6 +307,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const {
     canvasRef,
     botThinking,
+    canUndo,
+    undoMove,
     hintPending,
     cameraMoved,
     setCameraMoved,
@@ -324,7 +331,15 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     incomingDrawOffer,
     drawOfferSent,
     notice,
+    oppDisconnect,
+    opponentName,
+    gameUnavailable,
   } = useChessGame(pvpConfig ?? { mode: "bot" });
+
+  // The PvP game in the URL is finished or not ours: leave the page.
+  useEffect(() => {
+    if (gameUnavailable) onBack();
+  }, [gameUnavailable, onBack]);
 
   const windowRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -368,6 +383,18 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     controlsHidden ? "opacity-0 pointer-events-none" : "opacity-100"
   }`;
 
+  // name bars: opponent above the board, us below. PvP only,
+  // hidden in fullscreen, and once our side + the opponent's name are known.
+  const showNames =
+    isPvp && !isFullscreen && playerIsWhite !== null && !!opponentName && !!user;
+
+  const { whiteTime, blackTime, activeColor } = useGameClock();
+  const clockReady = isPvp && playerIsWhite !== null && activeColor !== null;
+  const myTime = playerIsWhite ? whiteTime : blackTime;
+  const oppTime = playerIsWhite ? blackTime : whiteTime;
+  const myActive = activeColor === (playerIsWhite ? "w" : "b");
+  const oppActive = activeColor === (playerIsWhite ? "b" : "w");
+
   return (
     <div className="h-full bg-[#1a1a1a] text-white flex flex-col items-center p-3 sm:p-5">
       <TavernButton
@@ -376,14 +403,42 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       >
         ← Retour
       </TavernButton>
+      {showNames && (
+        <div className="w-full flex justify-center mt-2 mb-1.5">
+          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">
+            <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
+              {opponentName}
+            </span>
+            {clockReady && <TimerChip time={oppTime} active={oppActive} />}
+          </div>
+        </div>
+      )}
       <div
         id="babylon-window"
         ref={windowRef}
-        className={`w-full max-w-[80vh] aspect-square min-[1920px]:max-w-[1400px] min-[1920px]:aspect-auto min-[1920px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative${
+        className={`w-full max-w-[80vh] aspect-square min-[1900px]:max-w-[1400px] min-[1900px]:aspect-auto min-[1900px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative${
           controlsHidden ? " cursor-none" : ""
         }`}
       >
         <canvas id="canvas" ref={canvasRef} className="w-full h-full block touch-none" />
+
+        {}
+        {isFullscreen && clockReady && !gameOver && !gameEnding && (
+          <div className="absolute top-1/2 right-3 -translate-y-1/2 z-30 flex flex-col items-end gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] text-white/70" style={{ fontFamily: "'Roboto', sans-serif" }}>
+                {opponentName}
+              </span>
+              <TimerChip time={oppTime} active={oppActive} />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] text-white/70" style={{ fontFamily: "'Roboto', sans-serif" }}>
+                {user!.username}
+              </span>
+              <TimerChip time={myTime} active={myActive} />
+            </div>
+          </div>
+        )}
 
         <TavernButton
           onClick={toggleFullscreen}
@@ -392,7 +447,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           {isFullscreen ? "⤢ Exit" : "⛶ Fullscreen"}
         </TavernButton>
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&display=swap');
+          @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&family=Roboto:wght@400;500&display=swap');
           @keyframes dot-blink {
             0%, 80%, 100% { opacity: 0; }
             40% { opacity: 1; }
@@ -451,6 +506,16 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
             {hintPending && (
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
+            )}
+            {canUndo && (
+              <button
+                onClick={undoMove}
+                disabled={botThinking}
+                className="bg-black/65 text-white border border-white/30 rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                ↶ Undo
+              </button>
             )}
             <button
               onClick={toggleHint}
@@ -546,6 +611,24 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         )}
 
         {}
+        {oppDisconnect !== null && !gameOver && (
+          <div className="absolute top-16 left-0 right-0 flex justify-center z-20 pointer-events-none">
+            <div
+              className="flex items-center gap-3 px-5 py-3 rounded-lg border border-[#3a1010] text-[#f4d9c9]"
+              style={{
+                fontFamily: "'Grenze Gotisch', serif",
+                background: "linear-gradient(#7a3320, #4a1c11)",
+                boxShadow: "inset 0 1px 0 rgba(255,180,150,0.25), 0 4px 12px rgba(0,0,0,0.5)",
+              }}
+            >
+              <span className="text-[15px]">
+                Opponent disconnected — forfeits in {oppDisconnect}s
+              </span>
+            </div>
+          </div>
+        )}
+
+        {}
         {notice && (
           <div className="absolute top-14 left-0 right-0 flex justify-center z-20 pointer-events-none">
             <span
@@ -571,6 +654,16 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           </div>
         )}
       </div>
+      {showNames && (
+        <div className="w-full flex justify-center mt-1.5">
+          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">
+            <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
+              {user!.username}
+            </span>
+            {clockReady && <TimerChip time={myTime} active={myActive} />}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

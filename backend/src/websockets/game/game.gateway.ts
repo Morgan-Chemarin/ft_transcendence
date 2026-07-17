@@ -102,6 +102,10 @@ export class GameGateway {
         gameId: game.id,
         whiteId: requesterId,
         blackId: accepterId,
+        whiteTimeMs: game.whiteTimeMs,
+        blackTimeMs: game.blackTimeMs,
+        turnStartedAt: game.turnStartedAt,
+        activeColor: game.activeColor,
       };
 
       this.server.to(roomId).emit('game_start', startPayload);
@@ -154,10 +158,66 @@ export class GameGateway {
       typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
     const userId = Number(client.data.userId);
     const state = await this.gameService.getReconnectState(gameId, userId);
-    if (!state) return;
+    if (!state) {
+      // Finished game, not a player, or bot game: no access to this game view.
+      client.emit('game_unavailable', { gameId });
+      return;
+    }
     this.gameService.cancelDisconnectTimer(userId);
-    client.join(`game_${gameId}`);
+    const roomId = `game_${gameId}`;
+    client.join(roomId);
     client.emit('game_reconnected', state);
+    // Tell the opponent we are back (the on-connect auto-reconnect was removed).
+    client.broadcast.to(roomId).emit('opponent_reconnected', { userId });
+  }
+
+  @SubscribeMessage('presence_game')
+  async handlePresence(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number | string | null },
+  ) {
+    const userId = Number(client.data.userId);
+    if (!userId) return;
+    const viewing =
+      data?.gameId == null
+        ? null
+        : typeof data.gameId === 'string'
+          ? parseInt(data.gameId, 10)
+          : data.gameId;
+
+    const ongoing = await this.gameService.findOngoingPvpGame(userId);
+    if (!ongoing) return;
+
+    const roomId = `game_${ongoing.id}`;
+
+    if (viewing === ongoing.id) {
+      // On the game page: back in. game.sync restores the board.
+      this.gameService.cancelDisconnectTimer(userId);
+      return;
+    }
+
+    // Not on the game page → disconnected. Start the grace timer once.
+    if (this.gameService.hasDisconnectTimer(userId)) return;
+
+    const res = await this.gameService.handlePlayerDisconnection(
+      userId,
+      (forfeit) => {
+        const room = `game_${forfeit.gameId}`;
+        this.server.to(room).emit('game_over', {
+          reason: 'opponent_disconnected_timeout',
+          winnerId: forfeit.winnerId,
+          loserId: forfeit.loserId,
+        });
+        this.server.in(room).socketsLeave(room);
+      },
+    );
+    if (res) {
+      client.leave(roomId);
+      this.server.to(roomId).emit('opponent_disconnected', {
+        userId,
+        timeout: 30,
+      });
+    }
   }
 
   @SubscribeMessage('move.play')
@@ -197,6 +257,28 @@ export class GameGateway {
       client.emit('move_rejected', { reason: error.message });
     }
   }
+
+  // Takeback: undo the player's last move (and the bot's reply) in a bot game.
+  @SubscribeMessage('move.undo')
+  async handleUndo(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number | string },
+  ) {
+    try {
+      const gameId =
+        typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+
+      const response = await this.gameService.undoMove(gameId);
+
+      this.server.to(`game_${gameId}`).emit('board_rewind', response);
+    } catch (error) {
+      this.logger.warn(
+        `[WS] Undo failed by userId=${client.data?.userId} in gameId=${data.gameId}: ${error.message}`,
+      );
+      client.emit('move_rejected', { reason: error.message });
+    }
+  }
+
   @SubscribeMessage('decline_game')
   async handleDecline(
     @ConnectedSocket() client: Socket,
@@ -225,7 +307,7 @@ export class GameGateway {
         const roomId = `game_${gameIdNum}`;
         this.server.to(roomId).emit('game_over', {
           reason: 'timeout',
-          winnerId: client.data.userId,
+          winnerId: response.winnerId,
         });
         this.server.in(roomId).socketsLeave(roomId);
       }
@@ -301,5 +383,21 @@ export class GameGateway {
     const roomId = `game_${gameIdNum}`;
 
     client.to(roomId).emit('draw_declined', { byUserId: client.data.userId });
+  }
+
+  @SubscribeMessage('game.replay_request')
+  async handleReplayRequest(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number | string },
+  ) {
+    try {
+      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+      const replayData = await this.gameService.getReplayData(gameIdNum);
+
+      client.emit('game.replay_data', replayData);
+    } catch (error) {
+      this.logger.error(`[WS] Replay failed for gameId=${data.gameId}: ${error.message}`);
+      client.emit('error', error.message);
+    }
   }
 }
