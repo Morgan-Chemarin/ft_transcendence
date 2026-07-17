@@ -11,6 +11,7 @@ import { PresenceService } from './presence.service';
 import { ConfigService } from '@nestjs/config';
 import { GameService } from '../game/game.service';
 import { Logger } from '@nestjs/common';
+import { InvitationService } from '../invitation/invitation.service';
 
 // @WebSocketGateway() is like a @Controller.
 // CORS origin is driven by CORS_ORIGIN (comma-separated). In prod everything is
@@ -36,6 +37,7 @@ export class ConnectionGateway
     private presenceService: PresenceService,
     private configService: ConfigService,
     private gameService: GameService,
+    private invitationService: InvitationService,
   ) {}
 
   // When a client connect (automatically)
@@ -128,13 +130,13 @@ export class ConnectionGateway
       // Remove any temporary bot game left behind by this player.
       await this.gameService.deleteUserBotGames(userId);
 
-      const pendingGames = await this.gameService.getPendingGamesByUser(userId);
+      const pendingGames = await this.invitationService.getPendingGamesByUser(userId);
       
       for (const game of pendingGames) {
         const opponentId = game.whiteId === userId ? game.blackId : game.whiteId;
         const opponentSocketIds = this.presenceService.getSocketIds(opponentId);
 
-        await this.gameService.cancelMatch(game.id);
+        await this.invitationService.cancelMatch(game.id);
 
         if (opponentSocketIds.length > 0) {
           this.server.to(opponentSocketIds).emit('invitation_cancelled', {

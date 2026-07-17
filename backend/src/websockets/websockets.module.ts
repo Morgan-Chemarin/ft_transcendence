@@ -6,10 +6,12 @@ import { PresenceService } from './connection/presence.service';
 import { GameGateway } from './game/game.gateway';
 import { GameService } from './game/game.service';
 import { FriendshipGateway } from './friendship/friendship.gateway';
+import { InvitationGateway } from './invitation/invitation.gateway';
+import { InvitationService } from './invitation/invitation.service';
 
 @Module({
   imports: [PrismaModule, JwtModule.register({})],
-  providers: [ConnectionGateway, PresenceService, GameGateway, GameService, FriendshipGateway],
-  exports: [PresenceService, GameService, FriendshipGateway],
+  providers: [ConnectionGateway, PresenceService, GameGateway, GameService, FriendshipGateway, InvitationGateway, InvitationService],
+  exports: [PresenceService, GameService, InvitationService, FriendshipGateway],
 })
 export class WebsocketsModule {}

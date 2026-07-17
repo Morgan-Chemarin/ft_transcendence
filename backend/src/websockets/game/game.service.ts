@@ -3,12 +3,16 @@ import { GameResult } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
 import { processMove, evaluateGameStatus } from '../../validation-moove/game-manager';
+import { InvitationService } from '../invitation/invitation.service';
 
 @Injectable()
 export class GameService {
   private readonly logger = new Logger(GameService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private invitationService: InvitationService,
+  ) {}
   private disconnectionTimers = new Map<number, NodeJS.Timeout>();
 
   // Connection stage : now we have game_start but also a "finished loading 3d" from the clients. So a game in map not started yet is cancelled instead of forfeit
@@ -18,146 +22,6 @@ export class GameService {
   >();
   private readyTimers = new Map<number, NodeJS.Timeout>();
   private static readonly READY_TIMEOUT_MS = 30000;
-
-  async createPendingMatch(requesterId: number, receiverId: number) {
-    return this.prisma.game.create({
-      data: {
-        whiteId: requesterId,
-        blackId: receiverId,
-        result: 'ONGOING',
-        status: 'PENDING',
-        fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
-        moves: [],
-        initialTimeSecs: 600,
-        whiteTimeMs: 600000,
-        blackTimeMs: 600000,
-        activeColor: 'WHITE',
-        turnStartedAt: new Date(),
-      },
-    });
-  }
-
-  async getGameById(gameId: number) {
-    return this.prisma.game.findUnique({
-      where: { id: gameId },
-    });
-  }
-
-  async acceptPendingMatch(gameId: number, accepterId: number) {
-    const game = await this.prisma.game.findUnique({
-      where: { id: gameId },
-    });
-
-    if (!game) {
-      throw new NotFoundException('Game not found');
-    }
-
-    if (game.status !== 'PENDING') {
-      throw new BadRequestException('Game is no longer available');
-    }
-
-    if (game.blackId !== accepterId) {
-      throw new BadRequestException('You are not invited to this game');
-    }
-
-    return await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.user.updateMany({
-        where: {
-          id: { in: [game.whiteId, game.blackId] },
-          activity: { not: 'IN_GAME' },
-        },
-        data: { activity: 'IN_GAME' },
-      });
-
-      if (updated.count !== 2) {
-        // Race condition 2nd user rollback
-        throw new BadRequestException('One player is already in a game');
-      }
-
-      // Start the pending game: flip it to ACTIVE and (re)start the clock now,
-      // not at invite time. The game row already exists from createPendingMatch.
-      const updatedGame = await tx.game.update({
-        where: { id: gameId },
-        data: {
-          status: 'ACTIVE',
-          turnStartedAt: new Date(),
-        },
-      });
-
-      this.logger.log(
-        `Pending match accepted gameId=${gameId} white=${updatedGame.whiteId} black=${updatedGame.blackId}`,
-      );
-
-      return updatedGame;
-    });
-  }
-
-  async getUserGames(userId: number) {
-    return this.prisma.game.findMany({
-      where: {
-        result: 'ONGOING',
-        OR: [{ whiteId: userId }, { blackId: userId }],
-      },
-    });
-  }
-
-  async getPendingGameByUsers(user1Id: number, user2Id: number) {
-    return this.prisma.game.findFirst({
-      where: {
-        status: 'PENDING',
-        OR: [
-          { whiteId: user1Id, blackId: user2Id },
-          { whiteId: user2Id, blackId: user1Id },
-        ],
-      },
-    });
-  }
-
-  async getPendingGamesByUser(userId: number) {
-    return this.prisma.game.findMany({
-      where: {
-        status: 'PENDING',
-        OR: [{ whiteId: userId }, { blackId: userId }],
-      },
-    });
-  }
-
-  async cancelMatch(gameId: number) {
-    return await this.prisma.$transaction(async (tx) => {
-      const game = await tx.game.findUnique({
-        where: { id: gameId },
-        select: { whiteId: true, blackId: true },
-      });
-
-      if (!game) {
-        return false;
-      }
-
-      // try to delete ONLY IF game is ongoing
-      // Usage of 'Many' allows us to to this
-      const deleted = await tx.game.deleteMany({
-        where: { id: gameId, result: 'ONGOING' },
-      });
-
-      // Case where other user updated db faster
-      if (deleted.count === 0) {
-        // Everything already handled, no need to modify db
-        return false;
-      }
-
-      // createMatch flipped both players to IN_GAME: release them, otherwise
-      // they stay stuck and can never start another game.
-      await tx.user.updateMany({
-        where: { id: { in: [game.whiteId, game.blackId] } },
-        data: { activity: 'AVAILABLE' },
-      });
-
-      this.logger.log(`Match cancelled gameId=${gameId}`);
-
-      // Need to modify db
-      return true;
-    });
-  }
 
   /*
     Opens the connection stage for a freshly created match. onExpire fires if
@@ -264,7 +128,7 @@ export class GameService {
     */
     if (this.isInReadyStage(game.id)) {
       this.closeReadyStage(game.id);
-      await this.cancelMatch(game.id);
+      await this.invitationService.cancelMatch(game.id);
       this.logger.log(
         `[WS] Player ${userId} left during connection stage, match cancelled gameId=${game.id}`,
       );
@@ -299,7 +163,7 @@ export class GameService {
       this.disconnectionTimers.delete(userId);
 
       if (outcome === 'cancel') {
-        if (await this.cancelMatch(game.id)) {
+        if (await this.invitationService.cancelMatch(game.id)) {
           this.logger.log(
             `[WS] Player ${userId} never came back before both had moved, match cancelled gameId=${game.id}`,
           );
