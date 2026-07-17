@@ -58,7 +58,7 @@ export class ConnectionGateway
       client.data.user = {
         id: payload.sub,
         username: payload.username,
-       } // TODO: Check if avatar here is ok ?
+       }
 
        client.join(
         `user_${client.data.user.id}`
@@ -73,13 +73,13 @@ export class ConnectionGateway
 
       const activeGame = await this.prisma.game.findFirst({
         where: {
-          OR: [{ whiteId: client.data.id }, {blackId: client.data.id}],
+          OR: [{ whiteId: client.data.user.id }, {blackId: client.data.user.id}],
           result: 'ONGOING',
         },
       });
       if (activeGame && activeGame.whiteId !== activeGame.blackId)
       {
-        this.gameService.cancelDisconnectTimer(client.data.id);
+        this.gameService.cancelDisconnectTimer(client.data.user.id);
         const roomId = `game_${activeGame.id}`;
         client.join(roomId);
         const currentFEN = activeGame.fen[activeGame.fen.length - 1];
@@ -140,6 +140,7 @@ export class ConnectionGateway
             byUserId: userId,
           });
         }
+      }
 
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
@@ -178,6 +179,7 @@ export class ConnectionGateway
         where: { id: userId },
         data: { status: 'OFFLINE', activity: 'AVAILABLE' },
       });
+
     } catch (error) {
       this.logger.error(
         `[WS] Failed to update status on disconnect for userId=${userId}`,
