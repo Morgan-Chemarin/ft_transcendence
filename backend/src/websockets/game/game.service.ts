@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { GameResult } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
@@ -553,26 +553,4 @@ export class GameService {
     return { gameId, fen: currentFEN, status, undone };
   }
 
-  async getReplayData(gameId: number, userId?: number) {
-    const game = await this.prisma.game.findUnique({
-      where: { id: gameId },
-      include: {
-        white: { select: { username: true } },
-        black: { select: { username: true } },
-      },
-    });
-
-    if (!game)
-      throw new NotFoundException('Game not found');
-    if (userId && game.whiteId !== userId && game.blackId !== userId)
-      throw new BadRequestException('Not authorized to view this game replay');
-
-    return {
-      fen: game.fen,
-      moves: game.moves,
-      whiteUsername: game.white?.username ?? 'Unknown',
-      blackUsername: game.black?.username ?? 'Unknown',
-      result: game.result,
-    };
-  }
 }
