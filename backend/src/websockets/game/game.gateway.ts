@@ -191,6 +191,7 @@ export class GameGateway {
         blackTimeMs: updatedGame.blackTimeMs,
         turnStartedAt: updatedGame.turnStartedAt,
         activeColor: updatedGame.activeColor,
+        moveCount: updatedGame.moves.length,
       };
 
       // Connection stage: both clients load their 3D scene and answer with
