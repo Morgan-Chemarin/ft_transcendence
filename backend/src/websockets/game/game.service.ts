@@ -431,10 +431,18 @@ export class GameService {
     // Need the initial FEN + at least 2 plies to take back a (player, bot) pair.
     if (game.fen.length < 3) throw new BadRequestException('Nothing to take back');
 
+    const n = game.fen.length;
+    const m = game.moves.length;
     const fen = game.fen.slice(0, -2);
     const moves = game.moves.slice(0, -2);
     const currentFEN = fen[fen.length - 1];
     const status = evaluateGameStatus(FENToGameState(currentFEN));
+
+    // Reverse-animation steps for the front, most-recent ply first:
+    const undone = [
+      { uci: game.moves[m - 1], toFen: game.fen[n - 2] },
+      { uci: game.moves[m - 2], toFen: game.fen[n - 3] },
+    ];
 
     await this.prisma.game.update({
       where: { id: gameId },
@@ -447,7 +455,7 @@ export class GameService {
     this.logger.log(
       `Takeback in gameId=${gameId}, back to ply ${moves.length} (status=${status})`,
     );
-    return { gameId, fen: currentFEN, status };
+    return { gameId, fen: currentFEN, status, undone };
   }
 
   async getReplayData(gameId: number, userId?: number) {
