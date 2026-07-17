@@ -8,8 +8,8 @@ import {
 import { Logger } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { PresenceService } from '../connection/presence.service';
-import { GameService } from '../game/game.service';
 import { InvitationService } from './invitation.service';
+import { UtilsService } from '../utils/utils.service';
 
 @WebSocketGateway({
 	cors: {
@@ -25,7 +25,7 @@ export class InvitationGateway {
 	constructor(
 		private presenceService: PresenceService,
 		private invitationService: InvitationService,
-		private gameService: GameService,
+		private utilsService: UtilsService,
 	) {}
 
 	@SubscribeMessage('invite_game')
@@ -194,7 +194,7 @@ export class InvitationGateway {
 				activeColor: updatedGame.activeColor,
 			};
 
-			this.gameService.openReadyStage(
+			this.utilsService.openReadyStage(
 				updatedGame.id,
 				[updatedGame.whiteId, updatedGame.blackId],
 				() => {
@@ -274,7 +274,7 @@ export class InvitationGateway {
 					});
 				}
 			} else if (game.status === 'ACTIVE') {
-				const state = await this.gameService.getReconnectState(game.id, userId);
+				const state = await this.utilsService.getReconnectState(game.id, userId);
 				if (state) {
 					client.join(`game_${game.id}`);
 					client.emit('game_reconnected', state);

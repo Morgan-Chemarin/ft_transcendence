@@ -12,6 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import { GameService } from '../game/game.service';
 import { Logger } from '@nestjs/common';
 import { InvitationService } from '../invitation/invitation.service';
+import { UtilsService } from '../utils/utils.service';
 
 // @WebSocketGateway() is like a @Controller.
 // CORS origin is driven by CORS_ORIGIN (comma-separated). In prod everything is
@@ -38,6 +39,7 @@ export class ConnectionGateway
     private configService: ConfigService,
     private gameService: GameService,
     private invitationService: InvitationService,
+    private utilsService: UtilsService,
   ) {}
 
   // When a client connect (automatically)
@@ -81,7 +83,7 @@ export class ConnectionGateway
       });
       if (activeGame && activeGame.whiteId !== activeGame.blackId)
       {
-        this.gameService.cancelDisconnectTimer(client.data.user.id);
+        this.utilsService.cancelDisconnectTimer(client.data.user.id);
         const roomId = `game_${activeGame.id}`;
         client.join(roomId);
         const currentFEN = activeGame.fen[activeGame.fen.length - 1];
@@ -95,8 +97,8 @@ export class ConnectionGateway
           blackTimeMs: activeGame.blackTimeMs,
           turnStartedAt: activeGame.turnStartedAt,
           activeColor: activeGame.activeColor,
-          inConnectionStage: this.gameService.isInReadyStage(activeGame.id),
-          readyMsLeft: this.gameService.readyMsLeft(activeGame.id),
+          inConnectionStage: this.utilsService.isInReadyStage(activeGame.id),
+          readyMsLeft: this.utilsService.readyMsLeft(activeGame.id),
         });
         client.broadcast.to(roomId).emit('opponent_reconnected', { userId: client.data.user.id });
       }
@@ -152,7 +154,7 @@ export class ConnectionGateway
       });
 
       if (user?.activity === 'IN_GAME') {
-        const res = await this.gameService.handlePlayerDisconnection(
+        const res = await this.utilsService.handlePlayerDisconnection(
           userId,
           (forfeitResult) => {
             const roomId = `game_${forfeitResult.gameId}`;
