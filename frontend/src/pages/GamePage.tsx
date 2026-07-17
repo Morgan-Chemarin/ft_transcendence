@@ -76,6 +76,20 @@ function ParchmentPanel({
   );
 }
 
+// Small inline tag shown next to a player's name while they are disconnected.
+function OfflineTag({ secsLeft }: { secsLeft: number | null }): JSX.Element {
+  return (
+    <span
+      className="flex items-center gap-1 text-[12px] text-amber-400/90 whitespace-nowrap"
+      style={{ fontFamily: "'Roboto', sans-serif" }}
+      title="Opponent disconnected"
+    >
+      <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+      disconnected{secsLeft != null ? ` · ${secsLeft}s` : ""}
+    </span>
+  );
+}
+
 function ChooseSideBanner({
   onChoose,
 }: {
@@ -545,9 +559,14 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       {showNames && (
         <div className="w-full flex justify-center mt-2 mb-1.5">
           <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">
-            <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
-              {opponentName}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
+                {opponentName}
+              </span>
+              {connectionStage === "opponent_gone" && (
+                <OfflineTag secsLeft={stageSecsLeft} />
+              )}
+            </div>
             {clockReady && <TimerChip time={oppTime} active={oppActive} />}
           </div>
         </div>
@@ -572,6 +591,9 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               <span className="text-[13px] text-white/70" style={{ fontFamily: "'Roboto', sans-serif" }}>
                 {opponentName}
               </span>
+              {connectionStage === "opponent_gone" && (
+                <OfflineTag secsLeft={stageSecsLeft} />
+              )}
               <TimerChip time={oppTime} active={oppActive} />
             </div>
             <div className="flex items-center gap-2">
@@ -616,7 +638,11 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         {gameCancelled ? (
           <GameCancelledBanner reason={gameCancelled} onBack={onBack} />
         ) : (
-          connectionStage && (
+          // opponent_gone no longer blocks the board: the game continues (see the
+          // OfflineTag next to the name), so only the loading/waiting stages show
+          // the full-screen banner.
+          connectionStage &&
+          connectionStage !== "opponent_gone" && (
             <ConnectionBanner
               stage={connectionStage}
               secsLeft={stageSecsLeft}
