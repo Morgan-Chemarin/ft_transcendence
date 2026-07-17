@@ -71,6 +71,11 @@ export class ConnectionGateway
         data: { status: 'ONLINE' },
       });
 
+      this.server.emit('user_status_changed', {
+        userId: payload.sub,
+        status: 'ONLINE'
+      });
+
       const activeGame = await this.prisma.game.findFirst({
         where: {
           OR: [{ whiteId: client.data.user.id }, {blackId: client.data.user.id}],
@@ -178,6 +183,11 @@ export class ConnectionGateway
       await this.prisma.user.update({
         where: { id: userId },
         data: { status: 'OFFLINE', activity: 'AVAILABLE' },
+      });
+
+      this.server.emit('user_status_changed', {
+        userId: userId,
+        status: 'OFFLINE'
       });
 
     } catch (error) {
