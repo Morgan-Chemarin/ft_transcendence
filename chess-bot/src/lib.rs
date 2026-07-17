@@ -16,7 +16,7 @@ use board::moves::move_gen::generate_moves;
 #[cfg(target_arch = "wasm32")]
 use board::moves::move_structs::MoveList;
 #[cfg(target_arch = "wasm32")]
-use engine::minimax::{IterState, begin_iter, step_iter};
+use engine::minimax::{IterState, begin_iter, find_move_weighted, step_iter};
 #[cfg(target_arch = "wasm32")]
 use engine::search_context::{SearchContext, SearchParams};
 #[cfg(target_arch = "wasm32")]
@@ -103,6 +103,47 @@ impl ChessEngine {
             web_sys::console::log_1(&report.into());
         }
         uci
+    }
+
+    pub fn find_best_move_weighted(
+        &mut self,
+        fen: &str,
+        budget_ms: f64,
+        max_depth: u8,
+        temperature: f64,
+        seed: u32,
+    ) -> String {
+        if temperature <= 0.0 {
+            return self.find_best_move(fen, budget_ms, max_depth);
+        }
+        let FenInfo {
+            board,
+            active_color,
+            halfmove_clock,
+            ..
+        } = Board::board_from_fen(fen);
+        let budget = if budget_ms > 0.0 { budget_ms } else { TIMEOUT };
+        let mut params = SearchParams::new(&mut self.ctx, &self.game_history, halfmove_clock);
+        let mut state = begin_iter(
+            board,
+            active_color,
+            max_depth,
+            budget,
+            0.0,
+            halfmove_clock,
+            &mut params,
+        );
+        while !state.done {
+            step_iter(&mut state, &mut params);
+        }
+        let depth = state.reached_depth.max(1);
+        let mut board = state.board;
+        params.fifty_count = halfmove_clock;
+        params.ctx.stats.deadline = 0.0;
+        params.ctx.stats.aborted = false;
+        find_move_weighted(&mut board, active_color, depth, temperature, seed, &mut params)
+            .map(|m| m.to_uci())
+            .unwrap_or_default()
     }
 
     pub fn random_move(&mut self, fen: &str, seed: u32) -> String {

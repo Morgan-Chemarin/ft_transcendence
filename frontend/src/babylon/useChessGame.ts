@@ -76,12 +76,12 @@ export type Difficulty = "veryEasy" | "easy" | "medium" | "hard";
 
 const DIFFICULTY: Record<
   Difficulty,
-  { maxDepth: number; maxBudgetMs: number; randomProb: number }
+  { maxDepth: number; maxBudgetMs: number; temperature: number }
 > = {
-  veryEasy: { maxDepth: 1, maxBudgetMs: 0, randomProb: 0.6 },
-  easy: { maxDepth: 2, maxBudgetMs: 2000, randomProb: 0.2 },
-  medium: { maxDepth: 5, maxBudgetMs: 5000, randomProb: 0 },
-  hard: { maxDepth: 10, maxBudgetMs: 15000, randomProb: 0 },
+  veryEasy: { maxDepth: 1, maxBudgetMs: 1000, temperature: 120 },
+  easy: { maxDepth: 3, maxBudgetMs: 2000, temperature: 70 },
+  medium: { maxDepth: 5, maxBudgetMs: 5000, temperature: 25 },
+  hard: { maxDepth: 10, maxBudgetMs: 15000, temperature: 0 },
 };
 
 type Clock = { selfMs: number; oppMs: number; incMs: number };
@@ -364,14 +364,15 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     setBotThinking(true);
     chessInitRef.current?.setEnabled(false);
     dlog(
-      `→ move request depth≤${preset.maxDepth} budget=${budgetMs === 0 ? "default(10s)" : budgetMs + "ms"} (${botColor} to move)`,
+      `→ move request depth≤${preset.maxDepth} budget=${budgetMs === 0 ? "default(10s)" : budgetMs + "ms"} temp=${preset.temperature} (${botColor} to move)`,
     );
     workerRef.current?.postMessage({
       type: "move",
       fen,
       budgetMs,
       maxDepth: preset.maxDepth,
-      randomProb: preset.randomProb,
+      temperature: preset.temperature,
+      seed: Math.floor(Math.random() * 2 ** 32),
     } satisfies WorkerRequest);
   };
 
@@ -480,7 +481,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         setBotThinking(false);
         return;
       }
-      if (msg.random) dlog(`bot played a random move: ${move}`);
+      if (msg.sampled) dlog(`bot played a sampled move: ${move}`);
       const uci = move.slice(0, 4) + (move[4] ? move[4].toLowerCase() : "");
       // Keep a minimum "thinking" time so the bot never plays instantly.
       const wait = Math.max(0, BOT_MIN_THINK_MS - (Date.now() - botMoveStartRef.current));
