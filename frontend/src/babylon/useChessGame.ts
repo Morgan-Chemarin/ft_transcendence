@@ -577,7 +577,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       let msg: string;
       if (r?.reason === "draw") msg = "Draw!";
       else if (r?.reason === "opponent_disconnected_timeout")
-        msg = "Opponent left — you win!";
+        msg = iWon ? "Opponent left — you win!" : "You disconnected — you lose!";
       else if (r?.reason === "resign")
         msg = iWon ? "Opponent resigned — you win!" : "You resigned";
       else if (r?.reason === "timeout")
