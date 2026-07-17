@@ -13,6 +13,7 @@ import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
 import { useEffect, useState } from "react";
+import { ReplayPage } from "./pages/ReplayPage";
 
 function PublicRoute({
   authed,
@@ -290,6 +291,20 @@ export function App(): JSX.Element {
                 onLogout={handleLogout}
               >
                 <BotTrainingPage />
+              </PrivateLayout>
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/game/:gameId/replay"
+          element={
+            <PrivateRoute>
+              <PrivateLayout
+                username={user?.username ?? null}
+                onLogout={handleLogout}
+              >
+                <ReplayPage /> 
               </PrivateLayout>
             </PrivateRoute>
           }

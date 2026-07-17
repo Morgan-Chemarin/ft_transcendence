@@ -146,12 +146,23 @@ function fenToBoard(fen: string): Record<string, string> {
 
 export type GameConfig =
   | { mode: "bot" }
-  | { mode: "pvp"; gameId: number; playerIsWhite: boolean | null; myUserId: number };
+  | { mode: "pvp"; gameId: number; playerIsWhite: boolean | null; myUserId: number }
+  | { mode: "replay"; fens: string[]; moves: string[]; index: number };
+
 
 export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // Backend is the arbiter: moves are validated server-side over the socket,
   // and only applied on the board when `board_update` confirms them.
   const isPvp = config.mode === "pvp";
+  const isReplay = config.mode === "replay";
+  const replayFens = config.mode === "replay" ? config.fens : null;
+  const replayMoves = config.mode === "replay" ? config.moves : null;
+  const replayIndex = config.mode === "replay" ? config.index : 0;
+  const replayFen =
+    replayFens && replayFens.length ? (replayFens[replayIndex] ?? replayFens[0]) : null;
+  const replayFenRef = useRef(replayFen);
+  replayFenRef.current = replayFen;
+  const prevReplayIndexRef = useRef(replayIndex);
   const { socket } = useSocket();
   const socketRef = useRef(socket);
   useEffect(() => {
@@ -180,7 +191,6 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // Number of plies applied so far; a takeback removes 2 (player move + bot reply).
   const plyRef = useRef(0);
   const hintRef = useRef<Mesh[]>([]);
-  const checkRef = useRef<Mesh | null>(null);
   const checkTintRef = useRef<{ mat: StandardMaterial; emissive: Color3 }[] | null>(null);
   // Latest best move streamed by the background hint search (deepest so far).
   const currentHintRef = useRef<{ from: string; to: string } | null>(null);
@@ -260,8 +270,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   };
 
   const clearCheckHighlight = () => {
-    checkRef.current?.dispose();
-    checkRef.current = null;
+    chessInitRef.current?.setCheckedSquare(null);
     if (checkTintRef.current) {
       for (const { mat, emissive } of checkTintRef.current) mat.emissiveColor = emissive;
       checkTintRef.current = null;
@@ -269,7 +278,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   };
 
   // Mark the king of the given colour (the side left in check / mated) as in danger:
-  // a red ring in 2D (the 3D king is hidden there), a red tint on the piece in 3D.
+  // swap its sprite to the "in check" image in 2D, tint the 3D piece red in 3D.
   const showCheckedKing = (isWhite: boolean) => {
     const ci = chessInitRef.current;
     if (!ci) return;
@@ -280,7 +289,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     );
     if (!kingSq) return;
     if (IN_2D()) {
-      checkRef.current = createRing(`check_ring_${kingSq}`, kingSq, [0.9, 0, 0], ci.scene, 0.9);
+      ci.setCheckedSquare(kingSq);
       return;
     }
     const king = ci.pieceMap.get(kingSq);
@@ -405,6 +414,59 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     ).then(() => setGameOver(result));
   };
 
+  // from->to; `reverse` plays it back (to->from). `applyMove` only animates the main mover
+  const animateUciStep = (
+    uci: string,
+    targetBoard: Record<string, string>,
+    reverse: boolean,
+  ): Promise<void> => {
+    const ci = chessInitRef.current;
+    if (!ci || ci.scene.isDisposed) {
+      boardRef.current = targetBoard;
+      return Promise.resolve();
+    }
+    const src = reverse ? uci.slice(2, 4) : uci.slice(0, 2);
+    const dst = reverse ? uci.slice(0, 2) : uci.slice(2, 4);
+    applyMove(src, dst, ci.pieceMap, ci.scene);
+    const castle = CASTLE_ROOK[uci.slice(0, 4)];
+    if (castle) {
+      const rSrc = reverse ? castle.to : castle.from;
+      const rDst = reverse ? castle.from : castle.to;
+      applyMove(rSrc, rDst, ci.pieceMap, ci.scene);
+    }
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        if (!ci.scene.isDisposed) void ci.reconcileFromBoard(targetBoard);
+        boardRef.current = targetBoard;
+        resolve();
+      }, 100);
+    });
+  };
+
+  // Replay: react to the shown ply. A single step forward/back is animated.
+  useEffect(() => {
+    if (!isReplay || !replayFens || replayFens.length === 0) return;
+    const prev = prevReplayIndexRef.current;
+    prevReplayIndexRef.current = replayIndex;
+    const target = fenToBoard(replayFens[replayIndex] ?? replayFens[0]);
+    const ci = chessInitRef.current;
+    if (!ci || ci.scene.isDisposed) {
+      boardRef.current = target;
+      return;
+    }
+    clearHintHighlight();
+    clearCheckHighlight();
+    const delta = replayIndex - prev;
+    if (delta === 1 && replayMoves?.[prev]) {
+      void animateUciStep(replayMoves[prev], target, false);
+    } else if (delta === -1 && replayMoves?.[replayIndex]) {
+      void animateUciStep(replayMoves[replayIndex], target, true);
+    } else {
+      void ci.reconcileFromBoard(target);
+      boardRef.current = target;
+    }
+  }, [isReplay, replayIndex, replayFens]);
+
   useEffect(() => {
     if (config.mode !== "pvp" || playerIsWhite !== null || !socket) return;
     const myId = config.myUserId;
@@ -443,11 +505,11 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   }, [isPvp, playerIsWhite, socket]);
 
   useEffect(() => {
-    if (playerIsWhite === null) return;
+    if (playerIsWhite === null && !isReplay) return;
     // On a reload (F5) the socket is created after this component mounts.
     if (!socket) return;
     socketRef.current = socket;
-    const isWhite = playerIsWhite;
+    const isWhite = playerIsWhite ?? true;
     const botColor = isWhite ? "b" : "w";
     const myUserId = config.mode === "pvp" ? config.myUserId : -1;
     const myGameId = config.mode === "pvp" ? config.gameId : null;
@@ -596,12 +658,15 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
 
     // Bot takeback confirmed by the backend: rewind the board to the previous
     // position (the backend already popped the (player, bot) ply pair).
-    const applyRewind = (fen: string, status: string) => {
+    const applyRewind = (
+      fen: string,
+      status: string,
+      undone?: { uci: string; toFen: string }[],
+    ) => {
       const ci = chessInitRef.current;
       if (!ci) return;
       resetHintState();
       clearCheckHighlight();
-      boardRef.current = fenToBoard(fen);
       const parts = fen.split(" ");
       if (parts.length === 6) {
         castlingRef.current = parts[2];
@@ -612,14 +677,33 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       gameOverRef.current = false;
       plyRef.current = Math.max(0, plyRef.current - 2);
 
-      void (async () => {
-        await ci.rebuildFromBoard(boardRef.current);
+      const finish = () => {
         if (ci.scene.isDisposed) return;
+        boardRef.current = fenToBoard(fen);
         // After popping a (player, bot) pair it is always the player's turn.
         if (status === "check") showCheckedKing(parts[1] === "w");
         ci.setEnabled(true);
         setCanUndo(plyRef.current >= 2);
         sendHintRequest();
+      };
+
+      // No animation data (older backend)=, snap straight to the position.
+      if (!undone || undone.length === 0) {
+        boardRef.current = fenToBoard(fen);
+        void (async () => {
+          await ci.rebuildFromBoard(boardRef.current);
+          finish();
+        })();
+        return;
+      }
+
+      ci.setEnabled(false);
+      void (async () => {
+        for (const step of undone) {
+          if (ci.scene.isDisposed) return;
+          await animateUciStep(step.uci, fenToBoard(step.toFen), true);
+        }
+        finish();
       })();
     };
 
@@ -654,8 +738,12 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onBoardUpdate = (r: { fen: string; uci: string; status: string }) => {
       applyConfirmedMove(r.uci, r.fen, r.status);
     };
-    const onBoardRewind = (r: { fen: string; status: string }) => {
-      applyRewind(r.fen, r.status);
+    const onBoardRewind = (r: {
+      fen: string;
+      status: string;
+      undone?: { uci: string; toFen: string }[];
+    }) => {
+      applyRewind(r.fen, r.status, r.undone);
     };
     const onMoveRejected = (r: { reason: string }) => {
       dlog(`move rejected: ${r.reason}`);
@@ -804,13 +892,17 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onUp = () => {
       dragging = false;
     };
-    const onWheel = () => {
-      if (cameraIsFree()) setCameraMoved(true);
+    const onWheel = (e: WheelEvent) => {
+      // The wheel zooms the 3D camera, so keep it from scrolling/zooming the page.
+      if (cameraIsFree()) {
+        e.preventDefault();
+        setCameraMoved(true);
+      }
     };
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
-    canvas.addEventListener("wheel", onWheel);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
 
     const startId = requestAnimationFrame(async () => {
       const init = await initChess(canvas, isWhite);
@@ -819,7 +911,18 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         return;
       }
       chessInitRef.current = init;
-      if (config.mode === "pvp") {
+      if (isReplay)
+      {
+        init.setEnabled(false);
+        // Settle on the latest known position.
+        const fen = replayFenRef.current;
+        if (fen) {
+          prevReplayIndexRef.current = replayIndex;
+          boardRef.current = fenToBoard(fen);
+          void init.reconcileFromBoard(boardRef.current);
+        }
+      }
+      else if (config.mode === "pvp") {
         // Game already exists: join it by id. White has the first move.
         gameIdRef.current = config.gameId;
         init.setEnabled(isWhite);

@@ -41,10 +41,11 @@ export class GdprService {
         anonymized: true,
         createdAt: true,
         gamesAsWhite: {
-          select: { id: true, result: true, createdAt: true, blackId: true },
+          select: { id: true, result: true, createdAt: true, blackId: true, moves: true, black: { select: { username: true } },},
         },
         gamesAsBlack: {
-          select: { id: true, result: true, createdAt: true, whiteId: true },
+          select: { id: true, result: true, createdAt: true, whiteId: true, moves: true, white: { select: { username: true } },
+          },
         },
         friendsSent: { select: { receiverId: true, status: true } },
         friendsReceived: { select: { requesterId: true, status: true } },
