@@ -523,7 +523,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const showNames =
     isPvp && !isFullscreen && playerIsWhite !== null && !!opponentName && !!user;
 
-  const { whiteTime, blackTime, activeColor } = useGameClock();
+  // Freeze the clock once the game is over / ending, so it stops counting down.
+  const { whiteTime, blackTime, activeColor } = useGameClock(!gameOver && !gameEnding);
   const clockReady = isPvp && playerIsWhite !== null && activeColor !== null;
   const myTime = playerIsWhite ? whiteTime : blackTime;
   const oppTime = playerIsWhite ? blackTime : whiteTime;
@@ -532,12 +533,15 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
   return (
     <div className="h-full bg-[#1a1a1a] text-white flex flex-col items-center p-3 sm:p-5">
-      <TavernButton
-        onClick={onBack}
-        className="self-start px-4 py-1.5 text-[15px]"
-      >
-        ← Retour
-      </TavernButton>
+      {}
+      {!isPvp && (
+        <TavernButton
+          onClick={onBack}
+          className="self-start px-4 py-1.5 text-[15px]"
+        >
+          ← Back
+        </TavernButton>
+      )}
       {showNames && (
         <div className="w-full flex justify-center mt-2 mb-1.5">
           <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">

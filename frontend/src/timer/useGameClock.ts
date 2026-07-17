@@ -9,7 +9,9 @@ interface GameState {
   activeColor: string; 
 }
 
-export const useGameClock = () => {
+// `running` freezes the local countdown (and the timeout claim) once the game is
+// over — otherwise the interval keeps decrementing the last active player's clock.
+export const useGameClock = (running: boolean = true) => {
 	const [whiteTime, setWhiteTime] = useState<number>(0);
 	const [blackTime, setBlackTime] = useState<number>(0);
 	const [activeColor, setActiveColor] = useState<'w' | 'b' | null>(null);
@@ -59,6 +61,8 @@ export const useGameClock = () => {
 	}, [socket]);
 
 	useEffect(() => {
+		if (!running)
+			return;
 		const interval = setInterval(() => {
 		const state = gameStateRef.current;
 		if (!state || !state.turnStartedAt)
@@ -89,7 +93,7 @@ export const useGameClock = () => {
 	}, 50);
 
 	return () => clearInterval(interval);
-}, [socket]);
+}, [socket, running]);
 
 	return { whiteTime, blackTime, activeColor };
 };
