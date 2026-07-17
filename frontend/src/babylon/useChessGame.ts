@@ -626,6 +626,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         msg = iWon ? "Opponent resigned — you win!" : "You resigned";
       else if (r?.reason === "timeout")
         msg = iWon ? "You win on time!" : "You lost on time";
+      // Refreshed onto a game that had already ended: the row keeps the outcome
+      // but not how it was reached, so this is as precise as we can be.
+      else if (r?.reason === "game_finished")
+        msg = iWon ? "You win!" : "You lost";
       else msg = "Game over";
       setGameOver(msg);
     };

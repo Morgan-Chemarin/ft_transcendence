@@ -326,6 +326,40 @@ export class GameService {
     return result.count;
   }
 
+  /*
+    Why getReconnectState refused: a finished game must send the player to its
+    end screen, a vanished one to the unavailable screen. Returns null when the
+    caller has no business here at all (bot game, not a player, or a game that
+    is still live).
+  */
+  async getClosedGameInfo(gameId: number, userId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+
+    /*
+      No row. Either cancelMatch deleted it, or the id never existed: once the
+      delete is through the two are indistinguishable, so 'gone' is deliberately
+      the weaker claim that holds for both. Do not report it as a cancellation.
+    */
+    if (!game) return { status: 'gone' as const };
+
+    if (game.whiteId === game.blackId) return null;
+    if (game.whiteId !== userId && game.blackId !== userId) return null;
+    if (game.result === 'ONGOING') return null;
+
+    return {
+      status: 'finished' as const,
+      // The row only keeps the outcome, not how it was reached, so the client
+      // can say who won but not whether it was a mate, a resign or a timeout.
+      winnerId:
+        game.result === 'WHITE_WIN'
+          ? game.whiteId
+          : game.result === 'BLACK_WIN'
+            ? game.blackId
+            : null,
+      isDraw: game.result === 'DRAW',
+    };
+  }
+
   async getReconnectState(gameId: number, userId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
     if (!game || game.result !== 'ONGOING') return null;

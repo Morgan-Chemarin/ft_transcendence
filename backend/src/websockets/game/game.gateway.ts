@@ -175,7 +175,25 @@ export class GameGateway {
       typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
     const userId = Number(client.data.userId);
     const state = await this.gameService.getReconnectState(gameId, userId);
-    if (!state) return;
+    if (!state) {
+      /*
+        A game that is over or cancelled must never be re-joined: staying silent
+        here leaves a client that refreshed the end screen waiting forever for an
+        opponent who is never coming. Answer with the ending instead, and do not
+        join the room.
+      */
+      const closed = await this.gameService.getClosedGameInfo(gameId, userId);
+      if (!closed) return;
+      if (closed.status === 'gone') {
+        client.emit('game_cancelled', { reason: 'game_gone' });
+      } else {
+        client.emit('game_over', {
+          reason: closed.isDraw ? 'draw' : 'game_finished',
+          winnerId: closed.winnerId,
+        });
+      }
+      return;
+    }
     this.gameService.cancelDisconnectTimer(userId);
     client.join(`game_${gameId}`);
     // inConnectionStage tells a reconnecting client whether game_ready is still

@@ -259,6 +259,26 @@ function ConnectionBanner({
   );
 }
 
+const CANCELLED_TEXT: Record<string, { title: string; detail: string }> = {
+  ready_timeout: {
+    title: "Match cancelled",
+    detail: "Your opponent never finished loading the board.",
+  },
+  opponent_left: {
+    title: "Match cancelled",
+    detail: "Your opponent left before the game started.",
+  },
+  /*
+    Reached by refreshing onto a game whose row is gone. A cancelled game and an
+    id that never existed look the same from here, so this stays true of both
+    rather than claiming a cancellation that may not have happened.
+  */
+  game_gone: {
+    title: "Game unavailable",
+    detail: "This game no longer exists.",
+  },
+};
+
 // The match was dropped before it ever started, so there is no result to show.
 function GameCancelledBanner({
   reason,
@@ -267,6 +287,7 @@ function GameCancelledBanner({
   reason: string;
   onBack: () => void;
 }): JSX.Element {
+  const text = CANCELLED_TEXT[reason] ?? CANCELLED_TEXT.game_gone;
   return (
     <ParchmentPanel
       dark
@@ -277,16 +298,14 @@ function GameCancelledBanner({
         className="text-[22px] sm:text-[32px] leading-none text-[#d4b483] text-center"
         style={{ fontWeight: 700, textShadow: "0 1px 0 rgba(0,0,0,0.5)" }}
       >
-        Match cancelled
+        {text.title}
       </span>
       <div className="h-px w-40 sm:w-56 bg-[#c9a84c]/30" />
       <span
         className="text-[13px] sm:text-[15px] text-[#d4b483]/70 text-center"
         style={{ fontFamily: "'Exo 2', sans-serif" }}
       >
-        {reason === "ready_timeout"
-          ? "Your opponent never finished loading the board."
-          : "Your opponent left before the game started."}
+        {text.detail}
       </span>
       <TavernButton
         onClick={onBack}
