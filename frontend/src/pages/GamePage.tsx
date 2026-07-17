@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { PromotionOverlay } from "../babylon/PromotionOverlay";
-import { useChessGame, type Difficulty, type GameConfig } from "../babylon/useChessGame";
+import {
+  useChessGame,
+  type Difficulty,
+  type GameConfig,
+} from "../babylon/useChessGame";
 import { useAuth } from "../context/AuthContext";
 
 function TavernButton({
@@ -50,21 +54,21 @@ function ParchmentPanel({
       {/* min-h-full: centers the panel when it fits, lets it scroll (no top clip) when taller.
           Extra bottom padding on mobile gives room to scroll the last option into view. */}
       <div className="min-h-full flex items-center justify-center p-3 pb-28 sm:pb-3">
-      <div
-        className={`flex flex-col items-center rounded-xl border-4 border-[#3d2b18] ${innerClassName}`}
-        style={{
-          fontFamily: "'Grenze Gotisch', serif",
-          background: dark
-            ? "radial-gradient(120% 120% at 50% 0%, #2e2016 0%, #1a1208 100%)"
-            : "radial-gradient(120% 120% at 50% 0%, #efe3c4 0%, #e2d0a4 55%, #c9b27c 100%)",
-          boxShadow: dark
-            ? "inset 0 0 30px rgba(0,0,0,0.5), 0 0 80px rgba(100,70,20,0.2), 0 20px 60px rgba(0,0,0,0.8)"
-            : "inset 0 0 30px rgba(90,60,20,0.4), 0 0 80px rgba(180,120,40,0.25), 0 20px 60px rgba(0,0,0,0.7)",
-          animation: "cm-rise 0.5s cubic-bezier(0.22,1,0.36,1) both",
-        }}
-      >
-        {children}
-      </div>
+        <div
+          className={`flex flex-col items-center rounded-xl border-4 border-[#3d2b18] ${innerClassName}`}
+          style={{
+            fontFamily: "'Grenze Gotisch', serif",
+            background: dark
+              ? "radial-gradient(120% 120% at 50% 0%, #2e2016 0%, #1a1208 100%)"
+              : "radial-gradient(120% 120% at 50% 0%, #efe3c4 0%, #e2d0a4 55%, #c9b27c 100%)",
+            boxShadow: dark
+              ? "inset 0 0 30px rgba(0,0,0,0.5), 0 0 80px rgba(100,70,20,0.2), 0 20px 60px rgba(0,0,0,0.8)"
+              : "inset 0 0 30px rgba(90,60,20,0.4), 0 0 80px rgba(180,120,40,0.25), 0 20px 60px rgba(0,0,0,0.7)",
+            animation: "cm-rise 0.5s cubic-bezier(0.22,1,0.36,1) both",
+          }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -76,7 +80,10 @@ function ChooseSideBanner({
   onChoose: (isWhite: boolean) => void;
 }): JSX.Element {
   return (
-    <ParchmentPanel outerClassName="z-20" innerClassName="gap-5 sm:gap-10 px-6 sm:px-24 py-8 sm:py-16 max-w-[92vw]">
+    <ParchmentPanel
+      outerClassName="z-20"
+      innerClassName="gap-5 sm:gap-10 px-6 sm:px-24 py-8 sm:py-16 max-w-[92vw]"
+    >
       <div className="flex items-center gap-4">
         <span className="text-[18px] sm:text-[30px] text-[#6b4a25]">⚜</span>
         <span
@@ -150,7 +157,10 @@ function ChooseDifficultyBanner({
     { key: "hard", label: "Hard" },
   ];
   return (
-    <ParchmentPanel outerClassName="z-20" innerClassName="gap-5 sm:gap-10 px-6 sm:px-24 py-8 sm:py-16 max-w-[92vw]">
+    <ParchmentPanel
+      outerClassName="z-20"
+      innerClassName="gap-5 sm:gap-10 px-6 sm:px-24 py-8 sm:py-16 max-w-[92vw]"
+    >
       <div className="flex items-center gap-4">
         <span className="text-[18px] sm:text-[30px] text-[#6b4a25]">⚜</span>
         <span
@@ -188,6 +198,83 @@ function ChooseDifficultyBanner({
           </button>
         ))}
       </div>
+    </ParchmentPanel>
+  );
+}
+
+const CONNECTION_TEXT = {
+  loading: "Entering the tavern",
+  waiting_opponent: "Waiting for your opponent",
+  opponent_gone: "Opponent lost connection",
+} as const;
+
+// Covers the board until both players are in: scene loading (both modes), then
+// the opponent's own loading, then a drop mid-game (PvP only).
+function ConnectionBanner({
+  stage,
+}: {
+  stage: keyof typeof CONNECTION_TEXT;
+}): JSX.Element {
+  return (
+    <ParchmentPanel
+      dark
+      outerClassName="z-10"
+      innerClassName="gap-5 px-10 sm:px-16 py-8 sm:py-10 max-w-[92vw]"
+    >
+      <span className="text-[44px] sm:text-[64px] leading-none text-[#d4b483]">
+        ♜
+      </span>
+      <span
+        className="text-[20px] sm:text-[28px] leading-none text-[#d4b483] text-center"
+        style={{ fontWeight: 600, textShadow: "0 1px 0 rgba(0,0,0,0.5)" }}
+      >
+        {CONNECTION_TEXT[stage]}
+        <span className="dot">.</span>
+        <span className="dot">.</span>
+        <span className="dot">.</span>
+      </span>
+      <div className="h-px w-40 sm:w-56 bg-[#c9a84c]/30" />
+      <div className="w-5 h-5 border-2 border-[#c9a84c]/70 border-t-transparent rounded-full animate-spin" />
+      {stage === "opponent_gone"}
+    </ParchmentPanel>
+  );
+}
+
+// The match was dropped before it ever started, so there is no result to show.
+function GameCancelledBanner({
+  reason,
+  onBack,
+}: {
+  reason: string;
+  onBack: () => void;
+}): JSX.Element {
+  return (
+    <ParchmentPanel
+      dark
+      outerClassName="z-10"
+      innerClassName="gap-5 px-10 sm:px-16 py-8 sm:py-10 max-w-[92vw]"
+    >
+      <span
+        className="text-[22px] sm:text-[32px] leading-none text-[#d4b483] text-center"
+        style={{ fontWeight: 700, textShadow: "0 1px 0 rgba(0,0,0,0.5)" }}
+      >
+        Match cancelled
+      </span>
+      <div className="h-px w-40 sm:w-56 bg-[#c9a84c]/30" />
+      <span
+        className="text-[13px] sm:text-[15px] text-[#d4b483]/70 text-center"
+        style={{ fontFamily: "'Exo 2', sans-serif" }}
+      >
+        {reason === "ready_timeout"
+          ? "Your opponent never finished loading the board."
+          : "Your opponent left before the game started."}
+      </span>
+      <TavernButton
+        onClick={onBack}
+        className="px-6 sm:px-10 py-2 text-[15px] sm:text-[20px]"
+      >
+        ← Return
+      </TavernButton>
     </ParchmentPanel>
   );
 }
@@ -237,7 +324,10 @@ function GameOverBanner({
       <div
         className={`h-px w-44 sm:w-64 ${blackWins ? "bg-[#c9a84c]/30" : "bg-[#6b4e2a]/50"}`}
       />
-      <TavernButton onClick={onBack} className="px-6 sm:px-10 py-2 text-[15px] sm:text-[20px]">
+      <TavernButton
+        onClick={onBack}
+        className="px-6 sm:px-10 py-2 text-[15px] sm:text-[20px]"
+      >
         ← Return
       </TavernButton>
     </ParchmentPanel>
@@ -276,7 +366,10 @@ function CheckmateBanner({
           <span className="text-[18px] sm:text-[26px] text-[#6b4a25]">⚜</span>
         </div>
         <div className="h-px w-24 sm:w-32 bg-[#6b4e2a]/50" />
-        <TavernButton onClick={onContinue} className="px-6 sm:px-10 py-1.5 text-[15px] sm:text-[19px]">
+        <TavernButton
+          onClick={onContinue}
+          className="px-6 sm:px-10 py-1.5 text-[15px] sm:text-[19px]"
+        >
           Continue
         </TavernButton>
       </div>
@@ -324,6 +417,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     incomingDrawOffer,
     drawOfferSent,
     notice,
+    connectionStage,
+    gameCancelled,
   } = useChessGame(pvpConfig ?? { mode: "bot" });
 
   const windowRef = useRef<HTMLDivElement>(null);
@@ -383,7 +478,11 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           controlsHidden ? " cursor-none" : ""
         }`}
       >
-        <canvas id="canvas" ref={canvasRef} className="w-full h-full block touch-none" />
+        <canvas
+          id="canvas"
+          ref={canvasRef}
+          className="w-full h-full block touch-none"
+        />
 
         <TavernButton
           onClick={toggleFullscreen}
@@ -414,6 +513,12 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               <ChooseSideBanner onChoose={setPlayerIsWhite} />
             )
           ))}
+
+        {gameCancelled ? (
+          <GameCancelledBanner reason={gameCancelled} onBack={onBack} />
+        ) : (
+          connectionStage && <ConnectionBanner stage={connectionStage} />
+        )}
 
         {checkmatePending && !gameOver && (
           <CheckmateBanner onContinue={playCheckmate} />
@@ -448,7 +553,9 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         )}
 
         {!isPvp && playerIsWhite !== null && !gameOver && !gameEnding && (
-          <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
+          <div
+            className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}
+          >
             {hintPending && (
               <div className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin" />
             )}
@@ -468,7 +575,9 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
         {}
         {isPvp && !gameOver && !gameEnding && (
-          <div className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}>
+          <div
+            className={`absolute top-3 right-3 flex flex-wrap justify-end items-center gap-2 max-w-[calc(100%-1.5rem)] ${fade}`}
+          >
             <button
               onClick={offerDraw}
               disabled={drawOfferSent}
@@ -523,7 +632,8 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               style={{
                 fontFamily: "'Grenze Gotisch', serif",
                 background: "linear-gradient(#6f4d27, #4a3117)",
-                boxShadow: "inset 0 1px 0 rgba(255,220,150,0.25), 0 4px 12px rgba(0,0,0,0.5)",
+                boxShadow:
+                  "inset 0 1px 0 rgba(255,220,150,0.25), 0 4px 12px rgba(0,0,0,0.5)",
               }}
             >
               <span className="text-[15px]">Opponent offers a draw</span>
@@ -558,7 +668,9 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         )}
 
         {cameraMoved && !gameEnding && (
-          <div className={`absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none ${fade}`}>
+          <div
+            className={`absolute bottom-3 left-0 right-0 flex justify-center pointer-events-none ${fade}`}
+          >
             <TavernButton
               onClick={() => {
                 resetCamera();
