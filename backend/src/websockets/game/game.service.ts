@@ -67,10 +67,7 @@ export class GameService {
 
       const updatedGame = await tx.game.update({
         where: { id: gameId },
-        data: {
-          status: 'ACTIVE',
-          startedAt: new Date(),
-        },
+        data: { status: 'ACTIVE' }
       });
 
       this.logger.log(
