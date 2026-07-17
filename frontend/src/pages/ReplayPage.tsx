@@ -19,6 +19,7 @@ export const ReplayPage = () => {
   const navigate = useNavigate();
   const { socket } = useSocket();
   const [replayData, setReplayData] = useState<ReplayData | null>(null);
+  const [replayError, setReplayError] = useState<string | null>(null);
   const [currentMoveIndex, setCurrentMoveIndex] = useState<number>(0);
   const windowRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -71,16 +72,30 @@ export const ReplayPage = () => {
   useEffect(() => {
     if (!socket || !gameId) return;
 
+    const parsedGameId = Number(gameId);
+    if (!Number.isInteger(parsedGameId) || parsedGameId <= 0) {
+      setReplayError("Invalid replay ID");
+      return;
+    }
+
     const onReplayData = (data: ReplayData) => {
+      setReplayError(null);
       setReplayData(data);
       setCurrentMoveIndex(0);
     };
 
+    const onReplayError = (data: { message?: string }) => {
+      setReplayData(null);
+      setReplayError(data.message ?? "Unable to load the replay.");
+    };
+
     socket.on('game.replay_data', onReplayData);
-    socket.emit('game.replay_request', { gameId: Number(gameId) });
+    socket.on('game.replay_error', onReplayError);
+    socket.emit('game.replay_request', { gameId: parsedGameId });
 
     return () => {
       socket.off('game.replay_data', onReplayData);
+      socket.off('game.replay_error', onReplayError);
     };
   }, [socket, gameId]);
 
@@ -110,9 +125,34 @@ export const ReplayPage = () => {
 
       <div ref={windowRef} className={`relative w-full max-w-[80vh] aspect-square rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] bg-[#1a1a1a]${controlsHidden ? " cursor-none" : ""}`}>
         <canvas ref={canvasRef} className="w-full h-full block touch-none" />
-        {!replayData && (
+        {!replayData && !replayError && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-white">
             Loading archive over WebSocket...
+          </div>
+        )}
+
+        {replayError && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/75 p-6 text-center text-white">
+            <div className="max-w-md rounded-2xl border border-white/15 bg-slate-950/90 p-6 shadow-2xl">
+              <h3 className="text-lg font-semibold">Replay Not Available</h3>
+              <p className="mt-3 text-sm text-gray-300">{replayError}</p>
+              <div className="mt-5 flex justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate("/dashboard", { replace: true })}
+                  className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400"
+                >
+                  Back to the dashboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="rounded-lg border border-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-white/10"
+                >
+                  Try again
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
