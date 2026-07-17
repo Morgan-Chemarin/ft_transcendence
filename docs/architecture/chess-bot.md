@@ -5,8 +5,8 @@ end to end: the search algorithm that picks a move, how the Rust engine is built
 and how that engine ends up running inside the browser through WebAssembly and a
 Web Worker.
 
-For everything about *measuring* and *optimising* the engine (tests, benchmarks,
-flamegraphs), see [`chess-bot-benchmarking.md`](./chess-bot-benchmarking.md).
+Measuring and optimising the engine (tests, benchmarks, flamegraphs, optimisation
+log) is covered in **§6 “Tests, Benchmarks & Profiling”** at the bottom of this note.
 
 ---
 
@@ -39,6 +39,31 @@ Two things to keep in mind from the start:
 > **FEN** (Forsyth–Edwards Notation) encodes a whole position in one string.
 > **UCI** move notation encodes a single move as `<from><to>` (+ promotion
 > piece), e.g. `e2e4`, `e7e8q`.
+
+### Why Rust + WASM (the technical choice — to defend in eval)
+
+- **Performance** : a chess engine explores millions of nodes per move (minimax +
+  alpha-beta). Rust compiles to fast native code with **no garbage collector** —
+  essential to search deep (depth ~12) within a few-seconds budget.
+- **WASM to run in the browser** : the bot is **100% client-side**. Rust compiled to
+  WebAssembly runs at near-native speed inside the tab, with no dedicated compute
+  server. The JS↔Rust boundary is deliberately minimal — **a FEN goes in, a UCI move
+  comes out** (only strings cross).
+- **Web Worker** : the search runs on a separate thread so it never freezes the UI
+  (React + the Babylon 3D scene) while the bot is thinking.
+- **Security / trust** : even against the bot, the **server stays authoritative** on
+  move legality. The bot is only a move *generator* the client consults — it can't
+  write a game result.
+
+### Architecture decisions related to the game (settled)
+
+| Question | Decision |
+|---|---|
+| Move validation | **Always server-side** (in-house TS validator, `backend/src/validation-moove/`), including vs the bot. The server is authoritative; the client only renders. |
+| Bot move | The client computes the move via the WASM engine, then **sends it to the server for validation**, exactly like a human move. |
+| Timer | **Server is the source of truth** (times stored on `Game`: `turnStartedAt` + `whiteTimeMs`/`blackTimeMs`), tick broadcast over WebSocket. |
+| Auth | HTTP JWT (access + refresh, refresh hashed in DB), token passed to the WebSocket on connect. |
+| Persisting vs-bot games | **Not persisted** (no human black player → `Game.blackId` is non-nullable). |
 
 ---
 
@@ -292,7 +317,7 @@ fn now_ms() -> f64 { /* std::time::SystemTime */ }
 ```
 
 This split is exactly what lets us run the same engine in the browser **and**
-benchmark it natively (see the benchmarking note).
+benchmark it natively (see §6).
 
 ---
 
@@ -309,19 +334,42 @@ data across a narrow boundary.
 
 ```rust
 // chess-bot/src/lib.rs
+#[wasm_bindgen]
 pub struct ChessEngine { ... }
 
+#[wasm_bindgen]
 impl ChessEngine {
-    pub fn new() -> ChessEngine
-    pub fn find_best_move(fen: &str) -> String   // returns a UCI move
-    pub fn register_position(fen: &str)          // call after EVERY half-move
-    pub fn new_game()                            // reset for a new game
+    // constructor — one engine per game (keeps TT / killers / history between moves)
+    pub fn new() -> Self
+
+    // BLOCKING search: think up to `budget_ms` (0 → default 10s) or `max_depth`,
+    // return the chosen move as a UCI string. This is the normal "bot to move" call.
+    pub fn find_best_move(&mut self, fen: &str, budget_ms: f64, max_depth: u8) -> String
+
+    // COOPERATIVE search: begin_search() primes an iterative-deepening run, then
+    // step() is called repeatedly, each returning a StepResult (uci + depth + score).
+    // Lets the worker yield between depths so it can stream a live "best line / hint"
+    // and stay cancellable without freezing.
+    pub fn begin_search(&mut self, fen: &str, step_budget_ms: f64, max_depth: u8)
+    pub fn step(&mut self) -> StepResult
+
+    // Easy mode: a seeded (reproducible) legal random move instead of a real search.
+    pub fn random_move(&mut self, fen: &str, seed: u32) -> String
+
+    pub fn register_position(&mut self, fen: &str)   // feed threefold-repetition history
+    pub fn new_game(&mut self)                        // reset killers/history, bump TT generation
 }
 ```
 
 `#[wasm_bindgen]` on a `pub fn` exposes it as a JS function. Only simple types
-cross the boundary without serialisation — **strings, ints, bools**. No structs.
+cross the boundary without serialisation — **strings, ints, bools** (and small
+`#[wasm_bindgen]` structs with getters, like `StepResult`). No arbitrary structs.
 That's the whole reason the contract is "FEN in, UCI out".
+
+> **Difficulty is driven from the frontend**, not baked into Rust: the worker
+> passes `max_depth` and `budget_ms` (Easy also routes through `random_move` for
+> the "human-like, beatable" requirement). The engine itself just honours whatever
+> depth/time budget it's given.
 
 ### Building it
 
@@ -423,11 +471,69 @@ Babylon click
 
 ---
 
-## 6. Benchmarking workflow
+## 6. Tests, Benchmarks & Profiling
 
-The Makefile targets described in `chess-bot-benchmarking.md` (`bench-save`,
-`bench-compare`, `baseline`) are not yet wired up. Run the workflow manually
-from `chess-bot/`:
+The operational guide for **measuring** the engine: running the tests, benchmarking
+node counts and NPS, profiling with flamegraphs, and a log of what optimisations
+were tried and kept.
+
+The golden rule for any engine change: **measure it.** A change that *looks* smarter
+but searches more nodes is a regression. Lower nodes for the same depth = better move
+ordering = more cutoffs = a stronger engine for a fixed time budget.
+
+> ⚠️ **Makefile status.** The `make bench-minimax`, `make flamegraph`, `make
+> bench-save`, `make bench-compare`, `make baseline` targets mentioned below (and in
+> `bench_compare.sh`'s own error messages) are **not wired into the root Makefile**.
+> Run the underlying `cargo` commands directly (shown), or add the targets. The
+> `bench_compare.sh` script itself works — it takes **two file paths**, not a branch.
+
+### 6.1 Running the tests
+
+`.cargo/config.toml` forces `wasm32-unknown-unknown` as the build target, so a plain
+native `cargo test` won't work without an explicit override. The chosen path is
+`wasm-pack test --node`, which runs the tests in Node.js — simpler and more stable in
+CI than headless Chrome, and enough here since the tests use no browser APIs.
+
+```bash
+cd chess-bot
+wasm-pack test --node                        # the normal run
+wasm-pack test --node -- --include-ignored   # include the slow/ignored ones
+cargo test --target x86_64-unknown-linux-gnu # fast native loop while developing
+```
+
+Tests live in `src/board/tests.rs` and `src/engine/tests.rs`, using
+`wasm-bindgen-test` (`#[wasm_bindgen_test]` instead of `#[test]`). Very expensive
+cases (e.g. `perft` at high depth) are marked `#[ignore]` so they don't blow up CI
+but can still be run manually.
+
+**What's covered**
+
+| File | What it checks |
+|---|---|
+| `board/tests.rs` | apply/undo moves, king exposure (rook/bishop/knight/pawn), move generation (20 initial moves, stalemate), castling legality & rights, pawn rules, FEN parsing, check-blocking. |
+| `engine/tests.rs` | perft depth 1–4 (20 / 400 / 8 902 / 197 281 nodes), material eval, move selection (grab an undefended piece, avoid bad trades, stalemate contempt, mate score). |
+
+**Worth adding**
+
+- **UCI format guard** — `find_best_move` returns `unwrap_or_default()`, which
+  silently yields `""` on failure. Assert the output matches `[a-h][1-8][a-h][1-8][qrbn]?`.
+- **`new_game` clears repetition history** — register a position twice, `new_game()`,
+  register once more → count back to 1.
+- **Threefold repetition** — register the same FEN three times, verify the engine
+  scores it as a draw rather than playing on.
+- **perft depth 5** as `#[ignore]` (4 865 609 nodes) — gold for validating any
+  move-generation refactor.
+
+### 6.2 Benchmarks (NPS)
+
+Benchmarks run on the **native** target (`x86_64-unknown-linux-gnu`) to measure the
+real CPU cost of the algorithm, independent of the WASM runtime. The headline metric
+is **nodes per second (NPS)** — hardware-relative but directly comparable before/after
+a change on the same machine.
+
+`src/engine/bench.rs` (gated behind `#[cfg(test)]`) times `find_best_move` on a few
+representative positions (quiet `start`, a `middlegame`, an `endgame`) and a `perft`
+sweep. Run it manually from `chess-bot/`:
 
 ```bash
 # 1. Save a baseline before any change
@@ -442,13 +548,83 @@ cargo test bench_find_best_move --profile bench-native \
   | tee bench-results/$(date +%s).txt
 
 # 3. Compare (run from ft_transcendence/)
-./chess-bot/scripts/bench_compare.sh
+./chess-bot/scripts/bench_compare.sh                       # baseline/bench.txt vs latest bench-results/
+./chess-bot/scripts/bench_compare.sh old.txt new.txt       # or two explicit files
 ```
 
-`bench_compare.sh` reads `chess-bot/baseline/bench.txt` and the most recent
-file in `chess-bot/bench-results/` by default; pass explicit paths as
-arguments to compare any two results. Gains and regressions above 5 % are
-highlighted in green / red.
+Sample output:
+
+```
+[bench] start        depth5 :  87ms | 412k nodes | 4735632 nps
+[bench] middlegame   depth5 : 134ms | 891k nodes | 6649253 nps
+[bench] perft d3     :   2ms |   8902 nodes | 4451000 nps
+[bench] perft d4     :  31ms | 197281 nodes | 6363903 nps
+```
+
+`bench_compare.sh` defaults to `chess-bot/baseline/bench.txt` and the most recent
+`chess-bot/bench-results/[0-9]*.txt`; pass two explicit paths to compare any two
+results. Gains/regressions past the threshold (env `GAIN_PCT`/`REGR_PCT`, default 5 %)
+are highlighted green / red.
+
+**Metrics to watch**
+
+| Metric | Meaning | Goal |
+|---|---|---|
+| nodes | total nodes searched | lower |
+| q-nodes | nodes in quiescence search | lower |
+| NPS | nodes per second | higher (raw engine speed) |
+| EBF | effective branching factor | lower (ideal Alpha-Beta ≈ 1.41) |
+| cut% | cutoffs / nodes | higher (>30% is healthy) |
+
+### 6.3 Flamegraphs — finding the hotspot
+
+A flamegraph is an SVG of where CPU time actually goes. The profiler samples the call
+stack ~1000×/second and stacks the samples:
+
+- **X axis** is *not* time — a block's **width** = share of total CPU spent in that
+  function (itself + everything it calls).
+- **Y axis** is stack depth — higher = closer to the code doing real work.
+
+What you hunt for: **wide blocks near the top** — leaves that burn CPU without
+delegating. Profile for ≥10s (fewer samples make the proportions meaningless). A chess
+engine lives in one tight loop (generate moves → evaluate → sort → recurse); the
+flamegraph over a deep search (depth 7–8 on kiwipete = millions of nodes) shows the
+real proportions, and lets you check an optimisation actually *moved* the hotspot
+rather than just exposing the next one.
+
+Functions to keep an eye on:
+
+| Function | Alert threshold | Likely fix |
+|---|---|---|
+| `move_gen::generate_moves` + `push_if_legal` | >50% | bitboards, magic numbers |
+| `is_king_exposed` + `pin_detection` | >20% | incremental legality checks |
+| `move_ordering::move_order_score` + `sort_unstable` | >15% | precomputed scores, MVV-LVA |
+| `evaluator::evaluate` | >10% | simplify or cache the eval |
+| `__memmove` / `memcpy` visible | — | pass `Board` by reference, not value |
+
+### 6.4 Optimisation log — what was tried
+
+A short record so we don't re-litigate the same experiments. Workflow: implement in
+`engine/`, capture a bench, compare against the baseline, keep it if it helps, revert
+and write down why if it doesn't.
+
+**Kept**
+
+- **MVV-LVA ordering in quiescence search** — qsearch generates a lot of nodes; trying
+  the best captures first (victim×10 − attacker) causes more beta cutoffs, pruning
+  whole branches. Clear win on both test positions.
+- **Partial sort ("pick-best") in the main search** — instead of fully sorting the
+  move list (`O(n log n)`), do one `O(n)` scan for the best move, try it, repeat.
+  Alpha-Beta often cuts after move 1–2, so a full sort pays to order moves that are
+  never tried. Win, especially at depth.
+
+**Removed**
+
+- **Static Exchange Evaluation (SEE)** in move ordering — the idea was to push losing
+  captures (SEE < 0) below quiet moves and skip them in qsearch. It showed a large
+  regression (+100% nodes on kiwipete). Either the implementation was incomplete, or
+  the gain only shows up with the TT warmed across a real game. Shelved, not
+  condemned — worth retrying once the rest is stable.
 
 ---
 
@@ -460,12 +636,14 @@ What's still rough today:
   GUI; some of those paths and deps (`chrono`, `serde`, `serde_json`) are still
   in `Cargo.toml` and should be stripped or gated behind
   `#[cfg(not(target_arch = "wasm32"))]`.
-- **Time management disabled** — `timeout` is passed as `0.0`, so the search
-  always runs to `max_depth`. On slow machines this can block the worker for
-  seconds. Reading `wtime`/`btime` and adapting depth is the proper fix.
-- **`register_position` not yet called from the frontend** — repetition
-  detection is wired on the Rust side but the JS side doesn't call it yet.
-- **Hardcoded test FEN** in the click handler instead of the live game state.
+- **`register_position` not yet called from the worker** — repetition detection is
+  wired on the Rust side (`register_position`) but `chess.worker.ts` doesn't call
+  it after each half-move yet, so threefold-repetition draws aren't detected by the
+  bot in-game.
+
+> Time management is now wired: the worker passes `budgetMs` (default 10s) and
+> `maxDepth` into `find_best_move` / `begin_search`, so the search is time-bounded
+> and no longer always runs to `max_depth`.
 
 Bigger wins on the table:
 
@@ -477,5 +655,5 @@ Bigger wins on the table:
   untouched. (This is the planned `ChessGame` refactor.)
 - **Static Exchange Evaluation (SEE)**, **pawn-structure / passed-pawn eval**,
   **mobility eval**, an **opening book**, and **pondering** (thinking on the
-  opponent's clock) are all classic next gains — see the benchmarking note for
-  how to validate each one before keeping it.
+  opponent's clock) are all classic next gains — see §6 for how to validate each
+  one before keeping it.

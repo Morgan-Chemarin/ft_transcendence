@@ -9,10 +9,6 @@ COMPOSE_DEV = docker compose -f docker-compose.dev.yml
 
 all: up
 
-# generate the self-signed TLS certs used by nginx (idempotent)
-certs:
-	./scripts/gen-certs.sh
-
 # start the prod stack (build + run in background)
 up: certs
 	$(COMPOSE) up --build -d
@@ -22,8 +18,6 @@ down:
 	$(COMPOSE) down
 
 # quick restart — keeps volumes (DB) and images
-# rebuild + restart the prod stack without losing data (down then up)
-# usage: after changing code / a Dockerfile, reload without starting from scratch
 re: down up
 
 # remove containers + networks + orphans. Volumes and images are KEPT.
@@ -31,7 +25,6 @@ clean:
 	$(COMPOSE) down -v --remove-orphans
 
 # same as clean, plus removes the images built by this compose file (scoped to this project only)
-# usage: full reset before a clean rebuild (e.g. big Dockerfile/dependency change)
 fclean:
 	$(COMPOSE) down -v --rmi all --remove-orphans
 
@@ -56,16 +49,13 @@ dev-down:
 	$(COMPOSE_DEV) --profile tools down
 
 # rebuild + restart the dev stack without losing data (db/wasm kept)
-# usage: after changing code / a Dockerfile in dev, reload without starting from scratch
 dev-re: dev-down dev
 
 # stop the dev stack AND remove volumes (db + wasm lost)
-# usage: start over with fresh db/wasm, without touching already built images
 dev-clean:
 	$(COMPOSE_DEV) --profile tools down -v --remove-orphans
 
 # total reset: removes volumes (db + wasm) and dev images, then rebuilds and restarts everything (migrations included)
-# usage: unsure about the state of the dev environment, start fresh in a single command
 dev-fclean:
 	$(COMPOSE_DEV) --profile tools down -v --rmi all --remove-orphans
 
@@ -84,6 +74,10 @@ dev-build:
 # ============================================================
 #  Cross-stack / misc
 # ============================================================
+
+# generate the self-signed TLS certs used by nginx (idempotent)
+certs:
+	./scripts/gen-certs.sh
 
 # stop BOTH stacks (dev + prod), keep volumes + images (quick context switch)
 down-all:
@@ -126,7 +120,6 @@ prisma-generate:
 	cd backend && npx prisma generate
 
 check-db:
-	xdg-open http://localhost:5555 >/dev/null 2>&1 &
 	$(COMPOSE_DEV) --profile tools up studio
 
 # apply already created Prisma migrations (run after dev-fclean, db-reset, or in prod after a pull)
@@ -134,9 +127,9 @@ migrate:
 	$(COMPOSE_DEV) exec backend npx prisma migrate deploy
 
 # Seeds a verified test user (test@test.com / Test1234!) so you can log in without
-# going through the email-verification flow. Idempotent — safe to re-run.
+# going through the email-verification flow.
 seed:
-	$(COMPOSE) -f docker-compose.dev.yml exec backend node prisma/seed.js
+	$(COMPOSE_DEV) exec backend node prisma/seed.js
 
 # run when prisma/schema.prisma is modified: creates a new migration.
 migrate-dev:
@@ -146,7 +139,7 @@ migrate-dev:
 db-shell:
 	$(COMPOSE_DEV) exec postgres psql -U user -d transcendence_db
 # In psql:
-# \dt             # -> tables users, games, moves
+# \dt             # -> tables User, Game, RefreshToken, Friendship, Message, Block
 # \dT             # -> enum type "GameStatus"
 # \q              # quit
 
@@ -154,7 +147,7 @@ db-shell:
 db-reset:
 	$(COMPOSE_DEV) exec backend npx prisma migrate reset --force
 
-.PHONY: all up certs down re clean fclean fclean-re build build-% \
-	dev dev-down dev-re dev-clean dev-fclean dev-fclean-re dev-build-% \
-	down-all nuke nuke-hard status logs shell-% \
-	prisma-generate seed migrate migrate-dev db-shell db-reset check-db
+.PHONY: all up certs down re clean fclean fclean-re build \
+	dev dev-down dev-re dev-clean dev-fclean dev-status dev-logs dev-build \
+	down-all nuke nuke-hard status logs \
+	prisma-generate check-db migrate seed migrate-dev db-shell db-reset
