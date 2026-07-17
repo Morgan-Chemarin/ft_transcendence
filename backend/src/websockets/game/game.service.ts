@@ -11,11 +11,7 @@ export class GameService {
   constructor(private prisma: PrismaService) {}
   private disconnectionTimers = new Map<number, NodeJS.Timeout>();
 
-  /*
-    Connection stage: between game_start and the moment both clients have
-    finished loading the 3D scene. A game present in this map has not started
-    yet, so a player leaving is cancelled instead of forfeited.
-  */
+  // Connection stage : now we have game_start but also a "finished loading 3d" from the clients. So a game in map not started yet is cancelled instead of forfeit
   private readyStages = new Map<
     number,
     { expected: Set<number>; ready: Set<number> }
@@ -39,7 +35,8 @@ export class GameService {
         },
       });
 
-      if (updated.count !== 2) { // Race condition 2nd user rollback
+      if (updated.count !== 2) {
+        // Race condition 2nd user rollback
         throw new BadRequestException('One player is already in a game');
       }
 
@@ -107,7 +104,11 @@ export class GameService {
     Opens the connection stage for a freshly created match. onExpire fires if
     the two clients have not both reported their scene loaded in time.
   */
-  openReadyStage(gameId: number, playerIds: number[], onExpire: () => void): void {
+  openReadyStage(
+    gameId: number,
+    playerIds: number[],
+    onExpire: () => void,
+  ): void {
     this.readyStages.set(gameId, {
       expected: new Set(playerIds),
       ready: new Set(),
@@ -159,15 +160,23 @@ export class GameService {
   }
 
   cancelDisconnectTimer(userID: number): void {
-    if (this.disconnectionTimers.has(userID))
-    {
+    if (this.disconnectionTimers.has(userID)) {
       clearTimeout(this.disconnectionTimers.get(userID)!);
       this.disconnectionTimers.delete(userID);
-      this.logger.log(`[WS] Disconnection timer cancelled for the user. ${userID}`);
+      this.logger.log(
+        `[WS] Disconnection timer cancelled for the user. ${userID}`,
+      );
     }
   }
 
-  async handlePlayerDisconnection(userId: number, onForfeit: (res: { gameId: number, winnerId: number, loserId: number }) => void) {
+  async handlePlayerDisconnection(
+    userId: number,
+    onForfeit: (res: {
+      gameId: number;
+      winnerId: number;
+      loserId: number;
+    }) => void,
+  ) {
     const game = await this.prisma.game.findFirst({
       where: {
         result: 'ONGOING',
@@ -175,8 +184,7 @@ export class GameService {
       },
     });
 
-    if (!game)
-      return null;
+    if (!game) return null;
 
     /*
       Still in the connection stage: no move has been played yet, so cancel the
@@ -197,7 +205,9 @@ export class GameService {
     await this.prisma.game.updateMany({
       where: { id: game.id, result: 'ONGOING' },
       data: {
-        ...(isWhite ? { whiteDisconnectedAt: now } : { blackDisconnectedAt: now }),
+        ...(isWhite
+          ? { whiteDisconnectedAt: now }
+          : { blackDisconnectedAt: now }),
       },
     });
 
@@ -324,13 +334,10 @@ export class GameService {
     let newWhiteTime = game.whiteTimeMs;
     let newBlackTime = game.blackTimeMs;
 
-    if (isWhiteTurn)
-      newWhiteTime -= elapsedMs;
-    else
-      newBlackTime -= elapsedMs;
+    if (isWhiteTurn) newWhiteTime -= elapsedMs;
+    else newBlackTime -= elapsedMs;
 
-    if (isWhiteTurn && newWhiteTime <= 0)
-    {
+    if (isWhiteTurn && newWhiteTime <= 0) {
       await this.prisma.game.update({
         where: { id: gameId },
         data: { result: 'BLACK_WIN', whiteTimeMs: 0 },
@@ -340,9 +347,7 @@ export class GameService {
         data: { activity: 'AVAILABLE' },
       });
       return { status: 'timeout', winnerId: game.blackId };
-    }
-    else if (!isWhiteTurn && newBlackTime <= 0)
-    {
+    } else if (!isWhiteTurn && newBlackTime <= 0) {
       await this.prisma.game.update({
         where: { id: gameId },
         data: { result: 'WHITE_WIN', blackTimeMs: 0 },
@@ -394,13 +399,16 @@ export class GameService {
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
-    return { ...response, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime };
+    return {
+      ...response,
+      whiteTimeMs: newWhiteTime,
+      blackTimeMs: newBlackTime,
+    };
   }
 
   async claimTimeout(gameId: number, claimerId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
-    if (!game)
-      throw new BadRequestException('Game not found');
+    if (!game) throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
     if (claimerId !== game.whiteId && claimerId !== game.blackId)
@@ -419,8 +427,8 @@ export class GameService {
         data: { activity: 'AVAILABLE' },
       });
       return { success: true };
-    } 
-    
+    }
+
     if (!isWhiteTurn && game.blackTimeMs - elapsedMs <= 0) {
       await this.prisma.game.update({
         where: { id: gameId },
@@ -438,17 +446,18 @@ export class GameService {
 
   async resignGame(gameId: number, resigningUserId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
-    
-    if (!game)
-      throw new BadRequestException('Game not found');
+
+    if (!game) throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is already over');
 
     if (resigningUserId !== game.whiteId && resigningUserId !== game.blackId)
       throw new BadRequestException('You are not a player in this game');
 
-    const resultColor = resigningUserId === game.whiteId ? 'BLACK_WIN' : 'WHITE_WIN';
-    const winnerId = resigningUserId === game.whiteId ? game.blackId : game.whiteId;
+    const resultColor =
+      resigningUserId === game.whiteId ? 'BLACK_WIN' : 'WHITE_WIN';
+    const winnerId =
+      resigningUserId === game.whiteId ? game.blackId : game.whiteId;
 
     await this.prisma.game.update({
       where: { id: gameId },
@@ -465,9 +474,8 @@ export class GameService {
 
   async acceptDraw(gameId: number, acceptingUserId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
-    
-    if (!game)
-      throw new BadRequestException('Game not found');
+
+    if (!game) throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is already over');
 

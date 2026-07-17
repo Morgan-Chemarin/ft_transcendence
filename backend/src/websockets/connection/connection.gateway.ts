@@ -85,6 +85,7 @@ export class ConnectionGateway
           blackTimeMs: activeGame.blackTimeMs,
           turnStartedAt: activeGame.turnStartedAt,
           activeColor: activeGame.activeColor,
+          inConnectionStage: this.gameService.isInReadyStage(activeGame.id),
         });
         client.broadcast.to(roomId).emit('opponent_reconnected', { userId: userId });
       }
@@ -135,6 +136,19 @@ export class ConnectionGateway
           this.server.in(roomId).socketsLeave(roomId);
           }
         );
+
+        if (res?.cancelled) {
+          // Left during the connection stage: the match is gone, not forfeited.
+          const roomId = `game_${res.gameId}`;
+          this.server.to(roomId).emit('game_cancelled', { reason: 'opponent_left' });
+          this.server.in(roomId).socketsLeave(roomId);
+
+          await this.prisma.user.update({
+            where: { id: userId },
+            data: { status: 'OFFLINE' },
+          });
+          return;
+        }
 
         if (res) {
           const roomId = `game_${res.gameId}`;
