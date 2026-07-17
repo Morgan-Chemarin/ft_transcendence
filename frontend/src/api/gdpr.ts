@@ -7,8 +7,11 @@ export interface GameRecord {
   id: number;
   result: string;
   createdAt: string;
+  moves: string[];
   whiteId?: number | null;
   blackId?: number | null;
+  white?: { username: string } | null;
+  black?: { username: string } | null;
 }
 
 // Type mirrors GdprService.exportData. Keep in sync if the select changes.

@@ -388,8 +388,6 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
   const showNames =
     isPvp && !isFullscreen && playerIsWhite !== null && !!opponentName && !!user;
 
-  // Clocks, split per player and mapped onto our / the opponent's side.
-  // Only meaningful in PvP; activeColor stays null until the game syncs.
   const { whiteTime, blackTime, activeColor } = useGameClock();
   const clockReady = isPvp && playerIsWhite !== null && activeColor !== null;
   const myTime = playerIsWhite ? whiteTime : blackTime;
@@ -424,8 +422,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       >
         <canvas id="canvas" ref={canvasRef} className="w-full h-full block touch-none" />
 
-        {/* Fullscreen has no name bars, so the split clocks live on the right
-            edge (empty letterbox area) and stay visible even when idle. */}
+        {}
         {isFullscreen && clockReady && !gameOver && !gameEnding && (
           <div className="absolute top-1/2 right-3 -translate-y-1/2 z-30 flex flex-col items-end gap-3">
             <div className="flex items-center gap-2">

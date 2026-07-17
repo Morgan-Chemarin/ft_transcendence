@@ -384,4 +384,20 @@ export class GameGateway {
 
     client.to(roomId).emit('draw_declined', { byUserId: client.data.userId });
   }
+
+  @SubscribeMessage('game.replay_request')
+  async handleReplayRequest(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { gameId: number | string },
+  ) {
+    try {
+      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+      const replayData = await this.gameService.getReplayData(gameIdNum);
+
+      client.emit('game.replay_data', replayData);
+    } catch (error) {
+      this.logger.error(`[WS] Replay failed for gameId=${data.gameId}: ${error.message}`);
+      client.emit('error', error.message);
+    }
+  }
 }

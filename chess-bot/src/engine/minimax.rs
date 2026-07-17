@@ -602,6 +602,74 @@ pub fn find_best_move(
     (best_move, best_score)
 }
 
+// To make the bot easier, we don't always play the best move.
+// We score every legal move, then pick one at random, but the better a move is the
+// more likely it gets chosen. The temperature sets how strong that bias is: a low
+// temperature almost always plays the best move, a high one picks weaker moves more
+// often. Even then, a really bad move (like hanging the queen) stays very unlikely,
+// so the easy bot plays weak but sensible moves instead of random blunders.
+pub fn find_move_weighted(
+    board: &mut Board,
+    active_player: Color,
+    depth: u8,
+    temperature: f64,
+    seed: u32,
+    params: &mut SearchParams,
+) -> Option<Move> {
+    let mut move_list = MoveList::new();
+    generate_moves(board, &active_player, &mut move_list, false);
+    let moves = &move_list.moves[..move_list.count];
+    if moves.is_empty() {
+        return None;
+    }
+
+    let opponent = match active_player {
+        Color::White => Color::Black,
+        Color::Black => Color::White,
+    };
+    let original_fifty = params.fifty_count;
+    params.null_move_allowed = true;
+
+    let n = moves.len();
+    let child_depth = depth.max(1) - 1;
+    let mut scores = [0; 256];
+    let mut best = i32::MIN;
+    for (i, &m) in moves.iter().enumerate() {
+        params.fifty_count = update_fifty_count(board, &m, original_fifty);
+        board.apply_move(&m, active_player);
+        let score = minimax(board, child_depth, opponent, i32::MIN, i32::MAX, 0, params);
+        params.fifty_count = original_fifty;
+        board.undo_move(m, active_player);
+        scores[i] = if active_player == Color::White {
+            score
+        } else {
+            -score
+        };
+        best = best.max(scores[i]);
+    }
+
+    let mut weights = [0.0; 256];
+    let mut total = 0.0;
+    for i in 0..n {
+        weights[i] = ((scores[i] as f64 - best as f64) / temperature).exp();
+        total += weights[i];
+    }
+
+    let mut x = seed | 1;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    let r = (x as f64 / u32::MAX as f64) * total;
+    let mut acc = 0.0;
+    for i in 0..n {
+        acc += weights[i];
+        if r <= acc {
+            return Some(moves[i]);
+        }
+    }
+    Some(moves[n - 1])
+}
+
 fn aspiration_search(
     board: &mut Board,
     active_player: Color,

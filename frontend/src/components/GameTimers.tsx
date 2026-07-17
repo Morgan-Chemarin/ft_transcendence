@@ -8,8 +8,7 @@ const formatTime = (ms: number) => {
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 };
 
-// A single clock chip, meant to sit next to a player's name (far right).
-// `active` = it's this player's turn ; `low` styling kicks in under 10s.
+// `active` = it's this player's turn ; red styling kicks in under 10s.
 export const TimerChip: React.FC<{ time: number; active: boolean }> = ({
   time,
   active,

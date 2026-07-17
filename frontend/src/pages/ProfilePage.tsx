@@ -4,6 +4,7 @@ import type { MyData, ProfileFields, UpdateProfileInput } from "../api/gdpr";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { getFriends, type Friend } from "../api/friends";
+import { useNavigate } from "react-router-dom";
 
 // Profile page — Privacy section: human-readable view of personal data (GDPR, right of access)
 // plus an edit form (GDPR Art. 16, rectification).
@@ -130,13 +131,37 @@ function DataView({
   friends: Friend[],
 }): JSX.Element {
   const { user } = data;
+  const navigate = useNavigate();
+  // Match history: finished PvP games only (bot games — where the opponent is
+  // ourselves are excluded).
+  const matches = [
+    ...user.gamesAsWhite.map((g) => ({
+      id: g.id,
+      createdAt: g.createdAt,
+      moves: g.moves.length,
+      opponentId: g.blackId ?? null,
+      opponentName: g.black?.username ?? null,
+      outcome:
+        g.result === "DRAW" ? "Draw" : g.result === "WHITE_WIN" ? "Win" : "Loss",
+      finished: g.result !== "ONGOING",
+    })),
+    ...user.gamesAsBlack.map((g) => ({
+      id: g.id,
+      createdAt: g.createdAt,
+      moves: g.moves.length,
+      opponentId: g.whiteId ?? null,
+      opponentName: g.white?.username ?? null,
+      outcome:
+        g.result === "DRAW" ? "Draw" : g.result === "BLACK_WIN" ? "Win" : "Loss",
+      finished: g.result !== "ONGOING",
+    })),
+  ]
+    .filter((m) => m.finished && m.opponentId !== null && m.opponentId !== user.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  // Unified view of games: merge both relations (white/black) into one list,
-  // sorted most recent first.
-  const games = [
-    ...user.gamesAsWhite.map((g) => ({ ...g, color: "White" as const })),
-    ...user.gamesAsBlack.map((g) => ({ ...g, color: "Black" as const })),
-  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const wins = matches.filter((m) => m.outcome === "Win").length;
+  const losses = matches.filter((m) => m.outcome === "Loss").length;
+  const draws = matches.filter((m) => m.outcome === "Draw").length;
 
   return (
     <>
@@ -171,19 +196,33 @@ function DataView({
         {user.anonymized && <Row label="Status" value="Anonymized account" />}
       </dl>
 
-      <h3 style={subTitleStyle}>Games ({games.length})</h3>
-      {games.length === 0 ? (
-        <p style={{ color: "#aaa", margin: 0 }}>No games recorded.</p>
+      <h3 style={subTitleStyle}>Match history ({matches.length})</h3>
+      {matches.length === 0 ? (
+        <p style={{ color: "#aaa", margin: 0 }}>No games played yet.</p>
       ) : (
-        <ul style={listStyle}>
-          {games.map((g) => (
-            <li key={`${g.color}-${g.id}`} style={itemStyle}>
-              <span>{fmtDate(g.createdAt)}</span>
-              <span>{g.color}</span>
-              <span>{g.result}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div style={{ color: "#aaa", fontSize: 13, marginBottom: 8 }}>
+            {wins}W · {losses}L · {draws}D
+          </div>
+          <ul style={listStyle}>
+            {matches.map((m) => (
+              <li key={m.id} style={matchItemStyle}>
+                <span style={{ color: "#888" }}>{fmtDay(m.createdAt)}</span>
+                <span style={outcomeStyle(m.outcome)}>{m.outcome}</span>
+                <span>vs {m.opponentName ?? "Unknown"}</span>
+                <span style={{ color: "#888" }}>
+                  {Math.ceil(m.moves / 2)} moves
+                </span>
+                <button 
+                  style={replayBtnStyle} 
+                  onClick={() => navigate(`/game/${m.id}/replay`)}
+                >
+                  ▶ Replay
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <p style={{ color: "#666", fontSize: 12, marginBottom: 0 }}>
@@ -274,6 +313,16 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleString("en-GB");
 }
 
+function fmtDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB");
+}
+
+function outcomeStyle(outcome: string): React.CSSProperties {
+  const color =
+    outcome === "Win" ? "#4ade80" : outcome === "Loss" ? "#f87171" : "#9ca3af";
+  return { color, fontWeight: 700, minWidth: 38 };
+}
+
 // Portability (GDPR Art. 20): serialize the already-loaded export and trigger a
 // download. No refetch — we reuse the data the page fetched on mount.
 function downloadJson(data: MyData): void {
@@ -333,13 +382,24 @@ const listStyle: React.CSSProperties = {
   gap: 4,
 };
 
-const itemStyle: React.CSSProperties = {
+const matchItemStyle: React.CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "1fr auto auto",
+  gridTemplateColumns: "auto auto 1fr auto auto",
+  alignItems: "center",
   gap: 12,
   padding: "6px 0",
   borderBottom: "1px solid #2e2e2e",
   fontSize: 14,
+};
+
+const replayBtnStyle: React.CSSProperties = {
+  padding: "3px 10px",
+  borderRadius: 6,
+  border: "1px solid #444",
+  background: "#2a2a2a",
+  color: "#888",
+  fontSize: 12,
+  cursor: "pointer",
 };
 
 const downloadBtnStyle: React.CSSProperties = {
