@@ -42,7 +42,7 @@ export class GameService {
           whiteTimeMs: 600000, // 600 * 1000
           blackTimeMs: 600000,
           activeColor: 'WHITE',
-          turnStartedAt: new Date(),
+          turnStartedAt: new Date(0),
         },
       });
 
@@ -246,7 +246,12 @@ export class GameService {
 
     const now = new Date();
     const isWhiteTurn = game.activeColor === 'WHITE';
-    const elapsedMs = now.getTime() - game.turnStartedAt.getTime();
+    let elapsedMs = 0;
+
+    if (game.moves.length === 0)
+      elapsedMs = 0;
+    else
+      elapsedMs = now.getTime() - game.turnStartedAt.getTime();
 
     let newWhiteTime = game.whiteTimeMs;
     let newBlackTime = game.blackTimeMs;
@@ -291,10 +296,12 @@ export class GameService {
     }
 
     const incrementMS = 3000;
-    if (isWhiteTurn) {
-      newWhiteTime += incrementMS;
-    } else {
-      newBlackTime += incrementMS;
+    if (game.moves.length >= 2)
+    {
+      if (isWhiteTurn)
+        newWhiteTime += incrementMS;
+      else
+        newBlackTime += incrementMS;
     }
 
     let newResult: GameResult = 'ONGOING';
