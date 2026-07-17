@@ -19,6 +19,12 @@ bot alternated between perfect play and catastrophic blunders (hanging its queen
 for nothing). That feels erratic and unnatural — a human beginner plays
 *plausible but imperfect* moves, not random ones.
 
+Cutting the search depth alone doesn't solve it either. A shallow bot isn't weak
+so much as **blind**: it plays confidently into a two-move tactic and drops its
+queen to something it simply never looked at. Both naive knobs produce the same
+failure — occasional catastrophe — just for opposite reasons. Depth stays useful
+as a *secondary* knob (see §3), but it can't be the one that shapes the level.
+
 Goal for this change:
 
 - Replace the "perfect-or-random" behaviour with a **natural, plausible**
@@ -59,16 +65,27 @@ scale as the evaluation.
 
 A move that hangs a piece scores hundreds of centipawns below the best, so its
 `exp((score − best) / T)` weight is tiny *even at a high temperature*. The bot
-therefore drifts toward **mediocre** moves, not **catastrophic** ones. Concretely
-at `T = 120`:
+therefore drifts toward **mediocre** moves, not **catastrophic** ones.
 
-| Move quality vs best | score gap | relative weight |
-|---|---|---|
-| equal | 0 | 1.0 |
-| ~1 pawn worse | −100 | ≈ 0.43 |
-| ~2 pawns worse | −200 | ≈ 0.19 |
-| lost minor piece | −300 | ≈ 0.08 |
-| lost queen | −900 | ≈ 0.0005 |
+The decisive property is that the weight decays **exponentially**, not linearly,
+in the score gap. Weight of a move relative to the best one, at each shipped
+temperature:
+
+| Move quality vs best | score gap | T = 120 (veryEasy) | T = 70 (easy) | T = 25 (medium) |
+|---|---|---|---|---|
+| equal | 0 | 1.0 | 1.0 | 1.0 |
+| ~½ pawn worse | −50 | 0.66 | 0.49 | 0.14 |
+| ~1 pawn worse | −100 | 0.43 | 0.24 | 0.02 |
+| ~2 pawns worse | −200 | 0.19 | 0.06 | 1 / 2 981 |
+| lost minor piece | −300 | 0.08 | 0.01 | 1 / 162 755 |
+| lost rook | −500 | 0.02 | 1 / 1 265 | ~0 |
+| lost queen | −900 | 1 / 1 808 | 1 / 383 518 | ~0 |
+
+Read the easy column: near-best moves stay genuinely in play (a half-pawn
+inaccuracy is picked about half as often as the best move), while hanging the
+queen is ~380 000× less likely. That gap between "hesitates between two decent
+moves" and "never blunders a queen" is the whole design, and it comes from the
+exponential — a linear weighting could not separate the two.
 
 Forced mates (score ~±1 000 000) dominate the sum, so the bot still finds and
 plays them — sampling never makes it miss a mate in 1.
