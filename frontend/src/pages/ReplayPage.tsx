@@ -144,13 +144,6 @@ export const ReplayPage = () => {
                 >
                   Back to the dashboard
                 </button>
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="rounded-lg border border-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-white/10"
-                >
-                  Try again
-                </button>
               </div>
             </div>
           </div>
