@@ -184,14 +184,30 @@ export class GameGateway {
       }
 
       const startPayload = {
-        gameId: game.id,
-        whiteId: requesterId,
-        blackId: accepterId,
-        whiteTimeMs: game.whiteTimeMs,
-        blackTimeMs: game.blackTimeMs,
-        turnStartedAt: game.turnStartedAt,
-        activeColor: game.activeColor,
+        gameId: updatedGame.id,
+        whiteId: updatedGame.whiteId,
+        blackId: updatedGame.blackId,
+        whiteTimeMs: updatedGame.whiteTimeMs,
+        blackTimeMs: updatedGame.blackTimeMs,
+        turnStartedAt: updatedGame.turnStartedAt,
+        activeColor: updatedGame.activeColor,
       };
+
+      // Connection stage: both clients load their 3D scene and answer with
+      // game.ready. Open it before game_start so a very fast client cannot beat
+      // the stage into existence and get its game.ready ignored.
+      this.gameService.openReadyStage(
+        updatedGame.id,
+        [updatedGame.whiteId, updatedGame.blackId],
+        () => {
+          void this.gameService.cancelMatch(updatedGame.id).then(() => {
+            this.server
+              .to(roomId)
+              .emit('game_cancelled', { reason: 'ready_timeout' });
+            this.server.in(roomId).socketsLeave(roomId);
+          });
+        },
+      );
 
       this.server.to(roomId).emit('game_start', startPayload);
     } catch (error) {
@@ -250,7 +266,7 @@ export class GameGateway {
       client.emit('game_created', { gameId: game.id, fen: game.fen[0] });
     } catch (error) {
       this.logger.error(
-        `[WS] Failed to create bot game for userId=${client.data?.userId}`,
+        `[WS] Failed to create bot game for userId=${client.data?.user?.id}`,
         error instanceof Error ? error.stack : String(error),
       );
       client.emit(
@@ -284,64 +300,49 @@ export class GameGateway {
     const userId = Number(client.data.user.id);
     const state = await this.gameService.getReconnectState(gameId, userId);
     if (!state) {
-      // Finished game, not a player, or bot game: no access to this game view.
-      client.emit('game_unavailable', { gameId });
+      /*
+        A game that is over or cancelled must never be re-joined: staying silent
+        here leaves a client that refreshed the end screen waiting forever for an
+        opponent who is never coming. Answer with the ending instead.
+      */
+      const closed = await this.gameService.getClosedGameInfo(gameId, userId);
+      if (!closed) return;
+      if (closed.status === 'gone') {
+        client.emit('game_cancelled', { reason: 'game_gone' });
+      } else {
+        client.emit('game_over', {
+          reason: closed.isDraw ? 'draw' : 'game_finished',
+          winnerId: closed.winnerId,
+        });
+      }
       return;
     }
     this.gameService.cancelDisconnectTimer(userId);
     const roomId = `game_${gameId}`;
     client.join(roomId);
-    client.emit('game_reconnected', state);
+    // inConnectionStage tells a reconnecting client whether game_ready is still
+    // coming, or whether the game already started while it was away.
+    client.emit('game_reconnected', {
+      ...state,
+      inConnectionStage: this.gameService.isInReadyStage(gameId),
+      readyMsLeft: this.gameService.readyMsLeft(gameId),
+    });
     // Tell the opponent we are back (the on-connect auto-reconnect was removed).
     client.broadcast.to(roomId).emit('opponent_reconnected', { userId });
   }
 
-  @SubscribeMessage('presence_game')
-  async handlePresence(
+  // connection stage: Client reports its 3D scene loaded. Once both sides answered, the game starts.
+  @SubscribeMessage('game.ready')
+  handleGameReady(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { gameId: number | string | null },
+    @MessageBody() data: { gameId: number | string },
   ) {
-    const userId = Number(client.data.userId);
-    if (!userId) return;
-    const viewing =
-      data?.gameId == null
-        ? null
-        : typeof data.gameId === 'string'
-          ? parseInt(data.gameId, 10)
-          : data.gameId;
+    const gameId =
+      typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+    const userId = Number(client.data.user.id);
 
-    const ongoing = await this.gameService.findOngoingPvpGame(userId);
-    if (!ongoing) return;
-
-    const roomId = `game_${ongoing.id}`;
-
-    if (viewing === ongoing.id) {
-      // On the game page: back in. game.sync restores the board.
-      this.gameService.cancelDisconnectTimer(userId);
-      return;
-    }
-
-    // Not on the game page → disconnected. Start the grace timer once.
-    if (this.gameService.hasDisconnectTimer(userId)) return;
-
-    const res = await this.gameService.handlePlayerDisconnection(
-      userId,
-      (forfeit) => {
-        const room = `game_${forfeit.gameId}`;
-        this.server.to(room).emit('game_over', {
-          reason: 'opponent_disconnected_timeout',
-          winnerId: forfeit.winnerId,
-          loserId: forfeit.loserId,
-        });
-        this.server.in(room).socketsLeave(room);
-      },
-    );
-    if (res) {
-      client.leave(roomId);
-      this.server.to(roomId).emit('opponent_disconnected', {
-        userId,
-        timeout: 30,
-      });
+    if (this.gameService.markReady(gameId, userId) === 'both') {
+      this.server.to(`game_${gameId}`).emit('game_ready');
     }
   }
 
@@ -378,7 +379,7 @@ export class GameGateway {
       }
     } catch (error) {
       this.logger.warn(
-        `[WS] Invalid move attempt by userId=${client.data?.userId} in gameId=${data.gameId}: ${error.message}`,
+        `[WS] Invalid move attempt by userId=${client.data?.user?.id} in gameId=${data.gameId}: ${error.message}`,
       );
       client.emit('move_rejected', { reason: error.message });
     }
@@ -399,21 +400,11 @@ export class GameGateway {
       this.server.to(`game_${gameId}`).emit('board_rewind', response);
     } catch (error) {
       this.logger.warn(
-        `[WS] Undo failed by userId=${client.data?.userId} in gameId=${data.gameId}: ${error.message}`,
+        `[WS] Undo failed by userId=${client.data?.user?.id} in gameId=${data.gameId}: ${error.message}`,
       );
       client.emit('move_rejected', { reason: error.message });
     }
   }
-
-  @SubscribeMessage('decline_game')
-  async handleDecline(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { requesterId: number },
-  ) {
-    const declinerId = client.data.userId;
-    const requesterSocketIds = this.presenceService.getSocketIds(payload.requesterId);
-
-    this.logger.log(`[WS] User ${declinerId} declined invitation from ${payload.requesterId}`);
 
   @SubscribeMessage('claim_timeout')
   async handleClaimTimeout(

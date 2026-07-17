@@ -1,9 +1,13 @@
 import type { Friend } from "../../../api/friends";
 
+type IncomingInvite = { fromUserId: number };
+
 type FriendsListProps = {
   friends: Friend[];
   loading?: boolean;
   error?: string | null;
+
+  invitingFriendId?: number | null;
 
   onOpenChat?: (friendId: number) => void;
   onRemove?: (friendId: number) => void;
@@ -19,6 +23,9 @@ export function FriendsList({
   error = null,
   onOpenChat,
   onRemove,
+  incomingInvite,
+  onAcceptInvite,
+  onDeclineInvite,
 }: FriendsListProps): JSX.Element {
   if (loading) {
     return <p className="text-gray-400">Chargement...</p>;

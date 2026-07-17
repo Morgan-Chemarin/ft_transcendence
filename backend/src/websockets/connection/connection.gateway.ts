@@ -93,6 +93,8 @@ export class ConnectionGateway
           blackTimeMs: activeGame.blackTimeMs,
           turnStartedAt: activeGame.turnStartedAt,
           activeColor: activeGame.activeColor,
+          inConnectionStage: this.gameService.isInReadyStage(activeGame.id),
+          readyMsLeft: this.gameService.readyMsLeft(activeGame.id),
         });
         client.broadcast.to(roomId).emit('opponent_reconnected', { userId: client.data.user.id });
       }
@@ -147,34 +149,59 @@ export class ConnectionGateway
         select: { activity: true },
       });
 
-      if (user?.activity === 'IN_GAME')
-      {
-        const res = await this.gameService.handlePlayerDisconnection(userId, (forfeitResult) => {
-          const roomId = `game_${forfeitResult.gameId}`;
-          this.server.to(roomId).emit('game_over', {
-            reason: 'opponent_disconnected_timeout',
-            winnerId: forfeitResult.winnerId,
-            loserId: forfeitResult.loserId,
-          });
-          this.server.in(roomId).socketsLeave(roomId);
-          }
+      if (user?.activity === 'IN_GAME') {
+        const res = await this.gameService.handlePlayerDisconnection(
+          userId,
+          (forfeitResult) => {
+            const roomId = `game_${forfeitResult.gameId}`;
+            this.server.to(roomId).emit('game_over', {
+              reason: 'opponent_disconnected_timeout',
+              winnerId: forfeitResult.winnerId,
+              loserId: forfeitResult.loserId,
+            });
+            this.server.in(roomId).socketsLeave(roomId);
+          },
+          (cancelResult) => {
+            const roomId = `game_${cancelResult.gameId}`;
+            this.server
+              .to(roomId)
+              .emit('game_cancelled', { reason: 'opponent_left' });
+            this.server.in(roomId).socketsLeave(roomId);
+          },
         );
+
+        if (res?.cancelled) {
+          // Left during the connection stage: the match is gone, not forfeited.
+          const roomId = `game_${res.gameId}`;
+          this.server
+            .to(roomId)
+            .emit('game_cancelled', { reason: 'opponent_left' });
+          this.server.in(roomId).socketsLeave(roomId);
+
+          await this.prisma.user.update({
+            where: { id: userId },
+            data: { status: 'OFFLINE' },
+          });
+          return;
+        }
 
         if (res) {
           const roomId = `game_${res.gameId}`;
-            this.server.to(roomId).emit('opponent_disconnected', {
-              userId: userId,
-              timeout: 30
-            });
+          // outcome tells the client what the countdown actually ends in.
+          this.server.to(roomId).emit('opponent_disconnected', {
+            userId: userId,
+            timeout: 30,
+            outcome: res.outcome,
+          });
 
           await this.prisma.user.update({
-             where: { id: userId },
-              data: { status: 'OFFLINE' },
-            });
+            where: { id: userId },
+            data: { status: 'OFFLINE' },
+          });
           return;
         }
       }
-      
+
       await this.prisma.user.update({
         where: { id: userId },
         data: { status: 'OFFLINE', activity: 'AVAILABLE' },
