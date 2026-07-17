@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AvatarService } from './avatar.service';
+import { Public } from '../../common/decorators/public-decorator';
 import { join } from 'path';
 import type { Response } from 'express';
 import { existsSync } from 'fs';
@@ -21,6 +22,7 @@ import { existsSync } from 'fs';
 export class AvatarController {
   constructor(private avatarService: AvatarService) {}
 
+  @Public()
   @Get(':id/avatar')
   async getAvatar(@Param('id') id: string, @Res() res: Response) {
     const user = await this.avatarService.getAvatar(Number(id));

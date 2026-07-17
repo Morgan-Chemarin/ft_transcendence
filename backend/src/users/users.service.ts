@@ -23,7 +23,6 @@ export class UsersService {
         id: true,
         email: true,
         username: true,
-        anonymized: true,
         avatarUrl: true,
         status: true,
         createdAt: true,
@@ -98,7 +97,6 @@ export class UsersService {
           username: true,
           email: true,
           avatarUrl: true,
-          anonymized: true,
           status: true,
         },
       });

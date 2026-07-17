@@ -9,7 +9,6 @@ import {
   Vector3,
   StandardMaterial,
   Color3,
-  Color4,
   Mesh,
   Sprite,
   SpriteManager,
@@ -438,6 +437,8 @@ function setupRenderLoop(engine: Engine, scene: Scene, onResize: () => void): ()
 const pieceImg = (isWhite: boolean, type: string): string =>
   `/pieces2d/${isWhite ? "w" : "b"}${type}.png`;
 
+const CHECK_IMG = "/pieces2d/wK_inCheck.png";
+
 function fileToX(file: number): number {
   return 0.98 + (file - 1) * 1.0;
 }
@@ -463,6 +464,17 @@ function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
     return m;
   };
 
+  // Dedicated manager for the "king in check" texture (shared by both kings).
+  const checkManager = (): SpriteManager => {
+    let m = managers.get("inCheck");
+    if (!m) {
+      m = new SpriteManager("sm_inCheck", CHECK_IMG, 4, 100, scene);
+      m.isPickable = false;
+      managers.set("inCheck", m);
+    }
+    return m;
+  };
+
   const clearSprites = () => {
     for (const s of sprites.values()) s.dispose();
     sprites.clear();
@@ -475,7 +487,8 @@ function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
     for (const [sq, root] of pieceMap) {
       const meta = root.metadata as { isWhite: boolean; type: string } | undefined;
       if (!meta) continue;
-      const s = new Sprite(`sp_${sq}`, managerFor(meta.isWhite, meta.type));
+      const manager = sq === checkedSq ? checkManager() : managerFor(meta.isWhite, meta.type);
+      const s = new Sprite(`sp_${sq}`, manager);
       s.width = 0.9;
       s.height = 0.9;
       s.position = new Vector3(
@@ -484,7 +497,6 @@ function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
         rankToZ(parseInt(sq[1])),
       );
       s.isPickable = false;
-      if (sq === checkedSq) s.color = new Color4(1, 0.4, 0.4, 1);
       sprites.set(sq, s);
     }
   };
@@ -496,14 +508,10 @@ function createSpriteLayer(scene: Scene, pieceMap: Map<string, Mesh>) {
     syncSprites();
   };
 
-  // Remember the king in check so its sprite stays red across sprite rebuilds.
+  // Remember the king in check and rebuild so its sprite swaps to the check texture.
   const setCheckedSquare = (sq: string | null) => {
     checkedSq = sq;
-    for (const sprite of sprites.values()) sprite.color = new Color4(1, 1, 1, 1);
-    if (sq) {
-      const s = sprites.get(sq);
-      if (s) s.color = new Color4(1, 0.4, 0.4, 1);
-    }
+    syncSprites();
   };
 
   const dispose = () => {
@@ -530,6 +538,9 @@ export type ChessInit = {
   setCheckedSquare: (sq: string | null) => void;
   // Wipe every piece and recreate the position from a { square: pieceCode } map.
   rebuildFromBoard: (board: Record<string, string>) => Promise<void>;
+  // Move the board to a target position by only touching squares that changed,
+  // reusing existing meshes instead of reloading every model (no flash).
+  reconcileFromBoard: (board: Record<string, string>) => Promise<void>;
   cleanup: () => void;
 };
 
@@ -586,6 +597,58 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     if (!scene.isDisposed) sprites.syncSprites();
   };
 
+  // The current piece code (e.g. "N" white knight, "q" black queen) of a mesh.
+  const codeOf = (m: Mesh): string => {
+    const meta = m.metadata as { isWhite: boolean; type: string };
+    return meta.isWhite ? meta.type : meta.type.toLowerCase();
+  };
+
+  const reconcileFromBoard = async (board: Record<string, string>): Promise<void> => {
+    // 1. Keep every square that already holds the right piece; detach the rest
+    //    into a pool of reusable meshes grouped by piece code.
+    const freeByCode = new Map<string, Mesh[]>();
+    for (const [sq, mesh] of [...pieceMap.entries()]) {
+      if (board[sq] === codeOf(mesh)) continue;
+      pieceMap.delete(sq);
+      const code = codeOf(mesh);
+      const pool = freeByCode.get(code);
+      if (pool) pool.push(mesh);
+      else freeByCode.set(code, [mesh]);
+    }
+
+    // 2. Fill squares that need a piece, reusing a pooled mesh when possible.
+    const toLoad: [string, string][] = [];
+    for (const [sq, code] of Object.entries(board)) {
+      if (pieceMap.has(sq)) continue;
+      const mesh = freeByCode.get(code)?.pop();
+      if (mesh) {
+        mesh.position = new Vector3(sq.charCodeAt(0) - 96, mesh.position.y, parseInt(sq[1]));
+        mesh.name = `piece_${sq}`;
+        mesh.setEnabled(!currentIs2D);
+        pieceMap.set(sq, mesh);
+      } else {
+        toLoad.push([sq, code]);
+      }
+    }
+
+    // 3. Dispose meshes left unused (captured pieces).
+    for (const pool of freeByCode.values())
+      for (const mesh of pool) mesh.dispose();
+
+    // 4. Load only the pieces that had no reusable mesh (e.g. promotions).
+    await Promise.all(
+      toLoad.map(async ([sq, code]) => {
+        const { root, yOffset } = await loadPiece(sq, code, scene);
+        if (scene.isDisposed) { root.dispose(); return; }
+        root.position = new Vector3(sq.charCodeAt(0) - 96, yOffset, parseInt(sq[1]));
+        root.setEnabled(!currentIs2D);
+        pieceMap.set(sq, root);
+      }),
+    );
+
+    if (!scene.isDisposed) sprites.syncSprites();
+  };
+
   return {
     pieceMap,
     scene,
@@ -595,6 +658,7 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
     syncSprites: sprites.syncSprites,
     setCheckedSquare: sprites.setCheckedSquare,
     rebuildFromBoard,
+    reconcileFromBoard,
     cleanup: () => {
       cleanupMove();
       cleanupRender();

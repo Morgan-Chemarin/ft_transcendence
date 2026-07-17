@@ -25,7 +25,6 @@ generator client {
 // if we add a field to this struct, the table will have one more column
 //
 // ? makes the field nullable : for ex, a game with a whiteId non null but a blackid null => white was a player, and black was the bot
-// for anonymisation and RGPD, we want to prepare ou tables to be nullable without deletion
 //
 // using @unique : the db would reject any INSERT or UPDATE which would produce a doublon on that field (2 users cant have same mail)
 // The error would be P2002 and catchable in our service
@@ -44,7 +43,6 @@ enum Status {
 
 enum Activity {
   AVAILABLE
-  // IDLE
   IN_QUEUE
   IN_GAME
 }
@@ -52,33 +50,21 @@ enum Activity {
 model User {
   id            Int      @id @default(autoincrement())
   username      String   @unique
-  email         String?  @unique // nullable : we do not delete our user, we anonymize it if requested : so email field must be nullable
+  email         String   @unique
   passwordHash  String?
   googleId      String?  @unique
   emailVerified Boolean  @default(false)
-  anonymized    Boolean  @default(false) // RGPD : we anonymize games and a all user if requested
   createdAt     DateTime @default(now())
   avatarUrl     String   @default("default_avatar.png")
   status        Status   @default(OFFLINE) // ONLINE, OFFLINE
 
   activity Activity @default(AVAILABLE) // AVAILABLE, IN_QUEUE, IN_GAME
 
-  // gdprConsentAt    DateTime? // DateTime? → timestamp nullable (null = utilisateur pas encore passé par la Privacy Policy)
-  // gdprConsentAt is optional for RGPD module
-
   // Ces lignes ne créent PAS de colonnes en base
   // Elles déclarent des relations virtuelles : Prisma les utilise pour générer
   // des méthodes include/select mais elles n'existent pas dans le SQL
   gamesAsWhite Game[] @relation("WhitePlayer")
   gamesAsBlack Game[] @relation("BlackPlayer")
-  // We want gameAsBlack and gameAsWhite to anonymize easily all games of a user requesting to be forgoten
-
-  // To discuss with mchemari and mvachon to anticipate game stats/ history and gamification
-  // sentMessages  Message[]         @relation("Sender")
-  // friendsSent   Friendship[]      @relation("Requester")
-  // friendsRecv   Friendship[]      @relation("Receiver")
-  // eloHistory    EloHistory[]
-  // achievements  UserAchievement[]
 
   refreshTokens      RefreshToken[]
   verificationTokens VerificationToken[]
@@ -104,17 +90,11 @@ model RefreshToken {
   // This ID link with our User id
   userId Int
 
-  // @relation(fields: [userId], references: [id])
-  //   "userId dans cette table fait référence à id dans User"
-  // onDelete: Cascade
-  //   si le User est supprimé, tous ses RefreshTokens sont supprimés automatiquement
-  //   sans ça, la suppression d'un User échouerait (violation de contrainte de clé étrangère)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   expiresAt DateTime
 
-  // accelerates user-based search/deletion
   @@index([userId])
 }
 
@@ -132,7 +112,6 @@ model VerificationToken {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// A cancelled game is deleted (deleteMany), never stored, so no CANCELED value here
 enum GameResult {
   ONGOING
   WHITE_WIN
@@ -160,7 +139,6 @@ model Game {
   // Since we have two keys pointing to User, Prisma must name it to not confuse : one point to a first User "Whiteplayer" the other to antoher User "Blackplayer"
   // it must match in our model the field whiteid and in User the filed id
   // Since we decided to not send any data to the back in case of a game vs a bot, we don't need to nullable any field
-  // if a user ask for deletion, all it's user fields switch to null and it keeps it's id, and it's username is renamed anonymized_user_<id>
   whiteId Int
   white   User @relation("WhitePlayer", fields: [whiteId], references: [id])
   blackId Int
@@ -172,8 +150,6 @@ model Game {
   fen   String[]
   // each turn we ask our back to validate a move, sent as UCI protocal "e2e4" we can store it too, but it's optional (for game analysis maybe ?)
   moves String[]
-  // timeControl Int? -> blitz, classical ...
-  // durationSecs Int?
 
   // Timings
   initialTimeSecs Int // Match duration
@@ -194,7 +170,6 @@ model Game {
   updatedAt DateTime @updatedAt
 }
 
-// to preshot the friend feature in user management
 model Friendship {
   id Int @id @default(autoincrement())
 

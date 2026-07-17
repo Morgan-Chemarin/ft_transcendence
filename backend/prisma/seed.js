@@ -38,7 +38,7 @@ async function main() {
     const created = await prisma.user.upsert({
       where: { email: user.email },
     // Re-assert the dev-friendly state in case a previous run changed it.
-      update: { passwordHash, emailVerified: true, anonymized: false },
+      update: { passwordHash, emailVerified: true },
       create: {
         username: user.username,
         email: user.email,

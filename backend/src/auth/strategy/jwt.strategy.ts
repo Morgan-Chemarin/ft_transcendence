@@ -29,8 +29,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       where: { id: payload.sub },
     });
 
-    if (!user || user.anonymized) {
-      throw new UnauthorizedException('User no longer exists or is anonymized');
+    if (!user) {
+      throw new UnauthorizedException('User no longer exists');
     }
 
     // Whatever is returned here will be attached to the REQUEST object

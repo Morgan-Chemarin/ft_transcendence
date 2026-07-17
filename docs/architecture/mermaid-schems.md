@@ -1,8 +1,4 @@
-# Architecture ft_transcendence — Chess
-
-> Diagrammes Mermaid — rendus sur GitHub, VS Code (extension Mermaid), ou mermaid.live
-
----
+# Schémas Mermaid — ft_transcendence (Chess)
 
 ## 1. Architecture globale
 
@@ -15,7 +11,7 @@ graph TB
             SocketClient["Socket.io Client"]
             Worker["Web Worker"]
             subgraph Worker
-                WASM["chess-wasm\n(Rust/Minimax)"]
+                WASM["chess-bot\n(Rust/Minimax)"]
             end
         end
         subgraph Canvas["Canvas 3D"]
@@ -32,9 +28,10 @@ graph TB
     end
 
     subgraph DB["🗄️ Database (PostgreSQL)"]
-        Users["Users"]
-        Games["Games"]
-        Moves["Moves"]
+        Users["User"]
+        Games["Game\n(fen[] / moves[])"]
+        Tokens["RefreshToken\nVerificationToken"]
+        Social["Friendship\nMessage · Block"]
     end
 
     UI <--> GameCtx
@@ -45,7 +42,7 @@ graph TB
     REST <-->|"HTTP/REST"| AuthSvc
     Gateway --> GameSvc
     GameSvc --> Prisma
-    Prisma --> Users & Games & Moves
+    Prisma --> Users & Games & Tokens & Social
 ```
 
 ---
@@ -67,9 +64,9 @@ sequenceDiagram
     React->>WS: emit("move", { gameId, from, to, fen })
     WS->>NestWS: move event
     NestWS->>GameSvc: validateMove(gameId, move)
-    GameSvc->>GameSvc: vérifier règles échecs\n(lib externe ou logique interne)
+    GameSvc->>GameSvc: valider le coup\n(validateur TS maison, validation-moove/)
     alt Coup valide
-        GameSvc->>DB: saveMove(gameId, move, newFen)
+        GameSvc->>DB: append fen[] / moves[]
         GameSvc-->>NestWS: { ok, newFen, nextTurn }
         NestWS-->>WS: broadcast("board_update", newFen)
         WS-->>React: update state
@@ -89,15 +86,15 @@ sequenceDiagram
     participant NestWS as NestJS Gateway
     participant React as React (GameCtx)
     participant Worker as Web Worker
-    participant WASM as chess-wasm (Rust)
+    participant WASM as chess-bot (Rust)
 
     NestWS-->>React: board_update(fen)\nc'est le tour du bot
-    React->>Worker: postMessage({ fen, depth })
+    React->>Worker: postMessage({ fen, budgetMs, maxDepth })
     Note over Worker,WASM: Thread séparé,\nne bloque pas l'UI
-    Worker->>WASM: best_move(fen, depth)
-    WASM-->>Worker: { from, to, score }
-    Worker-->>React: onmessage({ from, to })
-    React->>React: emit("move", { from, to, fen })
+    Worker->>WASM: find_best_move(fen, budgetMs, maxDepth)
+    WASM-->>Worker: "e2e4" (coup UCI, string)
+    Worker-->>React: onmessage({ move })
+    React->>React: emit("move", { move, fen })
     Note over React: Même flux que joueur humain\n→ validé côté serveur
 ```
 
@@ -111,34 +108,57 @@ erDiagram
         int id PK
         string username
         string email
-        string passwordHash
-        datetime createdAt
+        string passwordHash "nullable (comptes OAuth Google)"
+        string googleId "nullable"
+        bool emailVerified
+        string avatarUrl
+        enum status "ONLINE|OFFLINE"
+        enum activity "AVAILABLE|IN_QUEUE|IN_GAME"
     }
     GAME {
         int id PK
-        int playerWhiteId FK
-        int playerBlackId FK
-        string status
-        string currentFen
-        datetime startedAt
-        datetime endedAt
-        string winner
+        int whiteId FK
+        int blackId FK
+        enum result "ONGOING|WHITE_WIN|BLACK_WIN|DRAW"
+        stringarray fen "un FEN par demi-coup (replay complet)"
+        stringarray moves "un coup UCI par demi-coup"
+        enum status "ACTIVE|*_DISCONNECTED|ABANDONED|FINISHED"
     }
-    MOVE {
+    REFRESHTOKEN {
         int id PK
-        int gameId FK
-        int playerId FK
-        string from
-        string to
-        string fen
-        int moveNumber
-        datetime playedAt
+        string tokenHash "on stocke le HASH, jamais le token"
+        int userId FK
+        datetime expiresAt
+    }
+    VERIFICATIONTOKEN {
+        enum type "ACCOUNT_VALIDATION|PASSWORD_RESET"
+        string tokenHash
+        datetime expiresAt
+        int userId FK
+    }
+    FRIENDSHIP {
+        int friend1Id FK
+        int friend2Id FK
+        int requesterId FK
+        string status "pending|accepted"
+    }
+    MESSAGE {
+        int senderId FK
+        int recipientId FK
+        string content
+        datetime readAt "null tant que non lu"
+    }
+    BLOCK {
+        int blockerId FK
+        int blockedId FK
     }
 
-    USER ||--o{ GAME : "joue (blanc)"
-    USER ||--o{ GAME : "joue (noir)"
-    GAME ||--o{ MOVE : "contient"
-    USER ||--o{ MOVE : "joue"
+    USER ||--o{ GAME : "joue (blanc/noir)"
+    USER ||--o{ REFRESHTOKEN : "possède"
+    USER ||--o{ VERIFICATIONTOKEN : "possède"
+    USER ||--o{ FRIENDSHIP : "ami"
+    USER ||--o{ MESSAGE : "envoie/reçoit"
+    USER ||--o{ BLOCK : "bloque"
 ```
 
 ---
@@ -154,24 +174,13 @@ graph LR
     end
 
     subgraph WorkerThread["Web Worker Thread"]
-        WASM["chess-wasm\n(Rust Minimax)"]
+        WASM["chess-bot\n(Rust Minimax)"]
     end
 
     Bab -->|"click event\n(from, to)"| State
-    State -->|"postMessage(fen, depth)"| WASM
-    WASM -->|"onmessage(bestMove)"| State
+    State -->|"postMessage(fen, budgetMs, maxDepth)"| WASM
+    WASM -->|"onmessage(uci move)"| State
     State -->|"emit move"| WS
     WS -->|"board_update(newFen)"| State
     State -->|"renderFen()"| Bab
 ```
-
----
-
-## Points ouverts à trancher
-
-| Question | Options | Impact |
-|---|---|---|
-| Validation côté serveur | Lib TS (`chess.js`) ou re-parser le WASM | Détermine si le WASM tourne aussi côté NestJS |
-| Vue du bot | Client décide du coup (WASM) → envoie au serveur | Serveur doit re-valider |
-| Timer | Géré côté serveur (source de vérité) | Emit `tick` via WebSocket |
-| Auth | JWT HTTP + token passé au WebSocket à la connexion | Jessy |

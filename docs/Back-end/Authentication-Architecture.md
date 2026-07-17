@@ -28,7 +28,7 @@
 
 * Extracts the JWT from the request.
 * Verifies that the token is valid and authentic.
-* If valid, checks the database to confirm the user still exists and has not been anonymized.
+* If valid, checks the database to confirm the user still exists.
 * Returns only the safe user information needed by the application.
 
 ---

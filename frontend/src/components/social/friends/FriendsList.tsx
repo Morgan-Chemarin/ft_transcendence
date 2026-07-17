@@ -7,6 +7,10 @@ type FriendsListProps = {
 
   onOpenChat?: (friendId: number) => void;
   onRemove?: (friendId: number) => void;
+
+  incomingInvite?: IncomingInvite | null;
+  onAcceptInvite?: (fromUserId: number) => void;
+  onDeclineInvite?: (fromUserId: number) => void;
 };
 
 export function FriendsList({
@@ -30,7 +34,31 @@ export function FriendsList({
 
   return (
     <div className="flex flex-col gap-3">
-      
+      {incomingInvite && (
+        <div className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 p-3">
+          <p className="text-sm text-emerald-200">
+            <span className="font-semibold">{incomingInvite.fromUserId}</span>{" "}
+            vous propose une partie.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={() => onAcceptInvite?.(incomingInvite.fromUserId)}
+              className="rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-400"
+            >
+              Accepter
+            </button>
+            <button
+              type="button"
+              onClick={() => onDeclineInvite?.(incomingInvite.fromUserId)}
+              className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+            >
+              Refuser
+            </button>
+          </div>
+        </div>
+      )}
+
       {friends.length === 0 ? (
         <p className="text-gray-400">Aucun ami pour le moment.</p>
       ) : (
