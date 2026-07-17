@@ -8,7 +8,7 @@ import ChessWorker from "../webworker/chess.worker?worker";
 import type { Mesh } from "@babylonjs/core";
 import { Color3, StandardMaterial } from "@babylonjs/core";
 
-// Below this width the game runs in the flat 2D view 
+// Below this width the game runs in the flat 2D view
 // at or above it, the 3D view
 const IN_2D = () => window.innerWidth < 1900;
 
@@ -214,8 +214,24 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     result: string;
   } | null>(null);
   const [gameEnding, setGameEnding] = useState(false);
+  // Connection stage: our scene finished loading, the opponent reported theirs
+  // (PvP only), and the match was cancelled before it ever started.
+  const [sceneReady, setSceneReady] = useState(false);
+  const [opponentReady, setOpponentReady] = useState(false);
+  const [opponentGone, setOpponentGone] = useState(false);
+  const [gameCancelled, setGameCancelled] = useState<string | null>(null);
+  // Absolute epoch ms, not a tick counter: a countdown that survives a stalled
+  // tab or a slow frame without drifting away from the server's own timer.
+  const [stageDeadline, setStageDeadline] = useState<number | null>(null);
+  const [stageSecsLeft, setStageSecsLeft] = useState<number | null>(null);
+  // What the opponent's grace period ends in: a forfeit only once both players
+  // have moved, a plain cancel before that. The server decides, we just report.
+  const [disconnectOutcome, setDisconnectOutcome] = useState<
+    "cancel" | "forfeit" | null
+  >(null);
   const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(
-    config.mode === "pvp" ? config.playerIsWhite : null,);
+    config.mode === "pvp" ? config.playerIsWhite : null,
+  );
   const [difficulty, setDifficultyState] = useState<Difficulty | null>(null);
   // PvP: an incoming draw offer from the opponent (show accept/decline), and
   // whether we have a draw offer of our own pending. `notice` is a transient
@@ -229,12 +245,6 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3000);
   };
   const [opponentName, setOpponentName] = useState<string | null>(null);
-  const [oppDisconnect, setOppDisconnect] = useState<number | null>(null);
-  const oppTimerRef = useRef<number | null>(null);
-  const clearOppTimer = () => {
-    if (oppTimerRef.current) window.clearInterval(oppTimerRef.current);
-    oppTimerRef.current = null;
-  };
   const drawInTimerRef = useRef<number | null>(null);
   const drawOutTimerRef = useRef<number | null>(null);
   const clearDrawInTimer = () => {
@@ -272,7 +282,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   const clearCheckHighlight = () => {
     chessInitRef.current?.setCheckedSquare(null);
     if (checkTintRef.current) {
-      for (const { mat, emissive } of checkTintRef.current) mat.emissiveColor = emissive;
+      for (const { mat, emissive } of checkTintRef.current)
+        mat.emissiveColor = emissive;
       checkTintRef.current = null;
     }
   };
@@ -518,8 +529,9 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     setCanUndo(false);
     workerRef.current = isPvp ? null : new ChessWorker();
 
-    if (workerRef.current) workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
-      const msg = e.data;
+    if (workerRef.current)
+      workerRef.current.onmessage = (e: MessageEvent<WorkerResponse>) => {
+        const msg = e.data;
 
       if (msg.type === "hint") {
         if (msg.id !== hintIdRef.current) return; // stale result from a superseded hint
@@ -572,7 +584,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         const loserIsWhite = fen.split(" ")[1] === "w";
         const result = loserIsWhite ? "Black wins!" : "White wins!";
         showCheckedKing(loserIsWhite);
-        if (IN_2D()) finishCheckmate(result);        // 2D: message, no animation
+        if (IN_2D())
+          finishCheckmate(result); // 2D: message, no animation
         else revealCheckmateButton(loserIsWhite, result); // 3D: banner + animation
         return;
       }
@@ -589,7 +602,9 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       }
       if (isPvp) {
         // opponent's move will arrive as another broadcast board_update.
-        chessInitRef.current?.setEnabled(fen.split(" ")[1] === (isWhite ? "w" : "b"));
+        chessInitRef.current?.setEnabled(
+          fen.split(" ")[1] === (isWhite ? "w" : "b"),
+        );
         return;
       }
       if (fen.split(" ")[1] === botColor) {
@@ -619,7 +634,9 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         : undefined;
 
       const isEnPassant =
-        piece.toUpperCase() === "P" && from[0] !== to[0] && !boardRef.current[to];
+        piece.toUpperCase() === "P" &&
+        from[0] !== to[0] &&
+        !boardRef.current[to];
       if (isEnPassant) {
         const capturedSq = `${to[0]}${from[1]}`;
         delete boardRef.current[capturedSq];
@@ -763,8 +780,6 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       if (gameOverRef.current) return;
       gameOverRef.current = true;
       chessInitRef.current?.setEnabled(false);
-      clearOppTimer();
-      setOppDisconnect(null);
       clearDrawInTimer();
       clearDrawOutTimer();
       setIncomingDrawOffer(false);
@@ -778,6 +793,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         msg = iWon ? "Opponent resigned — you win!" : "You resigned";
       else if (r?.reason === "timeout")
         msg = iWon ? "You win on time!" : "You lost on time";
+      // Refreshed onto a game that had already ended: the row keeps the outcome
+      // but not how it was reached, so this is as precise as we can be.
+      else if (r?.reason === "game_finished")
+        msg = iWon ? "You win!" : "You lost";
       else msg = "Game over";
       setGameOver(msg);
     };
@@ -795,24 +814,6 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       setDrawOfferSent(false);
       flashNotice("Draw declined");
     };
-    // PvP: opponent lost their connection — start a visible grace countdown.
-    // If it hits 0 the backend forfeits them and sends game_over.
-    const onOpponentDisconnected = (r: { timeout?: number }) => {
-      if (gameOverRef.current) return;
-      clearOppTimer();
-      let remaining = r?.timeout ?? 30;
-      setOppDisconnect(remaining);
-      oppTimerRef.current = window.setInterval(() => {
-        remaining -= 1;
-        setOppDisconnect(remaining > 0 ? remaining : 0);
-        if (remaining <= 0) clearOppTimer();
-      }, 1000);
-    };
-    const onOpponentReconnected = () => {
-      clearOppTimer();
-      setOppDisconnect(null);
-      flashNotice("Opponent reconnected");
-    };
     // F5 / reload: the backend re-sends the live game state so we can rebuild the
     // board to the current position instead of restarting from scratch.
     type ReconnectData = {
@@ -821,6 +822,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       moves?: string[];
       whiteName?: string;
       blackName?: string;
+      inConnectionStage?: boolean;
+      readyMsLeft?: number | null;
     };
     const applyReconnect = (r: ReconnectData) => {
       if (myGameId !== null && r.gameId !== myGameId) return;
@@ -850,15 +853,40 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       if (myGameId !== null && r.gameId !== myGameId) return;
       if (r.whiteName && r.blackName)
         setOpponentName(isWhite ? r.blackName : r.whiteName);
+      // On an F5 mid-game the stage is already closed server-side and game_ready
+      // will never come again: unblock the overlay from the payload itself.
+      if (r.inConnectionStage === false) setOpponentReady(true);
+      // The stage deadline runs from game_start, so only the server knows how
+      // much of it is actually left by the time our scene is up.
+      else if (r.readyMsLeft != null) setStageDeadline(Date.now() + r.readyMsLeft);
       if (!chessInitRef.current || chessInitRef.current.scene.isDisposed) {
         pendingReconnectRef.current = r;
         return;
       }
       applyReconnect(r);
     };
-    // The URL game is not accessible (finished / not ours): redirect away.
-    const onGameUnavailable = (r: { gameId: number }) => {
-      if (myGameId !== null && r.gameId === myGameId) setGameUnavailable(true);
+    const onGameReady = () => {
+      setOpponentReady(true);
+      setStageDeadline(null);
+    };
+    const onOpponentDisconnected = (data: {
+      timeout?: number;
+      outcome?: "cancel" | "forfeit";
+    }) => {
+      setOpponentGone(true);
+      setDisconnectOutcome(data?.outcome ?? "forfeit");
+      // The server arms its timer as it emits, so counting from now is as
+      // accurate as the round-trip.
+      setStageDeadline(Date.now() + (data?.timeout ?? 30) * 1000);
+    };
+    const onOpponentReconnected = () => {
+      setOpponentGone(false);
+      setDisconnectOutcome(null);
+      setStageDeadline(null);
+    };
+    const onGameCancelled = (data: { reason: string }) => {
+      setGameCancelled(data.reason);
+      setStageDeadline(null);
     };
     socketRef.current?.on("board_update", onBoardUpdate);
     socketRef.current?.on("move_rejected", onMoveRejected);
@@ -867,9 +895,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.on("game_reconnected", onGameReconnected);
       socketRef.current?.on("draw_offered", onDrawOffered);
       socketRef.current?.on("draw_declined", onDrawDeclined);
+      socketRef.current?.on("game_ready", onGameReady);
+      socketRef.current?.on("game_cancelled", onGameCancelled);
       socketRef.current?.on("opponent_disconnected", onOpponentDisconnected);
       socketRef.current?.on("opponent_reconnected", onOpponentReconnected);
-      socketRef.current?.on("game_unavailable", onGameUnavailable);
       if (config.mode === "pvp")
         socketRef.current?.emit("game.sync", { gameId: config.gameId });
     } else {
@@ -911,6 +940,7 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         return;
       }
       chessInitRef.current = init;
+      setSceneReady(true);
       if (isReplay)
       {
         init.setEnabled(false);
@@ -926,6 +956,9 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
         // Game already exists: join it by id. White has the first move.
         gameIdRef.current = config.gameId;
         init.setEnabled(isWhite);
+        // Scene loaded: this is the "ready" signal of the connection stage. Sent
+        // before game.sync so the sync answer reports a coherent stage state.
+        socketRef.current?.emit("game.ready", { gameId: config.gameId });
         if (pendingReconnectRef.current) {
           // A reconnect payload arrived while the scene was still loading (F5 /
           // fast sync). game.sync was already emitted above.
@@ -958,10 +991,10 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       socketRef.current?.off("game_reconnected", onGameReconnected);
       socketRef.current?.off("draw_offered", onDrawOffered);
       socketRef.current?.off("draw_declined", onDrawDeclined);
+      socketRef.current?.off("game_ready", onGameReady);
+      socketRef.current?.off("game_cancelled", onGameCancelled);
       socketRef.current?.off("opponent_disconnected", onOpponentDisconnected);
       socketRef.current?.off("opponent_reconnected", onOpponentReconnected);
-      socketRef.current?.off("game_unavailable", onGameUnavailable);
-      clearOppTimer();
       clearDrawInTimer();
       clearDrawOutTimer();
       // Delete the temporary BOT game if it is still running when we leave.
@@ -1027,9 +1060,58 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     resetHintState();
     socketRef.current.emit("move.undo", { gameId: gameIdRef.current });
   };
+  // Recompute from the deadline on every tick rather than decrementing, so a
+  // throttled background tab resumes on the right number instead of lagging.
+  useEffect(() => {
+    if (stageDeadline === null) {
+      setStageSecsLeft(null);
+      return;
+    }
+    const tick = () =>
+      setStageSecsLeft(Math.max(0, Math.ceil((stageDeadline - Date.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [stageDeadline]);
+
+  /*
+    Connection stage shown to the player. Loading covers both modes (the GLB
+    assets weigh ~24MB); the opponent states are PvP-only. A finished game never
+    shows it: GameOverBanner takes over.
+  */
+  const connectionStage:
+    | "loading"
+    | "waiting_opponent"
+    | "opponent_gone"
+    | null =
+    // In bot mode nothing loads until the difficulty and side banners are done.
+    gameOver !== null || playerIsWhite === null
+      ? null
+      : !sceneReady
+        ? "loading"
+        : !isPvp
+          ? null
+          : !opponentReady
+            ? "waiting_opponent"
+            : opponentGone
+              ? "opponent_gone"
+              : null;
+
+  // Waiting on a load can only ever end in a cancel; a drop mid-game depends on
+  // whether both players had moved.
+  const stageOutcome: "cancel" | "forfeit" | null =
+    connectionStage === "waiting_opponent"
+      ? "cancel"
+      : connectionStage === "opponent_gone"
+        ? disconnectOutcome
+        : null;
 
   return {
     canvasRef,
+    connectionStage,
+    stageSecsLeft,
+    stageOutcome,
+    gameCancelled,
     botThinking,
     canUndo,
     undoMove,
@@ -1056,7 +1138,6 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     incomingDrawOffer,
     drawOfferSent,
     notice,
-    oppDisconnect,
     opponentName,
     gameUnavailable,
   };

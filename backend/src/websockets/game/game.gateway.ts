@@ -33,7 +33,9 @@ export class GameGateway {
     @MessageBody() payload: { opponentId: number },
   ) {
     const requesterId = client.data.userId;
-    const opponentSocketIds = this.presenceService.getSocketIds(payload.opponentId);
+    const opponentSocketIds = this.presenceService.getSocketIds(
+      payload.opponentId,
+    );
     const requesterUsername = client.data.username;
 
     if (opponentSocketIds.length === 0) {
@@ -44,8 +46,11 @@ export class GameGateway {
     }
 
     // Notify ONLY the opponent
-    opponentSocketIds.forEach(socketId => {
-      this.server.to(socketId).emit('game_invitation', { fromUserId: requesterId, fromUsername: requesterUsername });
+    opponentSocketIds.forEach((socketId) => {
+      this.server.to(socketId).emit('game_invitation', {
+        fromUserId: requesterId,
+        fromUsername: requesterUsername,
+      });
     });
   }
 
@@ -59,7 +64,7 @@ export class GameGateway {
     const requesterId = payload.opponentId;
     const requesterSocketIds = this.presenceService.getSocketIds(requesterId);
 
-    if (!requesterSocketIds){
+    if (!requesterSocketIds) {
       this.logger.warn(
         `[WS] Accept failed: User ${requesterId} is offline (tried by ${accepterId})`,
       );
@@ -76,17 +81,15 @@ export class GameGateway {
       client.join(roomId);
 
       let joinedTabsCount = 0;
-      requesterSocketIds.forEach(socketId => {
+      requesterSocketIds.forEach((socketId) => {
         const requesterSocket = this.server.sockets.sockets.get(socketId);
-        if (requesterSocket)
-        {
+        if (requesterSocket) {
           requesterSocket.join(roomId);
           joinedTabsCount++;
         }
       });
 
-      if (joinedTabsCount === 0)
-      {
+      if (joinedTabsCount === 0) {
         client.leave(roomId);
         await this.gameService.cancelMatch(game.id);
         this.logger.warn(
@@ -107,6 +110,21 @@ export class GameGateway {
         turnStartedAt: game.turnStartedAt,
         activeColor: game.activeColor,
       };
+
+      // Connection stage: both clients now load their 3D scene and answer with game.ready.
+      // Open it before game_start so a very fast client cannot beat the stage into existence and get its game.ready ignored.
+      this.gameService.openReadyStage(
+        game.id,
+        [requesterId, accepterId],
+        () => {
+          void this.gameService.cancelMatch(game.id).then(() => {
+            this.server
+              .to(roomId)
+              .emit('game_cancelled', { reason: 'ready_timeout' });
+            this.server.in(roomId).socketsLeave(roomId);
+          });
+        },
+      );
 
       this.server.to(roomId).emit('game_start', startPayload);
     } catch (error) {
@@ -131,7 +149,10 @@ export class GameGateway {
         `[WS] Failed to create bot game for userId=${client.data?.userId}`,
         error instanceof Error ? error.stack : String(error),
       );
-      client.emit('error', error instanceof Error ? error.message : String(error));
+      client.emit(
+        'error',
+        error instanceof Error ? error.message : String(error),
+      );
     }
   }
 
@@ -159,75 +180,60 @@ export class GameGateway {
     const userId = Number(client.data.userId);
     const state = await this.gameService.getReconnectState(gameId, userId);
     if (!state) {
-      // Finished game, not a player, or bot game: no access to this game view.
-      client.emit('game_unavailable', { gameId });
+      /*
+        A game that is over or cancelled must never be re-joined: staying silent
+        here leaves a client that refreshed the end screen waiting forever for an
+        opponent who is never coming. Answer with the ending instead, and do not
+        join the room.
+      */
+      const closed = await this.gameService.getClosedGameInfo(gameId, userId);
+      if (!closed) return;
+      if (closed.status === 'gone') {
+        client.emit('game_cancelled', { reason: 'game_gone' });
+      } else {
+        client.emit('game_over', {
+          reason: closed.isDraw ? 'draw' : 'game_finished',
+          winnerId: closed.winnerId,
+        });
+      }
       return;
     }
     this.gameService.cancelDisconnectTimer(userId);
-    const roomId = `game_${gameId}`;
-    client.join(roomId);
-    client.emit('game_reconnected', state);
-    // Tell the opponent we are back (the on-connect auto-reconnect was removed).
-    client.broadcast.to(roomId).emit('opponent_reconnected', { userId });
+    client.join(`game_${gameId}`);
+    // inConnectionStage tells a reconnecting client whether game_ready is still
+    // coming, or whether the game already started while it was away.
+    client.emit('game_reconnected', {
+      ...state,
+      inConnectionStage: this.gameService.isInReadyStage(gameId),
+      readyMsLeft: this.gameService.readyMsLeft(gameId),
+    });
   }
 
-  @SubscribeMessage('presence_game')
-  async handlePresence(
+  // connection stage: Client reports its 3D scene loaded. Once both sides answered, the game starts.
+  @SubscribeMessage('game.ready')
+  handleGameReady(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { gameId: number | string | null },
+    @MessageBody() data: { gameId: number | string },
   ) {
+    const gameId =
+      typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
     const userId = Number(client.data.userId);
-    if (!userId) return;
-    const viewing =
-      data?.gameId == null
-        ? null
-        : typeof data.gameId === 'string'
-          ? parseInt(data.gameId, 10)
-          : data.gameId;
 
-    const ongoing = await this.gameService.findOngoingPvpGame(userId);
-    if (!ongoing) return;
-
-    const roomId = `game_${ongoing.id}`;
-
-    if (viewing === ongoing.id) {
-      // On the game page: back in. game.sync restores the board.
-      this.gameService.cancelDisconnectTimer(userId);
-      return;
-    }
-
-    // Not on the game page → disconnected. Start the grace timer once.
-    if (this.gameService.hasDisconnectTimer(userId)) return;
-
-    const res = await this.gameService.handlePlayerDisconnection(
-      userId,
-      (forfeit) => {
-        const room = `game_${forfeit.gameId}`;
-        this.server.to(room).emit('game_over', {
-          reason: 'opponent_disconnected_timeout',
-          winnerId: forfeit.winnerId,
-          loserId: forfeit.loserId,
-        });
-        this.server.in(room).socketsLeave(room);
-      },
-    );
-    if (res) {
-      client.leave(roomId);
-      this.server.to(roomId).emit('opponent_disconnected', {
-        userId,
-        timeout: 30,
-      });
+    if (this.gameService.markReady(gameId, userId) === 'both') {
+      this.server.to(`game_${gameId}`).emit('game_ready');
     }
   }
 
   @SubscribeMessage('move.play')
   async handleMove(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { gameId: number; uci: string })
-  {
-    try
-    {
-      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+    @MessageBody() data: { gameId: number; uci: string },
+  ) {
+    try {
+      const gameIdNum =
+        typeof data.gameId === 'string'
+          ? parseInt(data.gameId, 10)
+          : data.gameId;
 
       const response = await this.gameService.playMove(gameIdNum, data.uci);
 
@@ -242,18 +248,17 @@ export class GameGateway {
       }
 
       this.server.to(roomId).emit('board_update', response);
-      if (response.status === 'mate' || response.status === 'stalemate')
-      {
+      if (response.status === 'mate' || response.status === 'stalemate') {
         this.server.to(roomId).emit('game_over', {
           reason: response.status,
           winnerId: response.status === 'mate' ? client.data.userId : null,
         });
         this.server.in(roomId).socketsLeave(roomId);
       }
-    }
-    catch (error)
-    {
-      this.logger.warn(`[WS] Invalid move attempt by userId=${client.data?.userId} in gameId=${data.gameId}: ${error.message}`);
+    } catch (error) {
+      this.logger.warn(
+        `[WS] Invalid move attempt by userId=${client.data?.userId} in gameId=${data.gameId}: ${error.message}`,
+      );
       client.emit('move_rejected', { reason: error.message });
     }
   }
@@ -285,25 +290,36 @@ export class GameGateway {
     @MessageBody() payload: { requesterId: number },
   ) {
     const declinerId = client.data.userId;
-    const requesterSocketIds = this.presenceService.getSocketIds(payload.requesterId);
+    const requesterSocketIds = this.presenceService.getSocketIds(
+      payload.requesterId,
+    );
 
-    this.logger.log(`[WS] User ${declinerId} declined invitation from ${payload.requesterId}`);
+    this.logger.log(
+      `[WS] User ${declinerId} declined invitation from ${payload.requesterId}`,
+    );
 
-    requesterSocketIds.forEach(socketId => {
-      this.server.to(socketId).emit('invitation_declined', { byUserId: declinerId });
+    requesterSocketIds.forEach((socketId) => {
+      this.server
+        .to(socketId)
+        .emit('invitation_declined', { byUserId: declinerId });
     });
   }
   @SubscribeMessage('claim_timeout')
   async handleClaimTimeout(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { gameId: number }
+    @MessageBody() data: { gameId: number },
   ) {
     try {
-      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
-      const response = await this.gameService.claimTimeout(gameIdNum, client.data.userId);
-      
-      if (response.success)
-      {
+      const gameIdNum =
+        typeof data.gameId === 'string'
+          ? parseInt(data.gameId, 10)
+          : data.gameId;
+      const response = await this.gameService.claimTimeout(
+        gameIdNum,
+        client.data.userId,
+      );
+
+      if (response.success) {
         const roomId = `game_${gameIdNum}`;
         this.server.to(roomId).emit('game_over', {
           reason: 'timeout',
@@ -319,22 +335,30 @@ export class GameGateway {
   @SubscribeMessage('resign_game')
   async handleResign(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { gameId: number }
+    @MessageBody() data: { gameId: number },
   ) {
     try {
-      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+      const gameIdNum =
+        typeof data.gameId === 'string'
+          ? parseInt(data.gameId, 10)
+          : data.gameId;
       const resigningUserId = client.data.userId;
-      const response = await this.gameService.resignGame(gameIdNum, resigningUserId);
+      const response = await this.gameService.resignGame(
+        gameIdNum,
+        resigningUserId,
+      );
       const roomId = `game_${gameIdNum}`;
 
       this.server.to(roomId).emit('game_over', {
         reason: 'resign',
         winnerId: response.winnerId,
-        loserId: resigningUserId
-      })
+        loserId: resigningUserId,
+      });
       this.server.in(roomId).socketsLeave(roomId);
     } catch (error) {
-      this.logger.error(`[WS] Resign failed for gameId=${data.gameId}: ${error.message}`);
+      this.logger.error(
+        `[WS] Resign failed for gameId=${data.gameId}: ${error.message}`,
+      );
       client.emit('error', error.message);
     }
   }
@@ -342,10 +366,13 @@ export class GameGateway {
   @SubscribeMessage('accept_draw')
   async handleAcceptDraw(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { gameId: number }
+    @MessageBody() data: { gameId: number },
   ) {
     try {
-      const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+      const gameIdNum =
+        typeof data.gameId === 'string'
+          ? parseInt(data.gameId, 10)
+          : data.gameId;
       const acceptingUserId = client.data.userId;
 
       await this.gameService.acceptDraw(gameIdNum, acceptingUserId);
@@ -354,11 +381,13 @@ export class GameGateway {
       this.server.to(roomId).emit('game_over', {
         reason: 'draw',
         winnerId: null,
-        loserId: null
+        loserId: null,
       });
       this.server.in(roomId).socketsLeave(roomId);
     } catch (error) {
-      this.logger.error(`[WS] Accept draw failed for gameId=${data.gameId}: ${error.message}`);
+      this.logger.error(
+        `[WS] Accept draw failed for gameId=${data.gameId}: ${error.message}`,
+      );
       client.emit('error', error.message);
     }
   }
@@ -366,9 +395,10 @@ export class GameGateway {
   @SubscribeMessage('offer_draw')
   async handleOfferDraw(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { gameId: number }
+    @MessageBody() data: { gameId: number },
   ) {
-    const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+    const gameIdNum =
+      typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
     const roomId = `game_${gameIdNum}`;
 
     client.to(roomId).emit('draw_offered', { fromUserId: client.data.userId });
@@ -377,9 +407,10 @@ export class GameGateway {
   @SubscribeMessage('decline_draw')
   async handleDeclineDraw(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { gameId: number }
+    @MessageBody() data: { gameId: number },
   ) {
-    const gameIdNum = typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+    const gameIdNum =
+      typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
     const roomId = `game_${gameIdNum}`;
 
     client.to(roomId).emit('draw_declined', { byUserId: client.data.userId });

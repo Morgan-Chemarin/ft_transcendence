@@ -11,6 +11,14 @@ export class GameService {
   constructor(private prisma: PrismaService) {}
   private disconnectionTimers = new Map<number, NodeJS.Timeout>();
 
+  // Connection stage : now we have game_start but also a "finished loading 3d" from the clients. So a game in map not started yet is cancelled instead of forfeit
+  private readyStages = new Map<
+    number,
+    { expected: Set<number>; ready: Set<number>; deadline: number }
+  >();
+  private readyTimers = new Map<number, NodeJS.Timeout>();
+  private static readonly READY_TIMEOUT_MS = 30000;
+
   async createMatch(requesterId: number, receiverId: number) {
     return await this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.updateMany({
@@ -27,7 +35,8 @@ export class GameService {
         },
       });
 
-      if (updated.count !== 2) { // Race condition 2nd user rollback
+      if (updated.count !== 2) {
+        // Race condition 2nd user rollback
         throw new BadRequestException('One player is already in a game');
       }
 
@@ -55,50 +64,129 @@ export class GameService {
   }
 
   async cancelMatch(gameId: number) {
-    // try to delete ONLY IF game is ongoing
-    // Usage of 'Many' allows us to to this
-    const deleted = await this.prisma.game.deleteMany({
-      where: { id: gameId, result: 'ONGOING' },
+    return await this.prisma.$transaction(async (tx) => {
+      const game = await tx.game.findUnique({
+        where: { id: gameId },
+        select: { whiteId: true, blackId: true },
+      });
+
+      if (!game) {
+        return false;
+      }
+
+      // try to delete ONLY IF game is ongoing
+      // Usage of 'Many' allows us to to this
+      const deleted = await tx.game.deleteMany({
+        where: { id: gameId, result: 'ONGOING' },
+      });
+
+      // Case where other user updated db faster
+      if (deleted.count === 0) {
+        // Everything already handled, no need to modify db
+        return false;
+      }
+
+      // createMatch flipped both players to IN_GAME: release them, otherwise
+      // they stay stuck and can never start another game.
+      await tx.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+
+      this.logger.log(`Match cancelled gameId=${gameId}`);
+
+      // Need to modify db
+      return true;
+    });
+  }
+
+  /*
+    Opens the connection stage for a freshly created match. onExpire fires if
+    the two clients have not both reported their scene loaded in time.
+  */
+  openReadyStage(
+    gameId: number,
+    playerIds: number[],
+    onExpire: () => void,
+  ): void {
+    this.readyStages.set(gameId, {
+      expected: new Set(playerIds),
+      ready: new Set(),
+      deadline: Date.now() + GameService.READY_TIMEOUT_MS,
     });
 
-    // Case where other user updated db faster
-    if (deleted.count === 0) {
-      // Everything already handled, no need to modify db
-      return false;
+    const timer = setTimeout(() => {
+      this.readyTimers.delete(gameId);
+      this.readyStages.delete(gameId);
+      this.logger.warn(`[WS] Connection stage timed out gameId=${gameId}`);
+      onExpire();
+    }, GameService.READY_TIMEOUT_MS);
+
+    this.readyTimers.set(gameId, timer);
+  }
+
+  /*
+    'ignored' covers both the unknown/foreign player and the already-started
+    game: once the stage is closed it can never be reopened, so a client
+    re-announcing itself after an F5 cannot replay the stage.
+  */
+  markReady(gameId: number, userId: number): 'waiting' | 'both' | 'ignored' {
+    const stage = this.readyStages.get(gameId);
+    if (!stage || !stage.expected.has(userId)) {
+      return 'ignored';
     }
 
-    this.logger.log(`Match cancelled gameId=${gameId}`);
+    stage.ready.add(userId);
+    if (stage.ready.size < stage.expected.size) {
+      this.logger.log(`[WS] Player ${userId} ready gameId=${gameId}`);
+      return 'waiting';
+    }
 
-    // Need to modify db
-    return true;
+    this.closeReadyStage(gameId);
+    this.logger.log(`[WS] Both players ready gameId=${gameId}`);
+    return 'both';
+  }
+
+  closeReadyStage(gameId: number): void {
+    const timer = this.readyTimers.get(gameId);
+    if (timer) {
+      clearTimeout(timer);
+      this.readyTimers.delete(gameId);
+    }
+    this.readyStages.delete(gameId);
+  }
+
+  isInReadyStage(gameId: number): boolean {
+    return this.readyStages.has(gameId);
+  }
+
+  // Time left before the stage cancels the match. The deadline runs from
+  // game_start, not from a client's own load, so only the server can tell.
+  readyMsLeft(gameId: number): number | null {
+    const stage = this.readyStages.get(gameId);
+    if (!stage) return null;
+    return Math.max(0, stage.deadline - Date.now());
   }
 
   cancelDisconnectTimer(userID: number): void {
-    if (this.disconnectionTimers.has(userID))
-    {
+    if (this.disconnectionTimers.has(userID)) {
       clearTimeout(this.disconnectionTimers.get(userID)!);
       this.disconnectionTimers.delete(userID);
-      this.logger.log(`[WS] Disconnection timer cancelled for the user. ${userID}`);
+      this.logger.log(
+        `[WS] Disconnection timer cancelled for the user. ${userID}`,
+      );
     }
   }
 
-  // Whether a disconnection grace timer is already ticking for this user (so we
-  // don't keep restarting it every time presence is reported).
-  hasDisconnectTimer(userID: number): boolean {
-    return this.disconnectionTimers.has(userID);
-  }
-
-  // The user's current live PvP game (null if none, or if it's a bot game).
-  async findOngoingPvpGame(userId: number) {
-    const game = await this.prisma.game.findFirst({
-      where: { result: 'ONGOING', OR: [{ whiteId: userId }, { blackId: userId }] },
-      select: { id: true, whiteId: true, blackId: true },
-    });
-    if (!game || game.whiteId === game.blackId) return null;
-    return { id: game.id };
-  }
-
-  async handlePlayerDisconnection(userId: number, onForfeit: (res: { gameId: number, winnerId: number, loserId: number }) => void) {
+  async handlePlayerDisconnection(
+    userId: number,
+    onForfeit: (res: {
+      gameId: number;
+      winnerId: number;
+      loserId: number;
+    }) => void,
+    onCancel: (res: { gameId: number }) => void,
+  ) {
     const game = await this.prisma.game.findFirst({
       where: {
         result: 'ONGOING',
@@ -106,22 +194,58 @@ export class GameService {
       },
     });
 
-    if (!game)
-      return null;
+    if (!game) return null;
+
+    /*
+      Still in the connection stage: cancel right away rather than granting a
+      grace period, since the stage timer already bounds how long the other
+      player waits. Past the stage, the grace period below applies.
+    */
+    if (this.isInReadyStage(game.id)) {
+      this.closeReadyStage(game.id);
+      await this.cancelMatch(game.id);
+      this.logger.log(
+        `[WS] Player ${userId} left during connection stage, match cancelled gameId=${game.id}`,
+      );
+      return { gameId: game.id, cancelled: true };
+    }
 
     const now = new Date();
     const isWhite = game.whiteId === userId;
 
+    /*
+      A forfeit needs both players to have proved they are really playing, which
+      only a move does: white's first move brings moves to 1, black's answer to
+      2. Below that, the grace period ends in a cancel instead.
+      The outcome is frozen here, at disconnection time: reading moves when the
+      timer fires would let the opponent turn a cancel into a forfeit just by
+      moving while the other is away.
+    */
+    const outcome: 'cancel' | 'forfeit' =
+      game.moves.length < 2 ? 'cancel' : 'forfeit';
+
     await this.prisma.game.updateMany({
       where: { id: game.id, result: 'ONGOING' },
       data: {
-        ...(isWhite ? { whiteDisconnectedAt: now } : { blackDisconnectedAt: now }),
+        ...(isWhite
+          ? { whiteDisconnectedAt: now }
+          : { blackDisconnectedAt: now }),
       },
     });
 
     this.cancelDisconnectTimer(userId);
     const timer = setTimeout(async () => {
       this.disconnectionTimers.delete(userId);
+
+      if (outcome === 'cancel') {
+        if (await this.cancelMatch(game.id)) {
+          this.logger.log(
+            `[WS] Player ${userId} never came back before both had moved, match cancelled gameId=${game.id}`,
+          );
+          onCancel({ gameId: game.id });
+        }
+        return;
+      }
 
       const winnerId = isWhite ? game.blackId : game.whiteId;
       const resultColor = isWhite ? 'BLACK_WIN' : 'WHITE_WIN';
@@ -142,7 +266,7 @@ export class GameService {
     }, 30000);
 
     this.disconnectionTimers.set(userId, timer);
-    return { gameId: game.id };
+    return { gameId: game.id, cancelled: false, outcome };
   }
 
   /*
@@ -202,6 +326,40 @@ export class GameService {
     return result.count;
   }
 
+  /*
+    Why getReconnectState refused: a finished game must send the player to its
+    end screen, a vanished one to the unavailable screen. Returns null when the
+    caller has no business here at all (bot game, not a player, or a game that
+    is still live).
+  */
+  async getClosedGameInfo(gameId: number, userId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+
+    /*
+      No row. Either cancelMatch deleted it, or the id never existed: once the
+      delete is through the two are indistinguishable, so 'gone' is deliberately
+      the weaker claim that holds for both. Do not report it as a cancellation.
+    */
+    if (!game) return { status: 'gone' as const };
+
+    if (game.whiteId === game.blackId) return null;
+    if (game.whiteId !== userId && game.blackId !== userId) return null;
+    if (game.result === 'ONGOING') return null;
+
+    return {
+      status: 'finished' as const,
+      // The row only keeps the outcome, not how it was reached, so the client
+      // can say who won but not whether it was a mate, a resign or a timeout.
+      winnerId:
+        game.result === 'WHITE_WIN'
+          ? game.whiteId
+          : game.result === 'BLACK_WIN'
+            ? game.blackId
+            : null,
+      isDraw: game.result === 'DRAW',
+    };
+  }
+
   async getReconnectState(gameId: number, userId: number) {
     const game = await this.prisma.game.findUnique({
       where: { id: gameId },
@@ -256,13 +414,10 @@ export class GameService {
     let newWhiteTime = game.whiteTimeMs;
     let newBlackTime = game.blackTimeMs;
 
-    if (isWhiteTurn)
-      newWhiteTime -= elapsedMs;
-    else
-      newBlackTime -= elapsedMs;
+    if (isWhiteTurn) newWhiteTime -= elapsedMs;
+    else newBlackTime -= elapsedMs;
 
-    if (isWhiteTurn && newWhiteTime <= 0)
-    {
+    if (isWhiteTurn && newWhiteTime <= 0) {
       await this.prisma.game.update({
         where: { id: gameId },
         data: { result: 'BLACK_WIN', whiteTimeMs: 0 },
@@ -272,9 +427,7 @@ export class GameService {
         data: { activity: 'AVAILABLE' },
       });
       return { status: 'timeout', winnerId: game.blackId };
-    }
-    else if (!isWhiteTurn && newBlackTime <= 0)
-    {
+    } else if (!isWhiteTurn && newBlackTime <= 0) {
       await this.prisma.game.update({
         where: { id: gameId },
         data: { result: 'WHITE_WIN', blackTimeMs: 0 },
@@ -338,8 +491,7 @@ export class GameService {
 
   async claimTimeout(gameId: number, claimerId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
-    if (!game)
-      throw new BadRequestException('Game not found');
+    if (!game) throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
     if (claimerId !== game.whiteId && claimerId !== game.blackId)
@@ -358,8 +510,8 @@ export class GameService {
         data: { activity: 'AVAILABLE' },
       });
       return { success: true, winnerId: game.blackId };
-    } 
-    
+    }
+
     if (!isWhiteTurn && game.blackTimeMs - elapsedMs <= 0) {
       await this.prisma.game.update({
         where: { id: gameId },
@@ -377,17 +529,18 @@ export class GameService {
 
   async resignGame(gameId: number, resigningUserId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
-    
-    if (!game)
-      throw new BadRequestException('Game not found');
+
+    if (!game) throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is already over');
 
     if (resigningUserId !== game.whiteId && resigningUserId !== game.blackId)
       throw new BadRequestException('You are not a player in this game');
 
-    const resultColor = resigningUserId === game.whiteId ? 'BLACK_WIN' : 'WHITE_WIN';
-    const winnerId = resigningUserId === game.whiteId ? game.blackId : game.whiteId;
+    const resultColor =
+      resigningUserId === game.whiteId ? 'BLACK_WIN' : 'WHITE_WIN';
+    const winnerId =
+      resigningUserId === game.whiteId ? game.blackId : game.whiteId;
 
     await this.prisma.game.update({
       where: { id: gameId },
@@ -404,9 +557,8 @@ export class GameService {
 
   async acceptDraw(gameId: number, acceptingUserId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
-    
-    if (!game)
-      throw new BadRequestException('Game not found');
+
+    if (!game) throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is already over');
 

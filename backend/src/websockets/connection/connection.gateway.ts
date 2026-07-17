@@ -63,6 +63,34 @@ export class ConnectionGateway
         data: { status: 'ONLINE' },
       });
 
+      const activeGame = await this.prisma.game.findFirst({
+        where: {
+          OR: [{ whiteId: userId }, { blackId: userId }],
+          result: 'ONGOING',
+        },
+      });
+      if (activeGame && activeGame.whiteId !== activeGame.blackId) {
+        this.gameService.cancelDisconnectTimer(userId);
+        const roomId = `game_${activeGame.id}`;
+        client.join(roomId);
+        const currentFEN = activeGame.fen[activeGame.fen.length - 1];
+        client.emit('game_reconnected', {
+          gameId: activeGame.id,
+          fen: currentFEN,
+          moves: activeGame.moves,
+          whiteId: activeGame.whiteId,
+          blackId: activeGame.blackId,
+          whiteTimeMs: activeGame.whiteTimeMs,
+          blackTimeMs: activeGame.blackTimeMs,
+          turnStartedAt: activeGame.turnStartedAt,
+          activeColor: activeGame.activeColor,
+          inConnectionStage: this.gameService.isInReadyStage(activeGame.id),
+          readyMsLeft: this.gameService.readyMsLeft(activeGame.id),
+        });
+        client.broadcast
+          .to(roomId)
+          .emit('opponent_reconnected', { userId: userId });
+      }
 
       this.logger.log(
         `[WS] Connected userId=${payload.sub} socketId=${client.id}`,
@@ -78,8 +106,7 @@ export class ConnectionGateway
   // when a client close tab, lost connection or manually disconnect
   async handleDisconnect(client: Socket) {
     const userId = client.data.userId;
-    if (!userId)
-      return;
+    if (!userId) return;
 
     const isOffline = this.presenceService.removeUser(userId, client.id); // remove from map
     if (!isOffline) {
@@ -98,34 +125,59 @@ export class ConnectionGateway
         select: { activity: true },
       });
 
-      if (user?.activity === 'IN_GAME')
-      {
-        const res = await this.gameService.handlePlayerDisconnection(userId, (forfeitResult) => {
-          const roomId = `game_${forfeitResult.gameId}`;
-          this.server.to(roomId).emit('game_over', {
-            reason: 'opponent_disconnected_timeout',
-            winnerId: forfeitResult.winnerId,
-            loserId: forfeitResult.loserId,
-          });
-          this.server.in(roomId).socketsLeave(roomId);
-          }
+      if (user?.activity === 'IN_GAME') {
+        const res = await this.gameService.handlePlayerDisconnection(
+          userId,
+          (forfeitResult) => {
+            const roomId = `game_${forfeitResult.gameId}`;
+            this.server.to(roomId).emit('game_over', {
+              reason: 'opponent_disconnected_timeout',
+              winnerId: forfeitResult.winnerId,
+              loserId: forfeitResult.loserId,
+            });
+            this.server.in(roomId).socketsLeave(roomId);
+          },
+          (cancelResult) => {
+            const roomId = `game_${cancelResult.gameId}`;
+            this.server
+              .to(roomId)
+              .emit('game_cancelled', { reason: 'opponent_left' });
+            this.server.in(roomId).socketsLeave(roomId);
+          },
         );
+
+        if (res?.cancelled) {
+          // Left during the connection stage: the match is gone, not forfeited.
+          const roomId = `game_${res.gameId}`;
+          this.server
+            .to(roomId)
+            .emit('game_cancelled', { reason: 'opponent_left' });
+          this.server.in(roomId).socketsLeave(roomId);
+
+          await this.prisma.user.update({
+            where: { id: userId },
+            data: { status: 'OFFLINE' },
+          });
+          return;
+        }
 
         if (res) {
           const roomId = `game_${res.gameId}`;
-            this.server.to(roomId).emit('opponent_disconnected', {
-              userId: userId,
-              timeout: 30
-            });
+          // outcome tells the client what the countdown actually ends in.
+          this.server.to(roomId).emit('opponent_disconnected', {
+            userId: userId,
+            timeout: 30,
+            outcome: res.outcome,
+          });
 
           await this.prisma.user.update({
-             where: { id: userId },
-              data: { status: 'OFFLINE' },
-            });
+            where: { id: userId },
+            data: { status: 'OFFLINE' },
+          });
           return;
         }
       }
-      
+
       await this.prisma.user.update({
         where: { id: userId },
         data: { status: 'OFFLINE', activity: 'AVAILABLE' },
