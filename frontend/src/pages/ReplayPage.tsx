@@ -11,7 +11,8 @@ interface ReplayData {
   result: string;
 }
 
-const DEFAULT_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+// Stable references so the replay hook's effect doesn't re-run while loading.
+const EMPTY: string[] = [];
 
 export const ReplayPage = () => {
   const { gameId } = useParams();
@@ -60,11 +61,11 @@ export const ReplayPage = () => {
     controlsHidden ? "opacity-0 pointer-events-none" : "opacity-100"
   }`;
 
-  const currentFen = replayData?.fen[currentMoveIndex] ?? DEFAULT_FEN;
-
   const { canvasRef } = useChessGame({
     mode: "replay",
-    initialFen: currentFen,
+    fens: replayData?.fen ?? EMPTY,
+    moves: replayData?.moves ?? EMPTY,
+    index: currentMoveIndex,
   });
 
   useEffect(() => {
