@@ -630,34 +630,31 @@ pub fn find_move_weighted(
     let original_fifty = params.fifty_count;
     params.null_move_allowed = true;
 
-    let d = depth.max(1);
     let n = moves.len();
-    let mut scored: [(Move, i32); 256] = [(moves[0], 0); 256];
-    let mut best_mover = i32::MIN;
+    let child_depth = depth.max(1) - 1;
+    let mut scores = [0; 256];
+    let mut best = i32::MIN;
     for (i, &m) in moves.iter().enumerate() {
         params.fifty_count = update_fifty_count(board, &m, original_fifty);
         board.apply_move(&m, active_player);
-        let score = minimax(board, d - 1, opponent, i32::MIN, i32::MAX, 0, params);
+        let score = minimax(board, child_depth, opponent, i32::MIN, i32::MAX, 0, params);
         params.fifty_count = original_fifty;
         board.undo_move(m, active_player);
-        let mover = if active_player == Color::White {
+        scores[i] = if active_player == Color::White {
             score
         } else {
             -score
         };
-        scored[i] = (m, mover);
-        if mover > best_mover {
-            best_mover = mover;
-        }
+        best = best.max(scores[i]);
     }
 
-    let mut weights = [0.0f64; 256];
+    let mut weights = [0.0; 256];
     let mut total = 0.0;
     for i in 0..n {
-        let w = (((scored[i].1 - best_mover) as f64) / temperature).exp();
-        weights[i] = w;
-        total += w;
+        weights[i] = ((scores[i] as f64 - best as f64) / temperature).exp();
+        total += weights[i];
     }
+
     let mut x = seed | 1;
     x ^= x << 13;
     x ^= x >> 17;
@@ -667,10 +664,10 @@ pub fn find_move_weighted(
     for i in 0..n {
         acc += weights[i];
         if r <= acc {
-            return Some(scored[i].0);
+            return Some(moves[i]);
         }
     }
-    Some(scored[n - 1].0)
+    Some(moves[n - 1])
 }
 
 fn aspiration_search(
