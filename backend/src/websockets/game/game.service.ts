@@ -296,10 +296,12 @@ export class GameService {
     }
 
     const incrementMS = 3000;
-    if (isWhiteTurn) {
-      newWhiteTime += incrementMS;
-    } else {
-      newBlackTime += incrementMS;
+    if (game.moves.length >= 2)
+    {
+      if (isWhiteTurn)
+        newWhiteTime += incrementMS;
+      else
+        newBlackTime += incrementMS;
     }
 
     let newResult: GameResult = 'ONGOING';
