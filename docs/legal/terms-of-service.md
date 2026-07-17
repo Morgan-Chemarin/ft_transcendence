@@ -41,7 +41,7 @@ The service is provided "as is." It might go down, lose data, or do something un
 
 ## Suspending or closing accounts
 
-We can suspend or remove an account that breaks these rules. You can close your own account whenever you want, from your profile — the Privacy Policy explains what happens to your data when you do.
+We can suspend or remove an account that breaks these rules.
 
 ## Changes to these terms
 

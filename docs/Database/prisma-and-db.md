@@ -5,11 +5,12 @@ the schema maps to the real tables, how to query it from a Nest service, the
 migration workflow, and how to set it up from scratch. Written for someone who's
 never touched the DB on this project.
 
-> ⚠️ This note documents the **real schema on `dev-back`** — i.e. what's actually
-> in `backend/prisma/schema.prisma` and migrated today. We grow the schema as we
-> need it, so some models are still minimal and a few "planned" models from older
-> docs aren't in yet (and some will be reworked or dropped). The gaps are flagged
-> in §8 so nobody builds on something that isn't really there.
+> ⚠️ The authoritative schema is always `backend/prisma/schema.prisma`. This note
+> explains the *concepts* and the *patterns*; the code blocks below are trimmed for
+> teaching and may lag a field or two behind the file. The models present today are:
+> **User, RefreshToken, VerificationToken, Game, Friendship, Message, Block**, plus
+> the enums **Status, Activity, TokenType, GameResult, Color, GameStatus**. Older
+> "planned" models (`EloHistory`, `Achievement`, …) were dropped, not implemented.
 
 ---
 
@@ -36,6 +37,39 @@ typos before the code even runs.
 
 ---
 
+## 1bis. Why Postgres + Prisma (the technical choice — to defend in eval)
+
+### Why PostgreSQL
+
+- **Relational fit** — our data is heavily linked (a User has Games, RefreshTokens,
+  Friendships, Messages…). Foreign keys and `@unique` constraints express that
+  naturally and enforce integrity **in the database**, not just in code (a duplicate
+  email is rejected by Postgres → error **P2002**).
+- **ACID transactions & constraints** — the mandatory *simultaneous multi-user*
+  requirement means state must not corrupt under concurrent actions. Postgres gives
+  us atomic transactions (`$transaction`) and uniqueness constraints that hold even
+  under a race.
+- **Rich types** — we lean on native **`enum`s** (GameResult, GameStatus, Status,
+  Activity, TokenType…) and **arrays** (`String[]` for `Game.fen` / `Game.moves`) —
+  two Postgres features that let us avoid extra join tables.
+- **Why not NoSQL (Mongo…)?** Our access patterns are joins and integrity
+  constraints, not semi-structured documents — the relational model fits the domain.
+
+### Why Prisma (the ORM — *minor module claimed*)
+
+- **End-to-end type-safety** — the schema generates a typed TS client; field/type
+  mistakes are caught at compile time, and we never hand-write SQL exposed to typos
+  or injection.
+- **Versioned migrations** — `prisma migrate` writes ordered, committed SQL
+  migrations, so every teammate gets the exact same schema by running the app, and
+  prod applies them on container start (`migrate deploy`). No "works on my machine".
+- **One source of truth** — `schema.prisma` drives both the DB structure **and** the
+  TS types; change a field once → migration + types update together.
+- **Postgres driver adapter** (`@prisma/adapter-pg`) — the connection string is
+  passed in code from `DATABASE_URL` (see §5), not baked in the schema.
+
+---
+
 ## 2. How everything connects
 
 ```
@@ -48,7 +82,7 @@ backend/prisma/schema.prisma          ← the single source of truth
                                PrismaService   (thin Nest wrapper, @Global)
                                      │
                       injected into any service via the constructor
-                      (AuthService, GdprService, GameService, …)
+                      (AuthService, UsersService, GameService, …)
 ```
 
 Change the schema → run a migration → **both** the database and the TypeScript
@@ -77,9 +111,8 @@ generator client {
 model User {
   id           Int      @id @default(autoincrement())
   username     String   @unique
-  email        String?  @unique   // nullable: wiped on GDPR anonymisation
-  passwordHash String?            // bcrypt hash, never the raw password; nullable for GDPR
-  anonymized   Boolean  @default(false)   // true after GDPR "right to be forgotten"
+  email        String   @unique   // unique login identifier
+  passwordHash String?            // bcrypt hash, never the raw password; nullable for Google (OAuth) accounts
   createdAt    DateTime @default(now())
 
   gamesAsWhite  Game[]         @relation("WhitePlayer")
@@ -92,8 +125,8 @@ model User {
 - `@unique` on `username`/`email` — the DB rejects a duplicate `INSERT`/`UPDATE`
   with error **P2002**, which we catch in services (see §6). It also creates an
   index, so `WHERE email = …` is fast.
-- `email`/`passwordHash` are **nullable on purpose** so GDPR anonymisation can wipe
-  them without deleting the row (which would break game history — see `Game`).
+- `passwordHash` is **nullable on purpose**: Google (OAuth) accounts have no
+  password, so the column stays empty for them.
 - The relation fields (`gamesAsWhite`, …) create **no column** — they're virtual,
   used by Prisma to power `include`/`select`.
 
@@ -110,8 +143,8 @@ model RefreshToken {
 
 - We only ever store the **hash** of a refresh token — a DB leak must not hand out
   usable sessions.
-- `onDelete: Cascade` — if a User row were ever deleted, its tokens go with it.
-  (We don't hard-delete users; GDPR deletes the tokens explicitly on anonymise.)
+- `onDelete: Cascade` — if a User row is deleted, its tokens go with it. We also
+  delete them explicitly on logout to cut active sessions.
 
 ### `Game` — owned by pibreiss (game logic) + mvachon (stats/3D)
 
@@ -249,15 +282,15 @@ export class SomeService {
     });
   }
 
-  // deleteMany — e.g. kill every session of a user on logout/anonymise
+  // deleteMany — e.g. kill every session of a user on logout
   killSessions(userId: number) {
     return this.prisma.refreshToken.deleteMany({ where: { userId } });
   }
 
-  // $transaction — all-or-nothing (used by GDPR anonymise: update user + wipe tokens)
-  anonymise(id: number) {
+  // $transaction — all-or-nothing: both statements commit together, or neither does
+  logoutEverywhere(id: number) {
     return this.prisma.$transaction([
-      this.prisma.user.update({ where: { id }, data: { email: null, anonymized: true } }),
+      this.prisma.user.update({ where: { id }, data: { status: 'OFFLINE' } }),
       this.prisma.refreshToken.deleteMany({ where: { userId: id } }),
     ]);
   }
@@ -279,7 +312,7 @@ try {
 }
 ```
 
-(This is exactly what the GDPR module does — see [`../Back-end/gdpr.md`](../Back-end/gdpr.md).)
+(This is exactly what `UsersService.updateProfile` does — see `backend/src/users/`.)
 
 ---
 
@@ -326,41 +359,35 @@ Nest boots).
 
 ---
 
-## 8. Known gaps & decisions (read before you build on the schema)
+## 8. Decisions & things to defend in eval
 
-We add to the schema as features need it, so the current file has rough edges.
-Flagged here so they get fixed/decided, not silently inherited.
+The rough edges flagged in earlier versions of this note are **now resolved** —
+kept here as a short changelog because they're exactly the kind of thing an
+evaluator asks about.
 
-> 🔴 **`Friendship` doesn't compile as written.** `User` declares
-> `friendships Friendship[]` **twice**, and the two `Friendship` relations
-> (`"Requester"` / `"Receiver"`) have **no matching named back-relations** on
-> `User`. Before the friends feature, `User` needs two distinct named fields, e.g.
-> `friendsSent Friendship[] @relation("Requester")` and
-> `friendsRecv Friendship[] @relation("Receiver")`. Until then, treat `Friendship`
-> as not-really-there.
+> ✅ **`Friendship` is wired.** `User` has the four named back-relations
+> (`friend1`/`friend2` + `requester`/`receiver`) and `Friendship` has
+> `@@unique([friend1Id, friend2Id])` so a duplicate pair is rejected with **P2002**
+> (catchable, no 500). `friend1Id/friend2Id` are stored as an ordered `(min, max)`
+> pair so `A↔B` and `B↔A` collapse to one row.
 
-> 🟠 **`RefreshToken` has no `expiresAt` / `createdAt`.** Both are commented out in
-> the schema. jmagand's token-expiry / cleanup logic can't work until they're
-> uncommented and migrated.
+> ✅ **`RefreshToken` has `createdAt` + `expiresAt`** and `@@index([userId])` — the
+> token-expiry / session-cleanup logic works, and per-user lookup/deletion is
+> indexed.
 
-> 🟠 **`Game.blackId` is non-nullable** — so a game **vs the AI cannot be stored**
-> (there's no human black player). The schema comment says we decided not to send
-> bot games to the back; if that holds, fine. If we ever want to persist
-> vs-AI games or stats, `blackId` must become `Int?` (+ a nullable `black`
-> relation). Decide before the stats module.
+> ✅ **`result` is a real `enum GameResult`** (`ONGOING | WHITE_WIN | BLACK_WIN |
+> DRAW`) — typos can't be inserted. `GameStatus`, `Color`, `Status`, `Activity`,
+> `TokenType` are enums too. A **canceled** game is `deleteMany`-d, never stored,
+> so there's no `CANCELED` value.
 
-> 🟠 **`result: String`** is stringly-typed — `"white_win"`, `"White win"`,
-> `"whitewon"` all insert silently. A Prisma `enum GameResult { ongoing white_win
-> black_win draw canceled }` would catch typos at compile time. Low effort, high
-> value.
+> ✅ **`VerificationToken`** backs email account-validation and password-reset
+> (`type` enum), feeding the mail flow (see the mail service).
 
-> 🟡 **`gdprConsentAt` and a `VerificationToken` model are commented out.** The
-> first is the hook for Privacy-Policy consent tracking (see `gdpr.md` §4); the
-> second is for email validation / password reset (2FA). Uncomment + migrate when
-> those features land.
+> 🟠 **`Game.blackId` stays non-nullable — by decision.** Games **vs the AI are not
+> persisted** (no human black player). If a game-stats module is ever added and we
+> want to store vs-bot games, `blackId` must become `Int?` (+ nullable `black`
+> relation). Trade-off to state out loud, not a bug.
 
-> 🟡 **Planned models aren't in yet.** Earlier docs described `EloHistory`,
-> `Message`, `Achievement` / `UserAchievement` and `DataRequest`. None are in the
-> real schema, and some will be **reworked or dropped**. Implement each one (with
-> its own migration) when its feature actually starts — don't add them
-> speculatively.
+> 🟡 **`User.status` / `User.activity`** (ONLINE/OFFLINE, AVAILABLE/IN_QUEUE/IN_GAME)
+> drive presence + matchmaking. Make sure they're actually reset on
+> disconnect/logout so nobody is stuck `IN_GAME` — worth a manual check before rendu.

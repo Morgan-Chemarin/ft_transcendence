@@ -1,21 +1,27 @@
 import React, { useEffect, useState } from "react";
-import { getMyData, updateProfile } from "../api/gdpr";
-import type { MyData, ProfileFields, UpdateProfileInput } from "../api/gdpr";
+import { getMyProfile, updateProfile, uploadAvatar } from "../api/profile";
+import type {
+  MyProfile,
+  ProfileFields,
+  UpdateProfileInput,
+} from "../api/profile";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { getFriends, type Friend } from "../api/friends";
 import { useNavigate } from "react-router-dom";
 
-// Profile page — Privacy section: human-readable view of personal data (GDPR, right of access)
-// plus an edit form (GDPR Art. 16, rectification).
-// Source: GET /users/me/gdpr (the same JSON feeds the download / portability).
+// Profile page — a read-only view of the authenticated user's account details
+// plus an edit form (PATCH /users/me).
 export function ProfilePage(): JSX.Element {
   const { user, login: setAuthUser, accessToken } = useAuth();
-  const [data, setData] = useState<MyData | null>(null);
+  const [profile, setProfile] = useState<MyProfile | null>(null);
   // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [friends, setFriends] = useState<Friend[]>([]);
+  // Cache-busting: changing this value forces the browser to reload the avatar
+  // image after an upload, since its URL is otherwise identical.
+  const [avatarVersion, setAvatarVersion] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -30,9 +36,13 @@ export function ProfilePage(): JSX.Element {
     setError(null);
 
     // On lance les deux requêtes
-    const p1 = getMyData(accessToken)
-      .then((d) => { if (!cancelled) setData(d); })
-      .catch((e) => { if (!cancelled) setError("Err MyData: " + e.message); });
+    const p1 = getMyProfile(accessToken)
+      .then((d) => {
+        if (!cancelled) setProfile(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError("Err Profile: " + e.message);
+      });
 
     const p2 = getFriends(accessToken)
       .then((f) => {
@@ -49,7 +59,9 @@ export function ProfilePage(): JSX.Element {
       if (!cancelled) setLoading(false);
     });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [accessToken]);
 
   // useEffect(() => {
@@ -77,9 +89,7 @@ export function ProfilePage(): JSX.Element {
   // }, [data?.user?.id]);
 
   const handleSaved = (updated: ProfileFields) => {
-    setData((prev) =>
-      prev ? { ...prev, user: { ...prev.user, ...updated } } : prev,
-    );
+    setProfile((prev) => (prev ? { ...prev, ...updated } : prev));
 
     if (user) {
       setAuthUser({
@@ -95,22 +105,22 @@ export function ProfilePage(): JSX.Element {
       <h1 style={{ margin: 0 }}>Profile</h1>
 
       <section style={sectionStyle}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Privacy</h2>
-        <p style={{ color: "#aaa", marginTop: 0 }}>
-          The personal data we store about you.
-        </p>
+        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Account</h2>
+        <p style={{ color: "#aaa", marginTop: 0 }}>Your account details.</p>
 
         {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
         {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
-        {data && (
+        {profile && (
           <>
             <DataView
-              data={data}
-              avatarUrl={`/users/${data.user.id}/avatar`}
+              profile={profile}
+              avatarUrl={`/users/${profile.id}/avatar?v=${avatarVersion}`}
               friends={friends}
+              accessToken={accessToken}
+              onAvatarChange={() => setAvatarVersion(Date.now())}
             />
             <EditProfile
-              current={{ username: data.user.username, email: data.user.email }}
+              current={{ username: profile.username, email: profile.email }}
               onSaved={handleSaved}
               accessToken={accessToken}
             />
@@ -122,50 +132,48 @@ export function ProfilePage(): JSX.Element {
 }
 
 function DataView({
-  data,
+  profile,
   avatarUrl,
   friends,
+  accessToken,
+  onAvatarChange,
 }: {
-  data: MyData;
+  profile: MyProfile;
   avatarUrl: string | null;
-  friends: Friend[],
+  friends: Friend[];
+  accessToken: string | null;
+  onAvatarChange: () => void;
 }): JSX.Element {
-  const { user } = data;
-  const navigate = useNavigate();
-  // Match history: finished PvP games only (bot games — where the opponent is
-  // ourselves are excluded).
-  const matches = [
-    ...user.gamesAsWhite.map((g) => ({
-      id: g.id,
-      createdAt: g.createdAt,
-      moves: g.moves.length,
-      opponentId: g.blackId ?? null,
-      opponentName: g.black?.username ?? null,
-      outcome:
-        g.result === "DRAW" ? "Draw" : g.result === "WHITE_WIN" ? "Win" : "Loss",
-      finished: g.result !== "ONGOING",
-    })),
-    ...user.gamesAsBlack.map((g) => ({
-      id: g.id,
-      createdAt: g.createdAt,
-      moves: g.moves.length,
-      opponentId: g.whiteId ?? null,
-      opponentName: g.white?.username ?? null,
-      outcome:
-        g.result === "DRAW" ? "Draw" : g.result === "BLACK_WIN" ? "Win" : "Loss",
-      finished: g.result !== "ONGOING",
-    })),
-  ]
-    .filter((m) => m.finished && m.opponentId !== null && m.opponentId !== user.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const wins = matches.filter((m) => m.outcome === "Win").length;
-  const losses = matches.filter((m) => m.outcome === "Loss").length;
-  const draws = matches.filter((m) => m.outcome === "Draw").length;
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // Reset so selecting the same file again re-triggers.
+    if (!file || !accessToken) return;
+
+    setUploadError(null);
+    setUploading(true);
+    try {
+      await uploadAvatar(file, accessToken);
+      onAvatarChange();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 12 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 16,
+          marginBottom: 12,
+        }}
+      >
         <img
           src={avatarUrl}
           alt="Profile avatar"
@@ -179,55 +187,32 @@ function DataView({
           }}
         />
         <div>
-          <div style={{ fontWeight: 700 }}>{user.username}</div>
-          <div style={{ color: "#aaa", fontSize: 13 }}>{user.email ?? "—"}</div>
+          <div style={{ fontWeight: 700 }}>{profile.username}</div>
+          <div style={{ color: "#aaa", fontSize: 13 }}>{profile.email}</div>
+          <label style={uploadLabelStyle}>
+            {uploading ? "Uploading..." : "Change avatar"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={onFile}
+              disabled={uploading}
+              style={{ display: "none" }}
+            />
+          </label>
+          {uploadError && (
+            <div style={{ color: "#ff6b6b", fontSize: 13, marginTop: 4 }}>
+              {uploadError}
+            </div>
+          )}
         </div>
       </div>
 
-      <button onClick={() => downloadJson(data)} style={downloadBtnStyle}>
-        Download (JSON)
-      </button>
-
       <h3 style={subTitleStyle}>Identity</h3>
       <dl style={dlStyle}>
-        <Row label="Username" value={user.username} />
-        <Row label="Email" value={user.email ?? "—"} />
-        <Row label="Member since" value={fmtDate(user.createdAt)} />
-        {user.anonymized && <Row label="Status" value="Anonymized account" />}
+        <Row label="Username" value={profile.username} />
+        <Row label="Email" value={profile.email} />
+        <Row label="Member since" value={fmtDate(profile.createdAt)} />
       </dl>
-
-      <h3 style={subTitleStyle}>Match history ({matches.length})</h3>
-      {matches.length === 0 ? (
-        <p style={{ color: "#aaa", margin: 0 }}>No games played yet.</p>
-      ) : (
-        <>
-          <div style={{ color: "#aaa", fontSize: 13, marginBottom: 8 }}>
-            {wins}W · {losses}L · {draws}D
-          </div>
-          <ul style={listStyle}>
-            {matches.map((m) => (
-              <li key={m.id} style={matchItemStyle}>
-                <span style={{ color: "#888" }}>{fmtDay(m.createdAt)}</span>
-                <span style={outcomeStyle(m.outcome)}>{m.outcome}</span>
-                <span>vs {m.opponentName ?? "Unknown"}</span>
-                <span style={{ color: "#888" }}>
-                  {Math.ceil(m.moves / 2)} moves
-                </span>
-                <button 
-                  style={replayBtnStyle} 
-                  onClick={() => navigate(`/game/${m.id}/replay`)}
-                >
-                  ▶ Replay
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      <p style={{ color: "#666", fontSize: 12, marginBottom: 0 }}>
-        Exported on {fmtDate(data.exportedAt)}.
-      </p>
     </>
   );
 }
@@ -237,12 +222,12 @@ function EditProfile({
   onSaved,
   accessToken,
 }: {
-  current: { username: string; email: string | null };
+  current: { username: string; email: string };
   onSaved: (p: ProfileFields) => void;
   accessToken: string | null;
 }): JSX.Element {
   const [username, setUsername] = useState(current.username);
-  const [email, setEmail] = useState(current.email ?? "");
+  const [email, setEmail] = useState(current.email);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -260,7 +245,7 @@ function EditProfile({
     // Send only the fields that actually changed.
     const input: UpdateProfileInput = {};
     if (username !== current.username) input.username = username;
-    if (email !== (current.email ?? "")) input.email = email;
+    if (email !== current.email) input.email = email;
     if (Object.keys(input).length === 0) return;
 
     setSaving(true);
@@ -313,30 +298,6 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleString("en-GB");
 }
 
-function fmtDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB");
-}
-
-function outcomeStyle(outcome: string): React.CSSProperties {
-  const color =
-    outcome === "Win" ? "#4ade80" : outcome === "Loss" ? "#f87171" : "#9ca3af";
-  return { color, fontWeight: 700, minWidth: 38 };
-}
-
-// Portability (GDPR Art. 20): serialize the already-loaded export and trigger a
-// download. No refetch — we reuse the data the page fetched on mount.
-function downloadJson(data: MyData): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], {
-    type: "application/json",
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "my-data.json";
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 const pageStyle: React.CSSProperties = {
   minHeight: "100%",
   background: "#1a1a1a",
@@ -373,47 +334,6 @@ const rowStyle: React.CSSProperties = {
   gap: 12,
 };
 
-const listStyle: React.CSSProperties = {
-  listStyle: "none",
-  margin: 0,
-  padding: 0,
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-};
-
-const matchItemStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "auto auto 1fr auto auto",
-  alignItems: "center",
-  gap: 12,
-  padding: "6px 0",
-  borderBottom: "1px solid #2e2e2e",
-  fontSize: 14,
-};
-
-const replayBtnStyle: React.CSSProperties = {
-  padding: "3px 10px",
-  borderRadius: 6,
-  border: "1px solid #444",
-  background: "#2a2a2a",
-  color: "#888",
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const downloadBtnStyle: React.CSSProperties = {
-  alignSelf: "flex-start",
-  padding: "8px 14px",
-  borderRadius: 6,
-  border: "none",
-  background: "#646cff",
-  color: "#fff",
-  cursor: "pointer",
-  fontWeight: 600,
-  marginBottom: 8,
-};
-
 const formStyle: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
@@ -428,6 +348,18 @@ const inputStyle: React.CSSProperties = {
   border: "1px solid #555",
   background: "#1a1a1a",
   color: "#fff",
+};
+
+const uploadLabelStyle: React.CSSProperties = {
+  display: "inline-block",
+  marginTop: 6,
+  padding: "4px 10px",
+  borderRadius: 6,
+  border: "1px solid #555",
+  background: "#1a1a1a",
+  color: "#ccc",
+  fontSize: 13,
+  cursor: "pointer",
 };
 
 const saveBtnStyle: React.CSSProperties = {
