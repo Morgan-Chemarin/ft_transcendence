@@ -7,12 +7,10 @@ import { useFriend } from "../../../hooks/useFriend";
 
 type FriendSectionProps = {
   onOpenChat?: (friendId: number) => void;
-  invitingFriendId?: number | null;
 };
 
 export function FriendSection({
   onOpenChat,
-  invitingFriendId = null,
 }: FriendSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
@@ -62,7 +60,6 @@ export function FriendSection({
         friends={friends}
         loading={loading}
         error={error}
-        invitingFriendId={invitingFriendId}
         onOpenChat={onOpenChat}
         onRemove={onRemoveFriend}
       />
