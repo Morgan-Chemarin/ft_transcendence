@@ -68,7 +68,59 @@ export class GameGateway {
       fromUserId: requesterId,
       fromUsername: client.data.user.username,
     });
+
+    client.emit('game_invitation:sent', {
+      gameId: game.id,
+      fromUserId: game.whiteId,
+      fromUsername: client.data.user.username,
+    });
   }
+
+  @SubscribeMessage('cancel_invitation')
+  async handleCancelInvitation(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { gameId: number },
+  ) {
+    const requesterId = Number(client.data.user.id);
+    const gameId = payload?.gameId;
+
+    if (!requesterId || !gameId) {
+      return client.emit('error', 'Invalid payload');
+    }
+
+    try {
+      const game = await this.gameService.getGameById(gameId);
+      
+      if (!game || game.status !== 'PENDING') {
+        return client.emit('error', 'Invitation is no longer available');
+      }
+      if (game.whiteId !== requesterId) {
+        return client.emit('error', 'Only the sender can cancel the invitation');
+      }
+
+      const deleted = await this.gameService.cancelMatch(gameId);
+
+      if (!deleted) {
+        return client.emit('error', 'Invitation was already handled');
+      }
+
+      const receiverId = game.blackId;
+      const receiverSocketIds = this.presenceService.getSocketIds(receiverId);
+
+      if (receiverSocketIds.length > 0) {
+        this.server.to(receiverSocketIds).emit('invitation_cancelled', {
+          gameId: gameId,
+          byUserId: requesterId,
+        });
+      }
+
+      this.logger.log(`[WS] User ${requesterId} cancelled invitation to ${receiverId}`);
+    } catch (error) {
+      this.logger.error(`[WS] Error cancelling invitation ${gameId}: ${error.message}`);
+      client.emit('error', error.message);
+    }
+  }
+  
 
   @SubscribeMessage('accept_game')
   async handleAccept(
@@ -398,10 +450,10 @@ export class GameGateway {
           client.emit('game_invitation', {
             gameId: game.id,
             fromUserId: game.whiteId,
-            fromUsername: client.data.user.username,
+            fromUsername: 'Adversaire',
           });
         }
-      } else {
+      } else if (game.status === 'ACTIVE') {
         const state = await this.gameService.getReconnectState(game.id, userId);
         if (state) {
           client.join(`game_${game.id}`);

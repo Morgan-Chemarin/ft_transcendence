@@ -10,10 +10,11 @@ type SocialTab = "friends" | "chats";
 export function SocialModule(): JSX.Element {
   const { socket } = useSocket();
   const navigate = useNavigate();
-  
+
   const [incomingGameInvite, setIncomingGameInvite] = useState<GameInvitation | null>(null);
   const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
   const [gameActionPending, setGameActionPending] = useState(false);
+  const [pendingGameId, setPendingGameId] = useState<number | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SocialTab>("friends");
@@ -32,22 +33,23 @@ export function SocialModule(): JSX.Element {
     socket.emit("invite_game", { opponentId: friendId });
   };
 
+  const handleCancelInvite = () => {
+    if (!socket || !pendingGameId) return;
+    socket.emit("cancel_invitation", { gameId: pendingGameId });
+    setInvitingFriendId(null);
+    setPendingGameId(null);
+  };
+
   const handleAcceptGameInvite = () => {
     if (!socket || !incomingGameInvite) return;
 
     setGameActionPending(true);
-    socket.emit("accept_game", {
-      opponentId: incomingGameInvite.fromUserId,
-    });
+    socket.emit("accept_game", { gameId: incomingGameInvite.gameId });
   };
 
   const handleDeclineGameInvite = () => {
     if (!socket || !incomingGameInvite) return;
-
-    socket.emit("decline_game", {
-      requesterId: incomingGameInvite.fromUserId,
-    });
-
+    socket.emit("decline_game", { gameId: incomingGameInvite.gameId });
     setIncomingGameInvite(null);
   };
 
@@ -64,12 +66,26 @@ export function SocialModule(): JSX.Element {
       setIncomingGameInvite(data);
     };
 
+    const handleInviteSent = (data: { gameId: number }) => {
+      setPendingGameId(data.gameId);
+    };
+
+    const handleInvitationPending = (data: { gameId: number; opponentId: number }) => {
+      setInvitingFriendId(data.opponentId);
+      setPendingGameId(data.gameId);
+    };
+
+    const handleInvitationCancelled = () => {
+      setIncomingGameInvite(null);
+    };
+
     const handleGameStart = (data: {
       gameId: number;
       whiteId: number;
     }) => {
       setIncomingGameInvite(null);
       setInvitingFriendId(null);
+      setPendingGameId(null);
       setGameActionPending(false);
       navigate(`/game/${data.gameId}`, {
         state: { whiteId: data.whiteId },
@@ -78,11 +94,13 @@ export function SocialModule(): JSX.Element {
 
     const handleInvitationDeclined = () => {
       setInvitingFriendId(null);
+      setPendingGameId(null);
       setGameActionPending(false);
     };
 
     const handleSocketError = () => {
       setInvitingFriendId(null);
+      setPendingGameId(null);
       setGameActionPending(false);
     };
 
@@ -90,6 +108,9 @@ export function SocialModule(): JSX.Element {
     socket.on("game_invitation", handleGameInvitation);
     socket.on("game_start", handleGameStart);
     socket.on("invitation_declined", handleInvitationDeclined);
+    socket.on("game_invitation:sent", handleInviteSent);
+    socket.on("invitation_pending", handleInvitationPending);
+    socket.on("invitation_cancelled", handleInvitationCancelled);
     socket.on("error", handleSocketError);
 
     if (socket.connected) {
@@ -101,6 +122,9 @@ export function SocialModule(): JSX.Element {
       socket.off("game_invitation", handleGameInvitation);
       socket.off("game_start", handleGameStart);
       socket.off("invitation_declined", handleInvitationDeclined);
+      socket.off("game_invitation:sent", handleInviteSent);
+      socket.off("invitation_pending", handleInvitationPending);
+      socket.off("invitation_cancelled", handleInvitationCancelled);
       socket.off("error", handleSocketError);
     };
   }, [socket, navigate]);
