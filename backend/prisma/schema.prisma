@@ -125,6 +125,7 @@ enum Color {
 }
 
 enum GameStatus {
+  PENDING
   ACTIVE
   WHITE_DISCONNECTED
   BLACK_DISCONNECTED
@@ -159,7 +160,7 @@ model Game {
   turnStartedAt DateTime
 
   // Disconnection
-  status              GameStatus @default(ACTIVE) // ACTIVE, WHITE_DISCONNECTED, BLACK_DISCONNECTED, ABANDONED, FINISHED
+  status              GameStatus @default(PENDING)
   gracePeriodSecs     Int        @default(30) // 30s to forfeit
   whiteDisconnectedAt DateTime?
   blackDisconnectedAt DateTime?

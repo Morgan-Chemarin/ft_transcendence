@@ -51,20 +51,36 @@ export class UsersService {
     return user;
   }
 
-  async getUsersByNames(username: string) {
+  async getUsersByNames(username: string, userId: number) {
     return await this.prisma.user.findMany({
       where: {
         username: {
           contains: username,
           mode: 'insensitive',
         },
+
+        id: { not: userId },
+        AND: [
+          {
+            friend1: {
+              none: { friend2Id: userId, status: 'accepted' },
+            },
+          },
+          {
+            friend2: {
+              none: { friend1Id: userId, status: 'accepted' },
+            },
+          },
+        ],
       },
+
       select: {
         id: true,
         username: true,
         avatarUrl: true,
         status: true,
       },
+
       take: 10,
     });
   }

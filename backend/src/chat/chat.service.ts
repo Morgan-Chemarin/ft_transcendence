@@ -79,8 +79,6 @@ export class ChatService {
       throw new NotFoundException('User not found');
     }
 
-    await this.throwIfBlocked(userId, otherUserId);
-
     const where: Prisma.MessageWhereInput = {
       OR: [
         { senderId: userId, recipientId: otherUserId },
@@ -114,6 +112,17 @@ export class ChatService {
     );
 
     return { messages, total, limit, offset };
+  }
+
+  async getCountUnreadMessage(userId: number) {
+    const count = await this.prisma.message.count({
+      where: {
+        recipientId: userId,
+        readAt: null,
+      },
+    });
+
+    return { unreadCount: count };
   }
 
   async markAsRead(userId: number, senderId: number) {

@@ -1,34 +1,77 @@
+import React from "react";
+import { type SearchedUser } from "../../../api/friends";
+
 type AddFriendFormProps = {
-  receiverId: string;
-  onReceiverIdChange: (value: string) => void;
-  onSubmit: () => void;
-  disabled?: boolean;
+  searchQuery: string;
+  onSearchQueryChange: (val: string) => void;
+  onSearchUsersByUsername: (e: React.FormEvent) => void;
+  searchResults: SearchedUser[];
+  onAddFriend: (userId: number) => void;
+  disabled: boolean;
+  searching: boolean;
 };
 
 export function AddFriendForm({
-  receiverId,
-  onReceiverIdChange,
-  onSubmit,
-  disabled = false,
+  searchQuery,
+  onSearchQueryChange,
+  onSearchUsersByUsername,
+  searchResults,
+  onAddFriend,
+  disabled,
+  searching,
 }: AddFriendFormProps): JSX.Element {
   return (
-    <div className="flex gap-2 mb-4">
-      <input
-        type="number"
-        min={1}
-        value={receiverId}
-        onChange={(e) => onReceiverIdChange(e.target.value)}
-        placeholder="ID utilisateur"
-        className="flex-1 rounded-lg px-3 py-2 bg-white/10 border border-white/20"
-        disabled={disabled}
-      />
-      <button
-        onClick={onSubmit}
-        disabled={disabled}
-        className="px-3 py-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        Envoyer demande
-      </button>
+    <div className="mb-6 rounded-lg bg-black/20 p-4">
+      
+      {/* query pour rechercher par username */}
+      <form onSubmit={onSearchUsersByUsername} className="flex gap-2">
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => onSearchQueryChange(e.target.value)}
+          placeholder="Rechercher par pseudo..."
+          disabled={disabled}
+          className="flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <button
+          type="submit"
+          disabled={disabled || searching || !searchQuery.trim()}
+          className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+        >
+          {searching ? "Recherche..." : "Rechercher"}
+        </button>
+      </form>
+
+      {/* resultats */}
+      {searchResults.length > 0 && (
+        <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-3">
+          <p className="text-xs font-semibold text-gray-400">Résultats :</p>
+          {searchResults.map((user) => (
+            <div
+              key={user.id}
+              className="flex items-center justify-between rounded bg-white/5 px-3 py-2 text-sm"
+            >
+              <div className="flex items-center gap-2">
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt="" className="h-6 w-6 rounded-full" />
+                ) : (
+                  <div className="h-6 w-6 rounded-full bg-indigo-500/30" />
+                )}
+                <span className="font-medium text-white">{user.username}</span>
+              </div>
+              
+              <button
+                type="button"
+                onClick={() => onAddFriend(user.id)}
+                disabled={disabled}
+                className="rounded bg-indigo-600 px-3 py-1 text-xs text-white hover:bg-indigo-500 disabled:opacity-50"
+              >
+                Ajouter
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
