@@ -213,16 +213,18 @@ const CONNECTION_TEXT = {
 function ConnectionBanner({
   stage,
   secsLeft,
+  outcome,
 }: {
   stage: keyof typeof CONNECTION_TEXT;
   secsLeft: number | null;
+  outcome: "cancel" | "forfeit" | null;
 }): JSX.Element {
-  // Both countdowns are backed by a real 30s server timer, so they say what
+  // Every countdown is backed by a real 30s server timer, so they say what
   // actually happens when they hit zero.
   const countdown =
-    secsLeft === null
+    secsLeft === null || outcome === null
       ? null
-      : stage === "opponent_gone"
+      : outcome === "forfeit"
         ? `Forfeit in ${secsLeft}s`
         : `Match cancelled in ${secsLeft}s`;
   return (
@@ -436,6 +438,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
     notice,
     connectionStage,
     stageSecsLeft,
+    stageOutcome,
     gameCancelled,
   } = useChessGame(pvpConfig ?? { mode: "bot" });
 
@@ -536,7 +539,11 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
           <GameCancelledBanner reason={gameCancelled} onBack={onBack} />
         ) : (
           connectionStage && (
-            <ConnectionBanner stage={connectionStage} secsLeft={stageSecsLeft} />
+            <ConnectionBanner
+              stage={connectionStage}
+              secsLeft={stageSecsLeft}
+              outcome={stageOutcome}
+            />
           )
         )}
 

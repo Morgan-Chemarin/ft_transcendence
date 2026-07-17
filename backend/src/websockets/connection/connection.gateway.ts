@@ -127,15 +127,22 @@ export class ConnectionGateway
 
       if (user?.activity === 'IN_GAME')
       {
-        const res = await this.gameService.handlePlayerDisconnection(userId, (forfeitResult) => {
-          const roomId = `game_${forfeitResult.gameId}`;
-          this.server.to(roomId).emit('game_over', {
-            reason: 'opponent_disconnected_timeout',
-            winnerId: forfeitResult.winnerId,
-            loserId: forfeitResult.loserId,
-          });
-          this.server.in(roomId).socketsLeave(roomId);
-          }
+        const res = await this.gameService.handlePlayerDisconnection(
+          userId,
+          (forfeitResult) => {
+            const roomId = `game_${forfeitResult.gameId}`;
+            this.server.to(roomId).emit('game_over', {
+              reason: 'opponent_disconnected_timeout',
+              winnerId: forfeitResult.winnerId,
+              loserId: forfeitResult.loserId,
+            });
+            this.server.in(roomId).socketsLeave(roomId);
+          },
+          (cancelResult) => {
+            const roomId = `game_${cancelResult.gameId}`;
+            this.server.to(roomId).emit('game_cancelled', { reason: 'opponent_left' });
+            this.server.in(roomId).socketsLeave(roomId);
+          },
         );
 
         if (res?.cancelled) {
@@ -153,9 +160,11 @@ export class ConnectionGateway
 
         if (res) {
           const roomId = `game_${res.gameId}`;
+            // outcome tells the client what the countdown actually ends in.
             this.server.to(roomId).emit('opponent_disconnected', {
               userId: userId,
-              timeout: 30
+              timeout: 30,
+              outcome: res.outcome,
             });
 
           await this.prisma.user.update({

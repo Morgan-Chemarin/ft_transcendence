@@ -185,6 +185,7 @@ export class GameService {
       winnerId: number;
       loserId: number;
     }) => void,
+    onCancel: (res: { gameId: number }) => void,
   ) {
     const game = await this.prisma.game.findFirst({
       where: {
@@ -196,8 +197,9 @@ export class GameService {
     if (!game) return null;
 
     /*
-      Still in the connection stage: no move has been played yet, so cancel the
-      match instead of arming a forfeit. Nobody loses a game they never played.
+      Still in the connection stage: cancel right away rather than granting a
+      grace period, since the stage timer already bounds how long the other
+      player waits. Past the stage, the grace period below applies.
     */
     if (this.isInReadyStage(game.id)) {
       this.closeReadyStage(game.id);
@@ -211,6 +213,17 @@ export class GameService {
     const now = new Date();
     const isWhite = game.whiteId === userId;
 
+    /*
+      A forfeit needs both players to have proved they are really playing, which
+      only a move does: white's first move brings moves to 1, black's answer to
+      2. Below that, the grace period ends in a cancel instead.
+      The outcome is frozen here, at disconnection time: reading moves when the
+      timer fires would let the opponent turn a cancel into a forfeit just by
+      moving while the other is away.
+    */
+    const outcome: 'cancel' | 'forfeit' =
+      game.moves.length < 2 ? 'cancel' : 'forfeit';
+
     await this.prisma.game.updateMany({
       where: { id: game.id, result: 'ONGOING' },
       data: {
@@ -223,6 +236,16 @@ export class GameService {
     this.cancelDisconnectTimer(userId);
     const timer = setTimeout(async () => {
       this.disconnectionTimers.delete(userId);
+
+      if (outcome === 'cancel') {
+        if (await this.cancelMatch(game.id)) {
+          this.logger.log(
+            `[WS] Player ${userId} never came back before both had moved, match cancelled gameId=${game.id}`,
+          );
+          onCancel({ gameId: game.id });
+        }
+        return;
+      }
 
       const winnerId = isWhite ? game.blackId : game.whiteId;
       const resultColor = isWhite ? 'BLACK_WIN' : 'WHITE_WIN';
@@ -243,7 +266,7 @@ export class GameService {
     }, 30000);
 
     this.disconnectionTimers.set(userId, timer);
-    return { gameId: game.id, cancelled: false };
+    return { gameId: game.id, cancelled: false, outcome };
   }
 
   /*

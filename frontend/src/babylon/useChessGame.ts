@@ -212,6 +212,11 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
   // tab or a slow frame without drifting away from the server's own timer.
   const [stageDeadline, setStageDeadline] = useState<number | null>(null);
   const [stageSecsLeft, setStageSecsLeft] = useState<number | null>(null);
+  // What the opponent's grace period ends in: a forfeit only once both players
+  // have moved, a plain cancel before that. The server decides, we just report.
+  const [disconnectOutcome, setDisconnectOutcome] = useState<
+    "cancel" | "forfeit" | null
+  >(null);
   const [playerIsWhite, setPlayerIsWhite] = useState<boolean | null>(
     config.mode === "pvp" ? config.playerIsWhite : null,
   );
@@ -680,14 +685,19 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       setOpponentReady(true);
       setStageDeadline(null);
     };
-    const onOpponentDisconnected = (data: { timeout?: number }) => {
+    const onOpponentDisconnected = (data: {
+      timeout?: number;
+      outcome?: "cancel" | "forfeit";
+    }) => {
       setOpponentGone(true);
-      // The server arms its forfeit timer as it emits, so counting from now is
-      // as accurate as the round-trip.
+      setDisconnectOutcome(data?.outcome ?? "forfeit");
+      // The server arms its timer as it emits, so counting from now is as
+      // accurate as the round-trip.
       setStageDeadline(Date.now() + (data?.timeout ?? 30) * 1000);
     };
     const onOpponentReconnected = () => {
       setOpponentGone(false);
+      setDisconnectOutcome(null);
       setStageDeadline(null);
     };
     const onGameCancelled = (data: { reason: string }) => {
@@ -867,10 +877,20 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
               ? "opponent_gone"
               : null;
 
+  // Waiting on a load can only ever end in a cancel; a drop mid-game depends on
+  // whether both players had moved.
+  const stageOutcome: "cancel" | "forfeit" | null =
+    connectionStage === "waiting_opponent"
+      ? "cancel"
+      : connectionStage === "opponent_gone"
+        ? disconnectOutcome
+        : null;
+
   return {
     canvasRef,
     connectionStage,
     stageSecsLeft,
+    stageOutcome,
     gameCancelled,
     botThinking,
     hintPending,
