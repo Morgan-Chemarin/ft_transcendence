@@ -9,6 +9,7 @@ import { Server, Socket } from 'socket.io';
 import { PresenceService } from '../connection/presence.service';
 import { GameService } from '../game/game.service';
 import { Logger } from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @WebSocketGateway({
   cors: {
@@ -24,6 +25,7 @@ export class GameGateway {
   constructor(
     private presenceService: PresenceService,
     private gameService: GameService,
+    private prisma: PrismaService,
   ) {}
 
   // Invite to play
@@ -38,6 +40,18 @@ export class GameGateway {
     if (!requesterId || !opponentId) {
       this.logger.warn(`[WS] Invite failed: Invalid IDs`);
       return client.emit('error', 'Authentication error or invalid opponent');
+    }
+
+    const [requester, opponent] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: requesterId } }),
+      this.prisma.user.findUnique({ where: { id: opponentId } })
+    ]);
+
+    if (requester?.activity === 'IN_GAME') {
+      return client.emit('error', 'You are already in a game');
+    }
+    if (opponent?.activity === 'IN_GAME') {
+      return client.emit('error', 'This user is already in a game');
     }
 
     const opponentSocketIds = this.presenceService.getSocketIds(opponentId);
