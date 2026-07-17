@@ -79,6 +79,15 @@ export function useFriend(accessToken: string | null, socket: any) {
       refreshAll();
     };
 
+    const handleStatusChange = (data: { userId: number; status: string }) => {
+      setFriends((prevFriends) => 
+        prevFriends.map((f) => 
+          f.id === data.userId ? { ...f, status: data.status } : f
+        )
+      );
+    };
+
+    socket.on("user_status_changed", handleStatusChange);
     socket.on("friend_request:new", handleFriendRequestNew);
     socket.on("friend_request:accepted", handleFriendRequestAccepted);
     socket.on("friend_request:rejected", handleFriendRequestRejected);
@@ -87,6 +96,7 @@ export function useFriend(accessToken: string | null, socket: any) {
     return () => {
       socket.off("connect");
 
+      socket.off("user_status_changed", handleStatusChange);
       socket.off("friend_request:new", handleFriendRequestNew);
       socket.off("friend_request:accepted", handleFriendRequestAccepted);
       socket.off("friend_request:rejected", handleFriendRequestRejected);
