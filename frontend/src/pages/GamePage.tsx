@@ -178,12 +178,13 @@ function ChooseDifficultyBanner({
         <span className="text-[18px] sm:text-[30px] text-[#6b4a25]">⚜</span>
       </div>
       <div className="h-px w-48 sm:w-72 bg-[#6b4e2a]/50" />
-      <div className="flex flex-col sm:flex-row gap-3 sm:gap-6 w-full sm:w-auto">
+      {}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 w-full sm:w-auto">
         {options.map((o) => (
           <button
             key={o.key}
             onClick={() => onChoose(o.key)}
-            className="group flex flex-col items-center justify-center gap-1 sm:gap-2 px-8 sm:px-12 py-4 sm:py-8 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
+            className="group flex flex-col items-center justify-center gap-1 sm:gap-2 w-full px-8 sm:px-12 py-4 sm:py-8 rounded-lg border-2 border-[#3d2b18] cursor-pointer transition-all duration-200 hover:scale-105 hover:border-[#c9a84c]"
             style={{
               fontFamily: "'Grenze Gotisch', serif",
               background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
