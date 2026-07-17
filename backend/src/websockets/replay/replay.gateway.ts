@@ -34,9 +34,9 @@ export class ReplayGateway {
 
 			client.emit('game.replay_data', replayData);
 		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
+			const message = error instanceof Error ? error.message : 'Replay unavailable';
 			this.logger.error(`[WS] Replay failed for gameId=${data.gameId}: ${message}`);
-			client.emit('error', message);
+			client.emit('game.replay_error', { message });
 		}
 	}
 }
