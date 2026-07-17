@@ -9,10 +9,10 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PresenceService } from './presence.service';
 import { ConfigService } from '@nestjs/config';
-import { GameService } from '../game/game.service';
 import { Logger } from '@nestjs/common';
 import { InvitationService } from '../invitation/invitation.service';
 import { UtilsService } from '../utils/utils.service';
+import { BotService } from '../bot/bot.service';
 
 // @WebSocketGateway() is like a @Controller.
 // CORS origin is driven by CORS_ORIGIN (comma-separated). In prod everything is
@@ -37,9 +37,9 @@ export class ConnectionGateway
     private jwtService: JwtService,
     private presenceService: PresenceService,
     private configService: ConfigService,
-    private gameService: GameService,
     private invitationService: InvitationService,
     private utilsService: UtilsService,
+    private botService: BotService,
   ) {}
 
   // When a client connect (automatically)
@@ -130,7 +130,7 @@ export class ConnectionGateway
 
     try {
       // Remove any temporary bot game left behind by this player.
-      await this.gameService.deleteUserBotGames(userId);
+      await this.botService.deleteUserBotGames(userId);
 
       const pendingGames = await this.invitationService.getPendingGamesByUser(userId);
       
