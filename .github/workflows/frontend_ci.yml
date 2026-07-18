@@ -54,9 +54,13 @@ jobs:
         working-directory: ./chess-bot
         run: cargo audit
         continue-on-error: true
-      
+
       - name: Install wasm-pack
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      - name: Run chess-bot unit tests (Rust)
+        working-directory: ./chess-bot
+        run: wasm-pack test --node
 
       - name: Build WASM Bot
         working-directory: ./chess-bot
@@ -78,6 +82,50 @@ jobs:
         run: npm audit --audit-level=high
         continue-on-error: true
 
+      - name: Run unit tests (vitest)
+        working-directory: ./frontend
+        run: npm run test:unit
+
       - name: Run build
         working-directory: ./frontend
         run: npm run build
+
+      - name: Install Playwright browsers
+        working-directory: ./frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run e2e tests (Playwright)
+        working-directory: ./frontend
+        run: |
+          nohup npm run preview > preview.log 2>&1 &
+          SERVER_PID=$!
+
+          ready=false
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:5173 > /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$ready" != "true" ]; then
+            echo "Frontend preview server did not become ready in time — server log:" >&2
+            cat preview.log >&2
+            kill "$SERVER_PID" 2>/dev/null || true
+            exit 1
+          fi
+
+          npm run test:e2e
+          TEST_EXIT=$?
+
+          kill "$SERVER_PID" 2>/dev/null || true
+          exit $TEST_EXIT
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7
