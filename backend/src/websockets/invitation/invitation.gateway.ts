@@ -85,6 +85,20 @@ export class InvitationGateway {
       return client.emit('socket_error', 'This user is offline');
     }
 
+    const existingFriendship = await this.prisma.friendship.findFirst({
+      where: {
+        status: 'accepted',
+        OR: [
+          { requesterId: requesterId, receiverId: opponentId },
+          { requesterId: opponentId, receiverId: requesterId },
+        ],
+      },
+    });
+
+    if (!existingFriendship) {
+      return client.emit('socket_error', 'You are no longer friends with this user.');
+    }
+    
     const existingPending = await this.invitationService.getPendingGameByUsers(
       requesterId,
       opponentId,

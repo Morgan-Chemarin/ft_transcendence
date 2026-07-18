@@ -197,7 +197,10 @@ export function ChatSection({
 
             <button
               type="button"
-              disabled={gameActionPending}
+              disabled={
+                gameActionPending ||
+                (!isInvitingSelectedFriend && (!isTimeControlValid || !!invitationForCurrentConversation))
+              }
               onClick={handleGameButtonClick}
               className={
                 "w-max rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed " +

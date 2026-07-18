@@ -102,13 +102,37 @@ export function SocialModule(): JSX.Element {
       setGameActionPending(false);
     };
 
+    const handleFriendRemoved = (data: { removedBy: number }) => {
+      setSelectedFriend((prevFriend) => {
+        if (prevFriend?.id === data.removedBy) {
+          setActiveTab("friends");
+          return null;
+        }
+        return prevFriend;
+      });
+
+      setInvitingFriendId((prevId) => {
+        if (prevId === data.removedBy) {
+          setPendingGameId(null);
+          return null;
+        }
+        return prevId;
+      });
+
+      setIncomingGameInvite((prevInvite) => {
+        if (prevInvite?.fromUserId === data.removedBy) {
+          return null;
+        }
+        return prevInvite;
+      });
+    };
+
     const handleSocketError = (errorMessage: string) => {
-      showToast(errorMessage); 
-  
+      showToast(errorMessage);
+
       setInvitingFriendId(null);
       setPendingGameId(null);
       setGameActionPending(false);
-      setIncomingGameInvite(null);
     };
 
     socket.on("connect", recoverPendingGames);
@@ -118,6 +142,7 @@ export function SocialModule(): JSX.Element {
     socket.on("game_invitation:sent", handleInviteSent);
     socket.on("invitation_pending", handleInvitationPending);
     socket.on("invitation_cancelled", handleInvitationCancelled);
+    socket.on("friend:removed", handleFriendRemoved);
     socket.on("socket_error", handleSocketError);
 
     if (socket.connected) {
@@ -132,6 +157,7 @@ export function SocialModule(): JSX.Element {
       socket.off("game_invitation:sent", handleInviteSent);
       socket.off("invitation_pending", handleInvitationPending);
       socket.off("invitation_cancelled", handleInvitationCancelled);
+      socket.off("friend:removed", handleFriendRemoved);
       socket.off("socket_error", handleSocketError);
     };
   }, [socket, navigate]);
