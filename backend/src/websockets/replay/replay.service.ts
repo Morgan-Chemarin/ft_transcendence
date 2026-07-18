@@ -11,7 +11,7 @@ export class ReplayService {
 	constructor(private prisma: PrismaService) {}
 
 	async getReplayData(gameId: number, userId?: number) {
-		if (!Number.isInteger(gameId) || gameId <= 0) {
+		if (!Number.isInteger(gameId) || gameId <= 0 || gameId > 2147483647) {
 			throw new BadRequestException('Invalid game id');
 		}
 
