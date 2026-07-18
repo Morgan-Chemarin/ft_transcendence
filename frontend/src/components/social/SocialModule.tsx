@@ -31,6 +31,7 @@ export function SocialModule(): JSX.Element {
   const handleInviteGame = (friendId: number, initialTimeSecs: number, incrementMs: number) => {
     if (!socket) return;
 
+    setGameActionPending(true);
     setInvitingFriendId(friendId);
     socket.emit("invite_game", { opponentId: friendId, initialTimeSecs, incrementMs });
   };
@@ -70,6 +71,7 @@ export function SocialModule(): JSX.Element {
 
     const handleInviteSent = (data: { gameId: number }) => {
       setPendingGameId(data.gameId);
+      setGameActionPending(false);
     };
 
     const handleInvitationPending = (data: { gameId: number; opponentId: number }) => {

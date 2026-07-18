@@ -84,6 +84,7 @@ export class ConnectionGateway
         where: {
           OR: [{ whiteId: client.data.user.id }, {blackId: client.data.user.id}],
           result: 'ONGOING',
+          status: 'ACTIVE',
         },
       });
       if (activeGame && activeGame.whiteId !== activeGame.blackId)
