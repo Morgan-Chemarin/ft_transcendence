@@ -17,10 +17,11 @@ export function SocialModule(): JSX.Element {
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SocialTab>("friends");
-  const [chatTargetFriendId, setChatTargetFriendId] = useState<number | null>(null);
 
-  const handleOpenChat = (friendId: number) => {
-    setChatTargetFriendId(friendId);
+  const [selectedFriend, setSelectedFriend] = useState<{ id: number; username: string; avatarUrl: string | null } | null>(null);
+
+  const handleOpenChat = (friend: { id: number; username: string; avatarUrl: string | null }) => {
+    setSelectedFriend(friend);
     setActiveTab("chats");
     setIsOpen(true);
   };
@@ -177,14 +178,14 @@ export function SocialModule(): JSX.Element {
             {activeTab === "friends" && (
               <FriendSection
                 onOpenChat={handleOpenChat}
-                invitingFriendId={invitingFriendId}
               />
             )}
 
             {activeTab === "chats" && (
               <div className="h-full">
                 <ChatSection
-                  forcedFriendId={chatTargetFriendId}
+                  selectedFriend={selectedFriend}
+                  forcedFriendId={selectedFriend.id}
                   onInviteGame={handleInviteGame}
                   incomingGameInvite={incomingGameInvite}
                   onAcceptGameInvite={handleAcceptGameInvite}

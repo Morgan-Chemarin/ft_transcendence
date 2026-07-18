@@ -5,7 +5,7 @@ type FriendsListProps = {
   loading?: boolean;
   error?: string | null;
 
-  onOpenChat?: (friendId: number) => void;
+  onOpenChat?: (friend: { id: number; username: string; avatarUrl: string | null }) => void;
   onRemove?: (friendId: number) => void;
 };
 
@@ -53,7 +53,11 @@ export function FriendsList({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => onOpenChat?.(friend.id)}
+                    onClick={() => onOpenChat({ 
+                      id: friend.id, 
+                      username: friend.username, 
+                      avatarUrl: friend.avatarUrl 
+                    })}
                     className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
                   >
                     Chat
