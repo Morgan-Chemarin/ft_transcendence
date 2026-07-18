@@ -1,3 +1,5 @@
+import type { ChatMessage, ConversationPage } from "../components/social/social.types";
+
 async function extractError(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { message?: string | string[] };
@@ -15,28 +17,6 @@ function getAuthHeaders(token: string): HeadersInit {
     "Content-Type": "application/json",
   };
 }
-
-// fromat brut envoyé par le back
-export type ChatMessage = {
-  id: number;
-  content: string;
-  createdAt: string;
-  readAt: string | null;
-  senderId: number;
-  recipientId: number;
-  sender: {
-    id: number;
-    username: string;
-    avatarUrl: string | null;
-  };
-};
-
-export type ConversationPage = {
-  messages: ChatMessage[];
-  total: number;
-  limit: number;
-  offset: number;
-};
 
 // historique de discussion avec REST
 export async function getConversation(

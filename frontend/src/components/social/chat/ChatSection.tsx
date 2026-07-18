@@ -1,21 +1,14 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { useSocket } from "../../../context/SocketContext";
-import type { GameInvitation } from "../social.types";
-
 import { useChat } from "../../../hooks/useChat";
+
 import { ChatHeader } from "./ChatHeader";
 import { ChatMessageList } from "./ChatMessageList";
 import { ChatGameInvite } from "./ChatGameInvite";
 import { ChatInput } from "./ChatInput";
-import type { ChatMessage } from "../../../api/chat";
 
-export type MessageStatus = "sending" | "sent" | "failed" | "read";
-
-// on utilise le formatt brut + norte status
-export type UIChatMessage = ChatMessage & { 
-  status: MessageStatus;
-};
+import type { GameInvitation } from "../social.types";
 
 type ChatSectionProps = {
   forcedFriendId?: number | null;

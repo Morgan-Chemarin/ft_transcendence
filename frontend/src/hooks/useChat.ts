@@ -6,9 +6,8 @@ import {
   unblockUser,
   getBlockStatus,
   markAsRead,
-  type ChatMessage,
 } from "../api/chat";
-import type { UIChatMessage } from "../components/social/chat/ChatSection";
+import type { ChatMessage, UIChatMessage } from "../components/social/social.types";
 
 export function useChat(selectedFriendId: number | null, accessToken: string | null, socket: any) {
   const [loading, setLoading] = useState(true);

@@ -3,9 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useSocket } from "../../context/SocketContext";
 import { ChatSection } from "./chat/ChatSection";
 import { FriendSection } from "./friends/FriendSection";
-import type { GameInvitation } from "./social.types";
 
-type SocialTab = "friends" | "chats";
+import type { GameInvitation, SocialTab } from "./social.types";
 
 export function SocialModule(): JSX.Element {
   const { socket } = useSocket();

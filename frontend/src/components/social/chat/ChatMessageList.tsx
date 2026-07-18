@@ -1,4 +1,4 @@
-import type { UIChatMessage } from "./ChatSection";
+import type { UIChatMessage } from "../social.types";
 
 type ChatMessageListProps = {
   messages: UIChatMessage[];
