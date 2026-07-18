@@ -30,54 +30,49 @@ export function FriendsList({
 
   return (
     <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2">
+        {friends.map((friend) => {
 
-      {friends.length === 0 ? (
-        <p className="text-gray-400">Aucun ami pour le moment.</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {friends.map((friend) => {
+          return (
+            <li
+              key={friend.id}
+              className="flex items-center justify-between rounded-lg bg-white/5 px-4 py-3"
+            >
+              <div className="flex flex-col">
+                <span>{friend.username}</span>
+                <span className="text-sm text-gray-400">
+                  {friend.status ?? "OFFLINE"}
+                </span>
+              </div>
 
-            return (
-              <li
-                key={friend.id}
-                className="flex items-center justify-between rounded-lg bg-white/5 px-4 py-3"
-              >
-                <div className="flex flex-col">
-                  <span>{friend.username}</span>
-                  <span className="text-sm text-gray-400">
-                    {friend.status ?? "OFFLINE"}
-                  </span>
-                </div>
+              {/* ouvrir chat */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenChat?.({ 
+                    id: friend.id, 
+                    username: friend.username, 
+                    avatarUrl: friend.avatarUrl 
+                  })}
+                  className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+                >
+                  Chat
+                </button>
 
-                {/* ouvrir chat */}
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpenChat({ 
-                      id: friend.id, 
-                      username: friend.username, 
-                      avatarUrl: friend.avatarUrl 
-                    })}
-                    className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
-                  >
-                    Chat
-                  </button>
-
-                  {/* supprimer ami */}
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => onRemove?.(friend.id)}
-                    className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400"
-                  >
-                    Supprimer
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                {/* supprimer ami */}
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => onRemove?.(friend.id)}
+                  className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400"
+                >
+                  Supprimer
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

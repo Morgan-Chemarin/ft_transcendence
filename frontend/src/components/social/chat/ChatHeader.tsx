@@ -1,6 +1,6 @@
 type ChatHeaderProps = {
   selectedFriendId: number | null;
-  friendProfile?: { username: string; avatarUrl: string | null };
+  friendProfile?: { username: string; avatarUrl: string | null } | null;
   isBlockedByMe: boolean;
   onBlock: () => void;
   onUnblock: () => void;

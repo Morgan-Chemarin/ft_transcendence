@@ -20,16 +20,15 @@ export function useFriend(accessToken: string | null, socket: any) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchedUser[]>([]);
   const [searching, setSearching] = useState(false);
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-
+  
   const refreshAll = async () => {
     if (!accessToken) return;
     setLoading(true);
     setError(null);
-
+    
     try {
       const [friendsData, pendingData] = await Promise.all([
         getFriends(accessToken),
@@ -43,37 +42,35 @@ export function useFriend(accessToken: string | null, socket: any) {
       setLoading(false);
     }
   };
-
+  
   //! load initial friendlist
   useEffect(() => {
     if (accessToken) {
       refreshAll();
     }
   }, [accessToken]);
-
+  
   //! socker listener for game invite
   useEffect(() => {
     if (!socket) return;
-
-    socket.on("connect", () => {
-      console.log("WS connected", socket.id);
-    });
-
+    
+    
+    
     const handleFriendRequestNew = (data: any) => {
       console.log("friend_request:new", data);
       refreshAll();
     };
-
+    
     const handleFriendRequestAccepted = (data: any) => {
       console.log("friend_request:accepted", data);
       refreshAll();
     };
-
+    
     const handleFriendRequestRejected = (data: any) => {
       console.log("friend_request:rejected", data);
       refreshAll();
     };
-
+    
     const handleFriendRemoved = (data: any) => {
       console.log("friend:removed", data);
       refreshAll();
@@ -83,10 +80,8 @@ export function useFriend(accessToken: string | null, socket: any) {
     socket.on("friend_request:accepted", handleFriendRequestAccepted);
     socket.on("friend_request:rejected", handleFriendRequestRejected);
     socket.on("friend:removed", handleFriendRemoved);
-
-    return () => {
-      socket.off("connect");
-
+    
+    return () => {      
       socket.off("friend_request:new", handleFriendRequestNew);
       socket.off("friend_request:accepted", handleFriendRequestAccepted);
       socket.off("friend_request:rejected", handleFriendRequestRejected);

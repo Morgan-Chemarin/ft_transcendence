@@ -185,12 +185,13 @@ export function SocialModule(): JSX.Element {
               <div className="h-full">
                 <ChatSection
                   selectedFriend={selectedFriend}
-                  forcedFriendId={selectedFriend.id}
                   onInviteGame={handleInviteGame}
                   incomingGameInvite={incomingGameInvite}
                   onAcceptGameInvite={handleAcceptGameInvite}
                   onDeclineGameInvite={handleDeclineGameInvite}
                   gameActionPending={gameActionPending}
+                  invitingFriendId={invitingFriendId}
+                  onCancelInvite={handleCancelInvite}
                 />
               </div>
             )}
