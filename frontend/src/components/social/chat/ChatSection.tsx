@@ -70,6 +70,8 @@ export function ChatSection({
     }
   };
 
+  const friendProfile = messages.find((m) => m.sender.id === selectedFriendId)?.sender;
+
   const invitationForCurrentConversation = 
     incomingGameInvite?.fromUserId === selectedFriendId ? incomingGameInvite : null;
 
@@ -78,6 +80,7 @@ export function ChatSection({
       
       <ChatHeader 
         selectedFriendId={selectedFriendId}
+        friendProfile={friendProfile}
         isBlockedByMe={isBlockedByMe}
         error={error}
         onBlock={handleBlockClick}

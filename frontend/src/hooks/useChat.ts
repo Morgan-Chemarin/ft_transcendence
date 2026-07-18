@@ -151,7 +151,7 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
       socket.off("user_stop_typing", onUserStopTyping);
       socket.off("messages_read", onMessageRead);
     };
-  }, [socket, selectedFriendId, accessToken]); //! selectefFriendId ?
+  }, [socket, selectedFriendId, accessToken]);
 
   // handle chat
   const onSendMessage = async (content: string) => {
