@@ -13,6 +13,10 @@ on:
       - 'backend/**'
       - 'scripts/gdpr.sh'
 
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-gdpr:
     name: Build & test
@@ -27,6 +31,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Cleanup local env files
+        run: rm -f .env .env.local backend/.env backend/.env.local
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -47,6 +54,10 @@ jobs:
       - name: Generate Prisma Client
         working-directory: ./backend
         run: npx prisma generate
+
+      - name: Build Project
+        working-directory: ./backend
+        run: npm run build
 
       - name: Run Unit Tests
         working-directory: ./backend
@@ -78,3 +89,7 @@ jobs:
 
           POSTGRES_IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' postgres)
           echo "DATABASE_URL=postgresql://user:password@$POSTGRES_IP:5432/transcendence_db?schema=public" >> $GITHUB_ENV
+      
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose -f docker-compose.dev.yml down -v
