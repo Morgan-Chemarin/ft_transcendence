@@ -45,6 +45,16 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('chess-bot/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
 
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Dependency security audit (cargo audit)
+        working-directory: ./chess-bot
+        run: cargo audit
+        continue-on-error: true
+      
       - name: Install wasm-pack
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
@@ -62,6 +72,11 @@ jobs:
       - name: Install dependencies
         working-directory: ./frontend
         run: npm ci
+
+      - name: Dependency security audit (npm audit)
+        working-directory: ./frontend
+        run: npm audit --audit-level=high
+        continue-on-error: true
 
       - name: Run build
         working-directory: ./frontend
