@@ -146,4 +146,27 @@ export class InvitationService {
       return true;
     });
   }
+
+  async abortActiveGame(gameId: number) {
+    return await this.prisma.$transaction(async (tx) => {
+      const game = await tx.game.findUnique({
+        where: { id: gameId },
+        select: { whiteId: true, blackId: true },
+      });
+
+      if (!game) {
+        return false;
+      }
+
+      await tx.game.delete({ where: { id: gameId } });
+
+      await tx.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+
+      this.logger.log(`Active game aborted/deleted gameId=${gameId}`);
+      return true;
+    });
+  }
 }
