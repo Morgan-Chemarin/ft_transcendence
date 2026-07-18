@@ -51,7 +51,9 @@ export class InvitationGateway {
       );
     }
 
-    const requester = await this.prisma.user.findById(requesterId);
+    const requester = await this.prisma.user.findUnique({
+      where: { id : requesterId },
+    });
 
     if (requester?.activity === 'IN_GAME') {
       return client.emit(

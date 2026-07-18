@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { useSocket } from "../../../context/SocketContext";
 import { useChat } from "../../../hooks/useChat";
@@ -78,9 +78,9 @@ export function ChatSection({
 
   // fonction pour bloquer quelqu'un
   const handleBlockClick = async () => {
-    try{
+    try {
       await onBlockClick();
-    } 
+    }
     catch (e) {
       setError(e instanceof Error ? e.message : "Erreur blocage");
     }
@@ -90,7 +90,7 @@ export function ChatSection({
   const handleUnblockClick = async () => {
     try {
       await onUnblockClick();
-    } 
+    }
     catch (e) {
       setError(e instanceof Error ? e.message : "Erreur déblocage");
     }
@@ -105,16 +105,21 @@ export function ChatSection({
 
   const handleGameButtonClick = () => {
     if (!selectedFriendId) return;
+
     if (isInvitingSelectedFriend) {
       onCancelInvite?.();
     } else {
-      onInviteGame?.(selectedFriendId);
+      onInviteGame?.(
+        selectedFriendId,
+        timeControl.initialTimeSecs,
+        timeControl.incrementMs,
+      );
     }
   };
 
   return (
-    <section className="flex h-full w-full max-w-md mx-auto flex-col rounded-xl border border-white/10 bg-white/5 p-6 overflow-hidden">      
-    
+    <section className="flex h-full w-full max-w-md mx-auto flex-col rounded-xl border border-white/10 bg-white/5 p-6 overflow-hidden">
+
       <ChatHeader
         friendProfile={selectedFriend}
         selectedFriendId={selectedFriendId}
@@ -192,37 +197,26 @@ export function ChatSection({
 
             <button
               type="button"
-              disabled={gameActionPending || !isTimeControlValid}
-              onClick={() => onInviteGame?.(selectedFriendId, timeControl.initialTimeSecs, timeControl.incrementMs)}
-              className="w-max rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+              disabled={gameActionPending}
+              onClick={handleGameButtonClick}
+              className={
+                "w-max rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed " +
+                (isInvitingSelectedFriend
+                  ? "bg-red-500 hover:bg-red-400 disabled:bg-red-500/40"
+                  : "bg-indigo-500 hover:bg-indigo-400 disabled:bg-indigo-500/40")
+              }
             >
-              {gameActionPending ? "Inviting..." : "Propose a match"}
+              {gameActionPending
+                ? "Inviting..."
+                : isInvitingSelectedFriend
+                  ? "Cancel invitation"
+                  : "Propose a match"}
             </button>
           </div>
 
-          
-          {/* proposer match */}
-          <button
-            type="button"
-            disabled={gameActionPending}
-            onClick={handleGameButtonClick}
-            className={
-              "w-max rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed " +
-              (isInvitingSelectedFriend
-                ? "bg-red-500 hover:bg-red-400 disabled:bg-red-500/40"
-                : "bg-indigo-500 hover:bg-indigo-400 disabled:bg-indigo-500/40")
-            }
-          >
-            {isInvitingSelectedFriend
-              ? "Annuler l'invitation"
-              : gameActionPending
-                ? "Invitation..."
-                : "Proposer un match"}
-          </button>
-
           <div className="flex-1 min-h-0 overflow-hidden">
-            <ChatMessageList 
-              messages={messages} 
+            <ChatMessageList
+              messages={messages}
               loading={loading}
               userId={user?.id}
             />
