@@ -95,11 +95,12 @@ export async function getBlockStatus(
 export async function markAsRead(
   token: string,
   senderId: number,
-): Promise<void> {
+): Promise<{ markedAsRead: number }> {
   const res = await fetch(`/chat/read/${senderId}`, {
     method: "PATCH",
     headers: getAuthHeaders(token),
   });
 
   if (!res.ok) throw new Error(await extractError(res));
+  return (await res.json()) as { markedAsRead: number};
 }

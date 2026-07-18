@@ -84,8 +84,8 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
     if (!socket || !selectedFriendId || !accessToken) return;
 
     // quand on recoit un msg
-    const msg = async (dto: any) => {
-      if (dto.senderId !== selectedFriendId && dto.friendId !== selectedFriendId)
+    const msg = async (dto: ChatMessage) => {
+      if (dto.senderId !== selectedFriendId && dto.recipientId !== selectedFriendId)
 		    return;
       setMessages((prev) => [...prev, toUIChatMessage(dto)]);
 
@@ -118,14 +118,14 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
 		    setIsFriendTyping(false);
     };
 	
-    // readAt ??
     const onMessageRead = (dto: { readerId: number; readAt: string }) => {
-      if (dto.readerId !== selectedFriendId)
-        return;
-      setMessages((prev) => 
-        prev.map((m) => 
-          m.senderId !== selectedFriendId ? { ...m, status: "read" } : m
-        )
+      if (dto.readerId === selectedFriendId)
+        setMessages((prev) => 
+          prev.map((m) => 
+            m.senderId !== selectedFriendId && !m.readAt
+                ? { ...m, readAt: dto.readAt, status: "read" }
+                : m
+          )
       );
     };
 
