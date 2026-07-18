@@ -9,7 +9,7 @@ import { ChatMessageList } from "./ChatMessageList";
 import { ChatGameInvite } from "./ChatGameInvite";
 import { ChatInput } from "./ChatInput";
 
-export type MessageStatus = "sending" | "sent" | "failed";
+export type MessageStatus = "sending" | "sent" | "failed" | "read";
 
 export type Message = {
   id: number;
@@ -38,7 +38,7 @@ export function ChatSection({
   gameActionPending = false,
 }: ChatSectionProps): JSX.Element {
 
-  const { accessToken } = useAuth();
+  const { accessToken, user } = useAuth();
   const { socket } = useSocket();
   const [selectedFriendId, setSelectedFriendId] = useState<number | null>(null);
 
@@ -112,7 +112,8 @@ export function ChatSection({
 
           <ChatMessageList 
             messages={messages} 
-            loading={loading} 
+            loading={loading}
+            userId={user?.id}
           />
 
           <ChatGameInvite 

@@ -28,7 +28,7 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
     senderId: dto.senderId,
     content: dto.content,
     createdAt: dto.createdAt,
-    status: "sent",
+    status: dto.readAt ? "read" : "sent",
   });
 
   useEffect(() => {
@@ -86,12 +86,21 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
 
   // useEffect for on ws ( pour recevoir socket)
   useEffect(() => {
-    if (!socket || !selectedFriendId) return;
+    if (!socket || !selectedFriendId || !accessToken) return;
 
-    const msg = (dto: any) => {
+    // quand on recoit un msg
+    const msg = async (dto: any) => {
       if (dto.senderId !== selectedFriendId && dto.friendId !== selectedFriendId)
 		    return;
       setMessages((prev) => [...prev, toMessage(dto, selectedFriendId)]);
+
+      if (dto.senderId === selectedFriendId) {
+        try {
+          await markAsRead(accessToken, selectedFriendId);
+        } catch (e) {
+          console.warn("Erreur auto-read", e);
+        }
+      }
     };
 
     const onBlocked = (dto: { blockedBy: number }) => {
@@ -114,12 +123,19 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
 		    setIsFriendTyping(false);
     };
 	
+    const onMessageRead = (dto: { senderId: number, userId: number }) => {
+      setMessages((prev) => 
+        prev.map((m) => 
+          m.senderId !== selectedFriendId ? { ...m, status: "read" } : m
+        )
+      );
+    };
+
     // new_message
     // user_blocked
     // user_unblocked
     // user_typing
     // user_stop_typing
-
     // message_read
 
     socket.on("new_message", msg);
@@ -127,6 +143,7 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
     socket.on("user_unblocked", onUnblocked);
     socket.on("user_typing", onUserTyping);
     socket.on("user_stop_typing", onUserStopTyping);
+    socket.on("messages_read", onMessageRead);
 
     return () => {
       socket.off("new_message", msg);
@@ -134,8 +151,9 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
       socket.off("user_unblocked", onUnblocked);
       socket.off("user_typing", onUserTyping);
       socket.off("user_stop_typing", onUserStopTyping);
+      socket.off("messages_read", onMessageRead);
     };
-  }, [socket, selectedFriendId]); //! selectefFriendId ?
+  }, [socket, selectedFriendId, accessToken]); //! selectefFriendId ?
 
   // handle chat
   const onSendMessage = async (content: string) => {
