@@ -36,7 +36,7 @@ export class ReplayGateway {
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			this.logger.error(`[WS] Replay failed for gameId=${data.gameId}: ${message}`);
-			client.emit('error', message);
+			client.emit('socket_error', message);
 		}
 	}
 }
