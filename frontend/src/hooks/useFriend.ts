@@ -20,7 +20,6 @@ export function useFriend(accessToken: string | null, socket: any) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchedUser[]>([]);
   const [searching, setSearching] = useState(false);
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -38,7 +37,11 @@ export function useFriend(accessToken: string | null, socket: any) {
       setFriends(friendsData);
       setPending(pendingData);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erreur lors du chargement des données.");
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Erreur lors du chargement des données."
+      );
     } finally {
       setLoading(false);
     }
@@ -55,13 +58,9 @@ export function useFriend(accessToken: string | null, socket: any) {
   useEffect(() => {
     if (!socket) return;
 
-    socket.on("connect", () => {
-      console.log("WS connected", socket.id);
-    });
-
     const handleStatusChange = (data: { userId: number; status: string }) => {
-      setFriends((prevFriends) => 
-        prevFriends.map((f) => 
+      setFriends((prevFriends) =>
+        prevFriends.map((f) =>
           f.id === data.userId ? { ...f, status: data.status } : f
         )
       );
@@ -94,8 +93,8 @@ export function useFriend(accessToken: string | null, socket: any) {
     socket.on("friend:removed", handleFriendRemoved);
 
     return () => {
-      socket.off("connect");
       socket.off("user_status_changed", handleStatusChange);
+
       socket.off("friend_request:new", handleFriendRequestNew);
       socket.off("friend_request:accepted", handleFriendRequestAccepted);
       socket.off("friend_request:rejected", handleFriendRequestRejected);
@@ -103,11 +102,10 @@ export function useFriend(accessToken: string | null, socket: any) {
     };
   }, [socket, accessToken]);
 
-  // action  
+  // action
   const onSearchUsername = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accessToken || !searchQuery.trim())
-      return;
+    if (!accessToken || !searchQuery.trim()) return;
 
     setSearching(true);
     setError(null);
@@ -115,11 +113,14 @@ export function useFriend(accessToken: string | null, socket: any) {
     try {
       const results = await searchUsersByUsername(accessToken, searchQuery);
       setSearchResults(results);
-      if (results.length === 0) { //?
+      if (results.length === 0) {
+        //?
         setMessage("Aucun utilisateur trouvé.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de la recherche");
+      setError(
+        err instanceof Error ? err.message : "Erreur lors de la recherche"
+      );
     } finally {
       setSearching(false);
     }
@@ -127,8 +128,7 @@ export function useFriend(accessToken: string | null, socket: any) {
 
   //! handler friend request
   const onAddFriendById = async (userId: number) => {
-    if (!accessToken)
-      return;
+    if (!accessToken) return;
 
     try {
       setMessage(null);
@@ -139,16 +139,16 @@ export function useFriend(accessToken: string | null, socket: any) {
 
       setSearchQuery("");
       setSearchResults([]);
-
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Erreur d'envoi de la demande";
+      const msg =
+        e instanceof Error ? e.message : "Erreur d'envoi de la demande";
       setError(msg);
-      setMessage(null);    }
+      setMessage(null);
+    }
   };
 
   const onAccept = async (requesterId: number) => {
-    if (!accessToken)
-      return;
+    if (!accessToken) return;
 
     try {
       setMessage(null);
@@ -165,8 +165,7 @@ export function useFriend(accessToken: string | null, socket: any) {
 
   // reject friends request
   const onReject = async (requesterId: number) => {
-    if (!accessToken)
-      return;
+    if (!accessToken) return;
 
     try {
       setMessage(null);
@@ -183,8 +182,7 @@ export function useFriend(accessToken: string | null, socket: any) {
 
   // remove friends
   const onRemoveFriend = async (friendId: number) => {
-    if (!accessToken)
-      return;
+    if (!accessToken) return;
 
     try {
       setMessage(null);
