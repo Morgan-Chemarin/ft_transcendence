@@ -30,13 +30,14 @@ export class ReplayGateway {
 		try {
 			const gameIdNum =
 				typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
-			const replayData = await this.replayService.getReplayData(gameIdNum);
+			const userId = Number(client.data.user?.id);
+			const replayData = await this.replayService.getReplayData(gameIdNum, userId);
 
 			client.emit('game.replay_data', replayData);
 		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
+			const message = error instanceof Error ? error.message : 'Replay unavailable';
 			this.logger.error(`[WS] Replay failed for gameId=${data.gameId}: ${message}`);
-			client.emit('error', message);
+			client.emit('game.replay_error', { message });
 		}
 	}
 }
