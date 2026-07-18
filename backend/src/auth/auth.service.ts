@@ -14,7 +14,7 @@ import { LoginResponseDTO } from './dto/login-res.dto';
 import * as bcrypt from 'bcryptjs';
 import { MailService } from '../mail/mail.service';
 import * as crypto from 'crypto';
-import { getRequestId } from 'src/common/context/request.context';
+import { getRequestId } from '../common/context/request.context';
 
 @Injectable()
 export class AuthService {

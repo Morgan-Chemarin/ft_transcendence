@@ -7,8 +7,8 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddFriendDto } from './dto/add-friend.dto';
-import { getRequestId } from 'src/common/context/request.context';
-import { FriendshipGateway } from 'src/websockets/friendship/friendship.gateway';
+import { getRequestId } from '../common/context/request.context';
+import { FriendshipGateway } from '../websockets/friendship/friendship.gateway';
 
 @Injectable()
 export class FriendshipsService {
