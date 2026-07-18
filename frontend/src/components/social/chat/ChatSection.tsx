@@ -8,15 +8,12 @@ import { ChatHeader } from "./ChatHeader";
 import { ChatMessageList } from "./ChatMessageList";
 import { ChatGameInvite } from "./ChatGameInvite";
 import { ChatInput } from "./ChatInput";
+import type { ChatMessage } from "../../../api/chat";
 
 export type MessageStatus = "sending" | "sent" | "failed" | "read";
 
-export type Message = {
-  id: number;
-  friendId: number;
-  senderId: number;
-  content: string;
-  createdAt: string;
+// on utilise le formatt brut + norte status
+export type UIChatMessage = ChatMessage & { 
   status: MessageStatus;
 };
 

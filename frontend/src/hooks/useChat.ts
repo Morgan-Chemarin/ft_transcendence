@@ -8,26 +8,22 @@ import {
   markAsRead,
   type ChatMessage,
 } from "../api/chat";
-import type { Message } from "../components/social/chat/ChatSection";
+import type { UIChatMessage } from "../components/social/chat/ChatSection";
 
 export function useChat(selectedFriendId: number | null, accessToken: string | null, socket: any) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // afficher les messages de la discussion
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<UIChatMessage[]>([]);
 
   const [isBlockedByMe, setIsBlockedByMe] = useState(false);
   const [amIBlocked, setAmIBlocked] = useState(false);
 
   const [isFriendTyping, setIsFriendTyping] = useState(false);
 
-  const toMessage = (dto: ChatMessage, friendId: number): Message => ({
-    id: dto.id,
-    friendId,
-    senderId: dto.senderId,
-    content: dto.content,
-    createdAt: dto.createdAt,
+  const toUIChatMessage = (dto: ChatMessage): UIChatMessage => ({
+    ...dto,
     status: dto.readAt ? "read" : "sent",
   });
 
@@ -53,7 +49,7 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
         setAmIBlocked(!!blockStatus.blockedByThem);
 
         const conversationMapped = data.messages
-          .map((m: any) => toMessage(m, selectedFriendId as number))
+          .map((m: any) => toUIChatMessage(m))
           .sort((a: any, b: any) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
           
         setMessages(conversationMapped);
@@ -92,9 +88,9 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
     const msg = async (dto: any) => {
       if (dto.senderId !== selectedFriendId && dto.friendId !== selectedFriendId)
 		    return;
-      setMessages((prev) => [...prev, toMessage(dto, selectedFriendId)]);
+      setMessages((prev) => [...prev, toUIChatMessage(dto)]);
 
-      if (dto.senderId === selectedFriendId) {
+      if (dto.recipientId === selectedFriendId) {
         try {
           await markAsRead(accessToken, selectedFriendId);
         } catch (e) {
@@ -123,7 +119,9 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
 		    setIsFriendTyping(false);
     };
 	
-    const onMessageRead = (dto: { senderId: number, userId: number }) => {
+    const onMessageRead = (dto: { readerId: number; readAt: string }) => {
+      if (dto.readerId !== selectedFriendId)
+        return;
       setMessages((prev) => 
         prev.map((m) => 
           m.senderId !== selectedFriendId ? { ...m, status: "read" } : m
@@ -159,7 +157,7 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
   const onSendMessage = async (content: string) => {
     if (!selectedFriendId || !accessToken) return;
     const dto = await sendMessage(accessToken, selectedFriendId, content);
-    setMessages((prev) => [...prev, toMessage(dto, selectedFriendId)]);
+    setMessages((prev) => [...prev, toUIChatMessage(dto)]);
   };
 
   const onBlockClick = async () => {

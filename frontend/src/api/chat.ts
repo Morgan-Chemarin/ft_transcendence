@@ -16,6 +16,7 @@ function getAuthHeaders(token: string): HeadersInit {
   };
 }
 
+// fromat brut envoyé par le back
 export type ChatMessage = {
   id: number;
   content: string;

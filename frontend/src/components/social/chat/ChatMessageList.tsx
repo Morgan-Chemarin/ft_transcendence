@@ -1,7 +1,7 @@
-import type { Message } from "./ChatSection";
+import type { UIChatMessage } from "./ChatSection";
 
 type ChatMessageListProps = {
-  messages: Message[];
+  messages: UIChatMessage[];
   loading: boolean;
   userId?: number;
 };
