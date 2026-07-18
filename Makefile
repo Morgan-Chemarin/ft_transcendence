@@ -122,9 +122,10 @@ prisma-generate:
 check-db:
 	$(COMPOSE_DEV) --profile tools up studio
 
-# apply already created Prisma migrations (run after dev-fclean, db-reset, or in prod after a pull)
+# apply already created Prisma migrations to the PROD db (run in prod after a pull).
+# The dev stack applies pending migrations on its own at `make dev` (backend Dockerfile CMD).
 migrate:
-	$(COMPOSE_DEV) exec backend npx prisma migrate deploy
+	$(COMPOSE) exec backend npx prisma migrate deploy
 
 # Seeds a verified test user (test@test.com / Test1234!) so you can log in without
 # going through the email-verification flow.
@@ -132,6 +133,8 @@ seed:
 	$(COMPOSE_DEV) exec backend node prisma/seed.js
 
 # run when prisma/schema.prisma is modified: creates a new migration.
+# Requires the DEV stack running (`make dev`): only dev bind-mounts ./backend/prisma,
+# so the generated migration is written back to the repo. Errors out if dev is down.
 migrate-dev:
 	$(COMPOSE_DEV) exec backend npx prisma migrate dev
 
