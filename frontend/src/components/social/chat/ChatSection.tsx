@@ -76,8 +76,8 @@ export function ChatSection({
     incomingGameInvite?.fromUserId === selectedFriendId ? incomingGameInvite : null;
 
   return (
-    <section className="w-full max-w-3xl rounded-xl border border-white/10 bg-white/5 p-4">
-      
+    <section className="flex h-full w-full max-w-md mx-auto flex-col rounded-xl border border-white/10 bg-white/5 p-6 overflow-hidden">      
+    
       <ChatHeader 
         selectedFriendId={selectedFriendId}
         friendProfile={friendProfile}
@@ -103,11 +103,13 @@ export function ChatSection({
             {gameActionPending ? "Invitation..." : "Proposer un match"}
           </button>
 
-          <ChatMessageList 
-            messages={messages} 
-            loading={loading}
-            userId={user?.id}
-          />
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <ChatMessageList 
+              messages={messages} 
+              loading={loading}
+              userId={user?.id}
+            />
+          </div>
 
           <ChatGameInvite 
             invitation={invitationForCurrentConversation}

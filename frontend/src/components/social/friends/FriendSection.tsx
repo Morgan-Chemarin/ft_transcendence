@@ -33,7 +33,7 @@ export function FriendSection({
   } = useFriend(accessToken, socket);
 
   return (
-    <div className="w-full max-w-md">
+    <div className="w-full max-w-md mx-auto p-4">
       {message && <p className="text-indigo-300 mb-2 text-sm">{message}</p>}
         
       {/* form add friend */}

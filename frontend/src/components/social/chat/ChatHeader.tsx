@@ -10,7 +10,7 @@ type ChatHeaderProps = {
 export function ChatHeader({ selectedFriendId, friendProfile, isBlockedByMe, onBlock, onUnblock, error }: ChatHeaderProps) {
   return (
     <>
-      <div className="flex justify-between items-center mb-3 border-b border-white/10 pb-3">        <h2 className="text-xl font-semibold">Chat</h2>
+      <div className="flex justify-between items-center mb-3 border-b border-white/10 pb-3">
         
         <div className="flex items-center gap-3">
           {friendProfile && selectedFriendId ? (
