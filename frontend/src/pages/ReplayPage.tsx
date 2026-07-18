@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useSocket } from "../context/SocketContext";
 import { useChessGame } from "../babylon/useChessGame";
@@ -9,6 +9,31 @@ interface ReplayData {
   whiteUsername: string;
   blackUsername: string;
   result: string;
+}
+
+// Wood-and-parchment button matching the tavern theme used across the game UI.
+function TavernButton({
+  children,
+  className,
+  style,
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
+  return (
+    <button
+      {...rest}
+      className={`cursor-pointer rounded-md border border-[#2a1a0c] text-[#f4e7c9] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed ${className ?? ""}`}
+      style={{
+        fontFamily: "'Grenze Gotisch', serif",
+        fontWeight: 600,
+        background: "linear-gradient(#6f4d27, #4a3117)",
+        boxShadow:
+          "inset 0 1px 0 rgba(255,220,150,0.25), 0 2px 6px rgba(0,0,0,0.4)",
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  );
 }
 
 // Stable references so the replay hook's effect doesn't re-run while loading.
@@ -108,15 +133,22 @@ export const ReplayPage = () => {
 
   return (
     <div className="h-screen bg-[#1a1a1a] text-white flex flex-col items-center p-5">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&family=Roboto:wght@400;500&display=swap');
+        @keyframes cm-rise {
+          from { opacity: 0; transform: translateY(28px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
       <div className="w-full max-w-[80vh] flex justify-between items-center mb-4">
-        <button onClick={() => navigate(-1)} className="px-4 py-2 border border-white/30 rounded hover:bg-white/10">
+        <TavernButton onClick={() => navigate(-1)} className="px-4 py-1.5 text-[15px]">
           ← Back
-        </button>
-        <div className="text-center">
-          <h2 className="text-xl font-bold">
+        </TavernButton>
+        <div className="text-center" style={{ fontFamily: "'Grenze Gotisch', serif" }}>
+          <h2 className="text-2xl font-bold text-[#e2d0a4]" style={{ letterSpacing: "0.03em" }}>
             {replayData ? `${replayData.whiteUsername} vs ${replayData.blackUsername}` : "Replay"}
           </h2>
-          <span className="text-sm text-gray-400">
+          <span className="text-sm text-[#c9a84c]/70">
             {replayData ? `Result: ${replayData.result}` : "Loading…"}
           </span>
         </div>
@@ -126,51 +158,96 @@ export const ReplayPage = () => {
       <div ref={windowRef} className={`relative w-full max-w-[80vh] aspect-square rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] bg-[#1a1a1a]${controlsHidden ? " cursor-none" : ""}`}>
         <canvas ref={canvasRef} className="w-full h-full block touch-none" />
         {!replayData && !replayError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-white">
+          <div
+            className="absolute inset-0 flex items-center justify-center bg-black/60 text-[#d4b483]"
+            style={{ fontFamily: "'Grenze Gotisch', serif", fontWeight: 600 }}
+          >
             Loading archive over WebSocket...
           </div>
         )}
 
         {replayError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/75 p-6 text-center text-white">
-            <div className="max-w-md rounded-2xl border border-white/15 bg-slate-950/90 p-6 shadow-2xl">
-              <h3 className="text-lg font-semibold">Replay Not Available</h3>
-              <p className="mt-3 text-sm text-gray-300">{replayError}</p>
-              <div className="mt-5 flex justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => navigate("/dashboard", { replace: true })}
-                  className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400"
+          <div
+            className="absolute inset-0 flex items-center justify-center p-6 text-center"
+            style={{
+              background:
+                "radial-gradient(ellipse at center, rgba(10,6,2,0.82) 0%, rgba(0,0,0,0.93) 100%)",
+            }}
+          >
+            <div
+              className="flex flex-col items-center gap-5 max-w-md rounded-xl border-4 border-[#3d2b18] px-10 py-8"
+              style={{
+                fontFamily: "'Grenze Gotisch', serif",
+                background:
+                  "radial-gradient(120% 120% at 50% 0%, #2e2016 0%, #1a1208 100%)",
+                boxShadow:
+                  "inset 0 0 30px rgba(0,0,0,0.5), 0 0 80px rgba(100,70,20,0.2), 0 20px 60px rgba(0,0,0,0.8)",
+                animation: "cm-rise 0.5s cubic-bezier(0.22,1,0.36,1) both",
+              }}
+            >
+              <div className="flex items-center gap-3">
+                <span className="text-[22px] text-[#c9a84c]">⚜</span>
+                <h3
+                  className="text-[28px] leading-none text-[#d4b483]"
+                  style={{ fontWeight: 700, textShadow: "0 1px 0 rgba(0,0,0,0.5)" }}
                 >
-                  Back to the dashboard
-                </button>
+                  Replay unavailable
+                </h3>
+                <span className="text-[22px] text-[#c9a84c]">⚜</span>
               </div>
+              <div className="h-px w-40 bg-[#c9a84c]/30" />
+              <p
+                className="text-[15px] text-[#d4b483]/70"
+                style={{ fontFamily: "'Exo 2', sans-serif" }}
+              >
+                {replayError}
+              </p>
+              <TavernButton
+                type="button"
+                onClick={() => navigate("/dashboard", { replace: true })}
+                className="px-6 py-2 text-[17px]"
+              >
+                ← Back to the dashboard
+              </TavernButton>
             </div>
           </div>
         )}
 
-        <button onClick={toggleFullscreen} className={`absolute top-3 left-3 z-30 px-4 py-2 border border-white/30 rounded bg-black/40 hover:bg-white/10 ${fade}`}>
+        <TavernButton
+          onClick={toggleFullscreen}
+          className={`absolute top-3 left-3 z-30 px-4 py-1.5 text-[14px] ${fade}`}
+        >
           {isFullscreen ? "⤢ Exit" : "⛶ Fullscreen"}
-        </button>
+        </TavernButton>
 
-        <div className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center gap-4 bg-black/60 p-4 rounded-xl border border-white/20 ${fade}`}>
-          <button onClick={firstMove} disabled={currentMoveIndex === 0} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
+        <div
+          className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center gap-3 p-3 rounded-lg border-2 border-[#3d2b18] ${fade}`}
+          style={{
+            background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
+            boxShadow:
+              "0 4px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,220,150,0.08)",
+          }}
+        >
+          <TavernButton onClick={firstMove} disabled={currentMoveIndex === 0} className="px-4 py-2 text-[15px]">
             ⏪
-          </button>
-          <button onClick={prevMove} disabled={currentMoveIndex === 0} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
+          </TavernButton>
+          <TavernButton onClick={prevMove} disabled={currentMoveIndex === 0} className="px-4 py-2 text-[15px]">
             ◀
-          </button>
+          </TavernButton>
 
-          <span className="font-mono text-lg min-w-[80px] text-center">
+          <span
+            className="text-[20px] min-w-[80px] text-center text-[#e2d0a4] tabular-nums"
+            style={{ fontFamily: "'Grenze Gotisch', serif", fontWeight: 700 }}
+          >
             {currentMoveIndex} / {maxIndex}
           </span>
 
-          <button onClick={nextMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
+          <TavernButton onClick={nextMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 text-[15px]">
             ▶
-          </button>
-          <button onClick={lastMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 rounded bg-[#3d2b18] hover:bg-[#6b4a25] disabled:opacity-50 transition-colors">
+          </TavernButton>
+          <TavernButton onClick={lastMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 text-[15px]">
             ⏩
-          </button>
+          </TavernButton>
         </div>
       </div>
     </div>
