@@ -17,9 +17,13 @@ on:
       - 'chess-bot/**'
       - '.github/workflows/frontend_ci.yml'
 
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-unit-tests:
-    name: Build and unit tests
+    name: Build, tests & e2e
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
