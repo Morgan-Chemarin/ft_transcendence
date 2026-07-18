@@ -9,8 +9,11 @@ COMPOSE_DEV = docker compose -f docker-compose.dev.yml
 
 all: up
 
-# start the prod stack (build + run in background)
+# start the prod stack (build + run in background).
+# Stops the dev stack first: both stacks share container names + host ports and
+# are mutually exclusive, so `make` is a self-contained switch from any state.
 up: certs
+	-$(COMPOSE_DEV) --profile tools down --remove-orphans
 	$(COMPOSE) up --build -d
 
 # stop the prod stack, keeps volumes (db) intact
@@ -40,8 +43,10 @@ build:
 #  DEV stack  (docker-compose.dev.yml) — Vite hot-reload, wasm prebuilt
 # ============================================================
 
-# start the dev stack (Vite hot-reload + prebuilt wasm) and apply Prisma migrations
+# start the dev stack (Vite hot-reload + prebuilt wasm) and apply Prisma migrations.
+# Stops the prod stack first (mutually exclusive, see `up`).
 dev:
+	-$(COMPOSE) down --remove-orphans
 	$(COMPOSE_DEV) up --build -d --remove-orphans --wait
 
 # stop the dev stack, keeps volumes (db + wasm) intact
@@ -107,9 +112,13 @@ status:
 logs:
 	$(COMPOSE) logs -f
 
-# open an interactive shell in container <name>, e.g. make shell-backend
+# open an interactive shell in a PROD container <name>, e.g. make shell-backend
 shell-%:
-	$(TERM) -e "bash -c 'docker compose exec -it $* sh; exec bash'"
+	$(TERM) -e "bash -c '$(COMPOSE) exec -it $* sh; exec bash'"
+
+# open an interactive shell in a DEV container <name>, e.g. make shell-dev-backend
+shell-dev-%:
+	$(TERM) -e "bash -c '$(COMPOSE_DEV) exec -it $* sh; exec bash'"
 
 # --- Prisma ------
 
@@ -122,16 +131,22 @@ prisma-generate:
 check-db:
 	$(COMPOSE_DEV) --profile tools up studio
 
-# apply already created Prisma migrations (run after dev-fclean, db-reset, or in prod after a pull)
+# apply already created Prisma migrations to the PROD db (run in prod after a pull).
+# The dev stack applies pending migrations on its own at `make dev` (backend Dockerfile CMD).
 migrate:
-	$(COMPOSE_DEV) exec backend npx prisma migrate deploy
+	$(COMPOSE) exec backend npx prisma migrate deploy
 
 # Seeds a verified test user (test@test.com / Test1234!) so you can log in without
 # going through the email-verification flow.
 seed:
+	$(COMPOSE) exec backend node prisma/seed.js
+
+seed-dev:
 	$(COMPOSE_DEV) exec backend node prisma/seed.js
 
 # run when prisma/schema.prisma is modified: creates a new migration.
+# Requires the DEV stack running (`make dev`): only dev bind-mounts ./backend/prisma,
+# so the generated migration is written back to the repo. Errors out if dev is down.
 migrate-dev:
 	$(COMPOSE_DEV) exec backend npx prisma migrate dev
 
@@ -150,4 +165,4 @@ db-reset:
 .PHONY: all up certs down re clean fclean fclean-re build \
 	dev dev-down dev-re dev-clean dev-fclean dev-status dev-logs dev-build \
 	down-all nuke nuke-hard status logs \
-	prisma-generate check-db migrate seed migrate-dev db-shell db-reset
+	prisma-generate check-db migrate seed seed-dev migrate-dev db-shell db-reset

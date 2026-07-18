@@ -1,6 +1,18 @@
 // Profile API — the authenticated user's own account (GET/PATCH /users/me).
 // Auth = Bearer header (see backend jwt.strategy). The token is stored at login in localStorage.
 
+// A finished/ongoing game as seen from the profile.
+export interface GameRecord {
+  id: number;
+  result: string;
+  createdAt: string;
+  moves: string[];
+  whiteId?: number | null;
+  blackId?: number | null;
+  white?: { username: string } | null;
+  black?: { username: string } | null;
+}
+
 // Mirrors UsersService.getMyProfile select. Keep in sync if the select changes.
 export interface MyProfile {
   id: number;
@@ -9,6 +21,8 @@ export interface MyProfile {
   avatarUrl: string;
   status: string;
   createdAt: string;
+  gamesAsWhite: GameRecord[];
+  gamesAsBlack: GameRecord[];
 }
 
 export async function getMyProfile(token: string): Promise<MyProfile> {
@@ -31,8 +45,11 @@ export interface UpdateProfileInput {
   email?: string;
 }
 
-// PATCH response: see UsersService.updateProfile select (no createdAt).
-export type ProfileFields = Omit<MyProfile, "createdAt">;
+// PATCH response: see UsersService.updateProfile select (scalar account fields only).
+export type ProfileFields = Omit<
+  MyProfile,
+  "createdAt" | "gamesAsWhite" | "gamesAsBlack"
+>;
 
 export async function updateProfile(
   input: UpdateProfileInput,

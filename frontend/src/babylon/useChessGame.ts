@@ -506,12 +506,20 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onUnavailable = (r: { gameId: number }) => {
       if (r.gameId === gid) setGameUnavailable(true);
     };
+    const onClosedGameOver = (r: { whiteId?: number }) => {
+      setPlayerIsWhite(r.whiteId != null ? r.whiteId === myId : true);
+    };
+    const onClosedGameCancelled = () => setGameUnavailable(true);
     socket.on("game_reconnected", onReconnect);
     socket.on("game_unavailable", onUnavailable);
+    socket.on("game_over", onClosedGameOver);
+    socket.on("game_cancelled", onClosedGameCancelled);
     socket.emit("game.sync", { gameId: gid });
     return () => {
       socket.off("game_reconnected", onReconnect);
       socket.off("game_unavailable", onUnavailable);
+      socket.off("game_over", onClosedGameOver);
+      socket.off("game_cancelled", onClosedGameCancelled);
     };
   }, [isPvp, playerIsWhite, socket]);
 

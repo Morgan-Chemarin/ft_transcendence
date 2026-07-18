@@ -5,11 +5,15 @@ interface GameState {
   gameId: string | number;
   whiteTimeMs: number;
   blackTimeMs: number;
-  turnStartedAt: number | string; 
-  activeColor: string; 
+  turnStartedAt: number | string;
+  activeColor: string;
+  moveCount?: number;
+  moves?: unknown[];
 }
 
-export const useGameClock = () => {
+// `running` freezes the local countdown (and the timeout claim) once the game is
+// over — otherwise the interval keeps decrementing the last active player's clock.
+export const useGameClock = (running: boolean = true) => {
 	const [whiteTime, setWhiteTime] = useState<number>(0);
 	const [blackTime, setBlackTime] = useState<number>(0);
 	const [activeColor, setActiveColor] = useState<'w' | 'b' | null>(null);
@@ -29,11 +33,16 @@ export const useGameClock = () => {
 
 			const normalizedColor = data.activeColor?.toLowerCase().startsWith('w') ? 'w' : 'b';
 
+			const moveCount = typeof data.moveCount === 'number'
+				? data.moveCount
+				: Array.isArray(data.moves) ? data.moves.length : undefined;
+
 			gameStateRef.current = {
 				...data,
 				gameId: data.gameId ?? gameStateRef.current?.gameId,
 				turnStartedAt: turnStartedAtMs,
-				activeColor: normalizedColor
+				activeColor: normalizedColor,
+				moveCount: moveCount ?? gameStateRef.current?.moveCount
 			};
 
 			if (typeof data.whiteTimeMs === 'number')
@@ -59,9 +68,14 @@ export const useGameClock = () => {
 	}, [socket]);
 
 	useEffect(() => {
+		if (!running)
+			return;
 		const interval = setInterval(() => {
 		const state = gameStateRef.current;
 		if (!state || !state.turnStartedAt)
+			return;
+
+		if (typeof state.moveCount === 'number' && state.moveCount < 2)
 			return;
 
 		const elapsed = Date.now() - (state.turnStartedAt as number);
@@ -89,7 +103,7 @@ export const useGameClock = () => {
 	}, 50);
 
 	return () => clearInterval(interval);
-}, [socket]);
+}, [socket, running]);
 
 	return { whiteTime, blackTime, activeColor };
 };

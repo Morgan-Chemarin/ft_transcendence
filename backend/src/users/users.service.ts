@@ -26,6 +26,27 @@ export class UsersService {
         avatarUrl: true,
         status: true,
         createdAt: true,
+        // Games played, for the profile's match history + replay entry point.
+        gamesAsWhite: {
+          select: {
+            id: true,
+            result: true,
+            createdAt: true,
+            moves: true,
+            blackId: true,
+            black: { select: { username: true } },
+          },
+        },
+        gamesAsBlack: {
+          select: {
+            id: true,
+            result: true,
+            createdAt: true,
+            moves: true,
+            whiteId: true,
+            white: { select: { username: true } },
+          },
+        },
       },
     });
     if (!user) {
