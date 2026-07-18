@@ -1,0 +1,145 @@
+import { Injectable, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+
+@Injectable()
+export class InvitationService {
+	private readonly logger = new Logger(InvitationService.name);
+
+	constructor(private prisma: PrismaService) {}
+
+	async createPendingMatch(
+		requesterId: number,
+		receiverId: number,
+		initialTimeSecs: number,
+		incrementMs: number,
+	) {
+		return this.prisma.game.create({
+			data: {
+				whiteId: requesterId,
+				blackId: receiverId,
+				result: 'ONGOING',
+				status: 'PENDING',
+				fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
+				moves: [],
+				initialTimeSecs,
+				incrementMs,
+				whiteTimeMs: initialTimeSecs * 1000,
+				blackTimeMs: initialTimeSecs * 1000,
+				activeColor: 'WHITE',
+				turnStartedAt: new Date(),
+			},
+		});
+	}
+
+	async getGameById(gameId: number) {
+		return this.prisma.game.findUnique({
+			where: { id: gameId },
+		});
+	}
+
+	async acceptPendingMatch(gameId: number, accepterId: number) {
+		const game = await this.prisma.game.findUnique({
+			where: { id: gameId },
+		});
+
+		if (!game) {
+			throw new NotFoundException('Game not found');
+		}
+
+		if (game.status !== 'PENDING') {
+			throw new BadRequestException('Game is no longer available');
+		}
+
+		if (game.blackId !== accepterId) {
+			throw new BadRequestException('You are not invited to this game');
+		}
+
+		return await this.prisma.$transaction(async (tx) => {
+			const updated = await tx.user.updateMany({
+				where: {
+					id: { in: [game.whiteId, game.blackId] },
+					activity: { not: 'IN_GAME' },
+				},
+				data: { activity: 'IN_GAME' },
+			});
+
+			if (updated.count !== 2) {
+				throw new BadRequestException('One player is already in a game');
+			}
+
+			const updatedGame = await tx.game.update({
+				where: { id: gameId },
+				data: {
+					status: 'ACTIVE',
+					turnStartedAt: new Date(),
+				},
+			});
+
+			this.logger.log(
+				`Pending match accepted gameId=${gameId} white=${updatedGame.whiteId} black=${updatedGame.blackId}`,
+			);
+
+			return updatedGame;
+		});
+	}
+
+	async getUserGames(userId: number) {
+		return this.prisma.game.findMany({
+			where: {
+				result: 'ONGOING',
+				OR: [{ whiteId: userId }, { blackId: userId }],
+			},
+		});
+	}
+
+	async getPendingGameByUsers(user1Id: number, user2Id: number) {
+		return this.prisma.game.findFirst({
+			where: {
+				status: 'PENDING',
+				OR: [
+					{ whiteId: user1Id, blackId: user2Id },
+					{ whiteId: user2Id, blackId: user1Id },
+				],
+			},
+		});
+	}
+
+	async getPendingGamesByUser(userId: number) {
+		return this.prisma.game.findMany({
+			where: {
+				status: 'PENDING',
+				OR: [{ whiteId: userId }, { blackId: userId }],
+			},
+		});
+	}
+
+	async cancelMatch(gameId: number) {
+		return await this.prisma.$transaction(async (tx) => {
+			const game = await tx.game.findUnique({
+				where: { id: gameId },
+				select: { whiteId: true, blackId: true },
+			});
+
+			if (!game) {
+				return false;
+			}
+
+			const deleted = await tx.game.deleteMany({
+				where: { id: gameId, result: 'ONGOING' },
+			});
+
+			if (deleted.count === 0) {
+				return false;
+			}
+
+			await tx.user.updateMany({
+				where: { id: { in: [game.whiteId, game.blackId] } },
+				data: { activity: 'AVAILABLE' },
+			});
+
+			this.logger.log(`Match cancelled gameId=${gameId}`);
+
+			return true;
+		});
+	}
+}

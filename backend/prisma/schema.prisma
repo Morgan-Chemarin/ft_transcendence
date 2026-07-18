@@ -153,6 +153,7 @@ model Game {
 
   // Timings
   initialTimeSecs Int // Match duration
+  incrementMs     Int @default(3000) // Time added per move (Fischer increment)
   whiteTimeMs     Int // Time left for white
   blackTimeMs     Int
 

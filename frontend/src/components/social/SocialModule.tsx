@@ -26,11 +26,11 @@ export function SocialModule(): JSX.Element {
     setIsOpen(true);
   };
 
-  const handleInviteGame = (friendId: number) => {
+  const handleInviteGame = (friendId: number, initialTimeSecs: number, incrementMs: number) => {
     if (!socket) return;
 
     setInvitingFriendId(friendId);
-    socket.emit("invite_game", { opponentId: friendId });
+    socket.emit("invite_game", { opponentId: friendId, initialTimeSecs, incrementMs });
   };
 
   const handleCancelInvite = () => {
