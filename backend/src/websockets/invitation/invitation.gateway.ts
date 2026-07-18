@@ -52,12 +52,12 @@ export class InvitationGateway {
     }
 
     const requester = await this.prisma.user.findUnique({
-      where: { id : requesterId },
+      where: { id: requesterId },
     });
 
     if (requester?.activity === 'IN_GAME') {
       return client.emit(
-        'error',
+        'socket_error',
         "You cannot send invitations while you're playing a game",
       );
     }
@@ -91,7 +91,7 @@ export class InvitationGateway {
     );
     if (existingPending) {
       return client.emit(
-        'error',
+        'socket_error',
         'You already have a pending invitation with this player',
       );
     }
@@ -138,7 +138,7 @@ export class InvitationGateway {
       }
       if (game.whiteId !== requesterId) {
         return client.emit(
-          'error',
+          'socket_error',
           'Only the sender can cancel the invitation',
         );
       }
@@ -199,7 +199,7 @@ export class InvitationGateway {
       if (requesterSocketIds.length === 0) {
         await this.invitationService.cancelMatch(gameId);
         return client.emit(
-          'error',
+          'socket_error',
           'Player who sent you invitation is now offline',
         );
       }
@@ -227,7 +227,7 @@ export class InvitationGateway {
           `[WS] Accept failed: User ${requesterId} crashed right before joining room`,
         );
         return client.emit(
-          'error',
+          'socket_error',
           'Opponent disconnected during room creation',
         );
       }

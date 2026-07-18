@@ -11,6 +11,7 @@ import {
   type PendingFriendRequest,
   type SearchedUser,
 } from "../api/friends";
+import { useToast } from "../lib/toast";
 
 export function useFriend(accessToken: string | null, socket: any) {
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -23,6 +24,8 @@ export function useFriend(accessToken: string | null, socket: any) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+const { showToast } = useToast();
 
   const refreshAll = async () => {
     if (!accessToken) return;
@@ -42,6 +45,7 @@ export function useFriend(accessToken: string | null, socket: any) {
           ? e.message
           : "Erreur lors du chargement des données."
       );
+      showToast(message);
     } finally {
       setLoading(false);
     }
@@ -121,6 +125,7 @@ export function useFriend(accessToken: string | null, socket: any) {
       setError(
         err instanceof Error ? err.message : "Erreur lors de la recherche"
       );
+      showToast(message);
     } finally {
       setSearching(false);
     }
@@ -143,6 +148,7 @@ export function useFriend(accessToken: string | null, socket: any) {
       const msg =
         e instanceof Error ? e.message : "Erreur d'envoi de la demande";
       setError(msg);
+      showToast(msg);
       setMessage(null);
     }
   };
@@ -159,6 +165,7 @@ export function useFriend(accessToken: string | null, socket: any) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur acceptation";
       setError(msg);
+      showToast(msg);
       setMessage(null);
     }
   };
@@ -176,6 +183,7 @@ export function useFriend(accessToken: string | null, socket: any) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur refus demande";
       setError(msg);
+      showToast(msg);
       setMessage(null);
     }
   };
@@ -193,6 +201,7 @@ export function useFriend(accessToken: string | null, socket: any) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur suppression ami";
       setError(msg);
+      showToast(msg);
       setMessage(null);
     }
   };
