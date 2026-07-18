@@ -128,39 +128,39 @@ export function SocialModule(): JSX.Element {
     };
 
     const handleSocketError = (errorMessage: string) => {
-      showToast(errorMessage);
-
+      showToast(errorMessage); 
+  
       setInvitingFriendId(null);
       setPendingGameId(null);
       setGameActionPending(false);
     };
 
-    socket.on("connect", recoverPendingGames);
-    socket.on("game_invitation", handleGameInvitation);
-    socket.on("game_start", handleGameStart);
-    socket.on("invitation_declined", handleInvitationDeclined);
-    socket.on("game_invitation:sent", handleInviteSent);
-    socket.on("invitation_pending", handleInvitationPending);
-    socket.on("invitation_cancelled", handleInvitationCancelled);
-    socket.on("friend:removed", handleFriendRemoved);
-    socket.on("socket_error", handleSocketError);
+      socket.on("connect", recoverPendingGames);
+      socket.on("game_invitation", handleGameInvitation);
+      socket.on("game_start", handleGameStart);
+      socket.on("invitation_declined", handleInvitationDeclined);
+      socket.on("game_invitation:sent", handleInviteSent);
+      socket.on("invitation_pending", handleInvitationPending);
+      socket.on("invitation_cancelled", handleInvitationCancelled);
+      socket.on("friend:removed", handleFriendRemoved);
+      socket.on("socket_error", handleSocketError);
 
-    if (socket.connected) {
-      recoverPendingGames();
-    }
+      if (socket.connected) {
+        recoverPendingGames();
+      }
 
-    return () => {
-      socket.off("connect", recoverPendingGames);
-      socket.off("game_invitation", handleGameInvitation);
-      socket.off("game_start", handleGameStart);
-      socket.off("invitation_declined", handleInvitationDeclined);
-      socket.off("game_invitation:sent", handleInviteSent);
-      socket.off("invitation_pending", handleInvitationPending);
-      socket.off("invitation_cancelled", handleInvitationCancelled);
-      socket.off("friend:removed", handleFriendRemoved);
-      socket.off("socket_error", handleSocketError);
-    };
-  }, [socket, navigate]);
+      return () => {
+        socket.off("connect", recoverPendingGames);
+        socket.off("game_invitation", handleGameInvitation);
+        socket.off("game_start", handleGameStart);
+        socket.off("invitation_declined", handleInvitationDeclined);
+        socket.off("game_invitation:sent", handleInviteSent);
+        socket.off("invitation_pending", handleInvitationPending);
+        socket.off("invitation_cancelled", handleInvitationCancelled);
+        socket.off("friend:removed", handleFriendRemoved);
+        socket.off("socket_error", handleSocketError);
+      };
+    }, [socket, navigate]);
 
   const tabClass = (tab: SocialTab) =>
     "px-3 py-1.5 rounded-lg text-sm font-medium border " +
