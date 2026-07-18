@@ -39,6 +39,11 @@ jobs:
         working-directory: ./backend
         run: npm ci
 
+      - name: Dependency security audit (npm audit)
+        working-directory: ./backend
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
       - name: Generate Prisma Client
         working-directory: ./backend
         run: npx prisma generate
