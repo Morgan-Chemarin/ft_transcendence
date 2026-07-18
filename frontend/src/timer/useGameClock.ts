@@ -5,8 +5,10 @@ interface GameState {
   gameId: string | number;
   whiteTimeMs: number;
   blackTimeMs: number;
-  turnStartedAt: number | string; 
-  activeColor: string; 
+  turnStartedAt: number | string;
+  activeColor: string;
+  moveCount?: number;
+  moves?: unknown[];
 }
 
 export const useGameClock = () => {
@@ -29,11 +31,16 @@ export const useGameClock = () => {
 
 			const normalizedColor = data.activeColor?.toLowerCase().startsWith('w') ? 'w' : 'b';
 
+			const moveCount = typeof data.moveCount === 'number'
+				? data.moveCount
+				: Array.isArray(data.moves) ? data.moves.length : undefined;
+
 			gameStateRef.current = {
 				...data,
 				gameId: data.gameId ?? gameStateRef.current?.gameId,
 				turnStartedAt: turnStartedAtMs,
-				activeColor: normalizedColor
+				activeColor: normalizedColor,
+				moveCount: moveCount ?? gameStateRef.current?.moveCount
 			};
 
 			if (typeof data.whiteTimeMs === 'number')
@@ -62,6 +69,9 @@ export const useGameClock = () => {
 		const interval = setInterval(() => {
 		const state = gameStateRef.current;
 		if (!state || !state.turnStartedAt)
+			return;
+
+		if (typeof state.moveCount === 'number' && state.moveCount < 2)
 			return;
 
 		const elapsed = Date.now() - (state.turnStartedAt as number);

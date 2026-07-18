@@ -10,6 +10,7 @@ export class GameService {
 
   constructor(private prisma: PrismaService) {}
 
+
   /*
   It acts as the ultimate arbiter by linking your chess engine to Prisma,
   it validates the legality of the move, determines whether the game has ended (checkmate/stalemate),
@@ -30,7 +31,7 @@ export class GameService {
     const isWhiteTurn = game.activeColor === 'WHITE';
     let elapsedMs = 0;
 
-    if (game.moves.length === 0)
+    if (game.moves.length <= 1)
       elapsedMs = 0;
     else
       elapsedMs = now.getTime() - game.turnStartedAt.getTime();
@@ -110,7 +111,7 @@ export class GameService {
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
     );
-    return { ...response, gameId, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime, turnStartedAt: now, activeColor: isWhiteTurn ? 'BLACK' : 'WHITE' };
+    return { ...response, gameId, whiteTimeMs: newWhiteTime, blackTimeMs: newBlackTime, turnStartedAt: now, activeColor: isWhiteTurn ? 'BLACK' : 'WHITE', moveCount: game.moves.length + 1 };
   }
 
   async claimTimeout(gameId: number, claimerId: number) {
@@ -120,6 +121,8 @@ export class GameService {
       throw new BadRequestException('Game is over.');
     if (claimerId !== game.whiteId && claimerId !== game.blackId)
       throw new BadRequestException();
+    if (game.moves.length <= 1)
+      throw new BadRequestException('Timers have not started yet.');
     const now = new Date();
     const isWhiteTurn = game.activeColor === 'WHITE';
     const elapsedMs = now.getTime() - game.turnStartedAt.getTime();

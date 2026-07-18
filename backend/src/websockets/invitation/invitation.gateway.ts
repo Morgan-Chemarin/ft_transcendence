@@ -192,6 +192,7 @@ export class InvitationGateway {
 				blackTimeMs: updatedGame.blackTimeMs,
 				turnStartedAt: updatedGame.turnStartedAt,
 				activeColor: updatedGame.activeColor,
+				moveCount: updatedGame.moves.length,
 			};
 
 			this.utilsService.openReadyStage(
