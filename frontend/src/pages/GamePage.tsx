@@ -545,7 +545,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       {showNames && (
         <div className="w-full flex justify-center mt-2 mb-1.5">
           <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">
-            <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
+            <span className="text-[17px] font-bold" style={{ fontFamily: "'Roboto', sans-serif" }}>
               {opponentName}
             </span>
             {clockReady && <TimerChip time={oppTime} active={oppActive} />}
@@ -567,30 +567,33 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
         {}
         {isFullscreen && clockReady && !gameOver && !gameEnding && (
-          <div className="absolute top-1/2 right-3 -translate-y-1/2 z-30 flex flex-col items-end gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-[13px] text-white/70" style={{ fontFamily: "'Roboto', sans-serif" }}>
+          <>
+            <div className="pointer-events-none absolute z-30 flex items-center gap-2 top-2 left-1/2 -translate-x-1/2 min-[1900px]:top-[calc(50%-2.6rem)] min-[1900px]:left-auto min-[1900px]:right-3 min-[1900px]:translate-x-0">
+              <span className="text-[13px] font-bold text-white/90" style={{ fontFamily: "'Roboto', sans-serif" }}>
                 {opponentName}
               </span>
+              {connectionStage === "opponent_gone" && (
+                <OfflineTag secsLeft={stageSecsLeft} />
+              )}
               <TimerChip time={oppTime} active={oppActive} />
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[13px] text-white/70" style={{ fontFamily: "'Roboto', sans-serif" }}>
+            <div className="pointer-events-none absolute z-30 flex items-center gap-2 bottom-2 left-1/2 -translate-x-1/2 min-[1900px]:bottom-[calc(50%-2.6rem)] min-[1900px]:left-auto min-[1900px]:right-3 min-[1900px]:translate-x-0">
+              <span className="text-[13px] font-bold text-white/90" style={{ fontFamily: "'Roboto', sans-serif" }}>
                 {user!.username}
               </span>
               <TimerChip time={myTime} active={myActive} />
             </div>
-          </div>
+          </>
         )}
 
         <TavernButton
           onClick={toggleFullscreen}
-          className={`absolute top-3 left-3 z-30 px-4 py-1.5 text-[14px] ${fade}`}
+          className={`absolute top-2 left-2 sm:top-3 sm:left-3 z-30 px-[clamp(8px,2vmin,16px)] py-[clamp(3px,0.9vmin,6px)] text-[clamp(10px,2.8vmin,14px)] ${fade}`}
         >
           {isFullscreen ? "⤢ Exit" : "⛶ Fullscreen"}
         </TavernButton>
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&family=Roboto:wght@400;500&display=swap');
+          @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap');
           @keyframes dot-blink {
             0%, 80%, 100% { opacity: 0; }
             40% { opacity: 1; }
@@ -668,7 +671,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               <button
                 onClick={undoMove}
                 disabled={botThinking}
-                className="bg-black/65 text-white border border-white/30 rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="bg-black/65 text-white border border-white/30 rounded-full px-[clamp(8px,2.2vmin,20px)] py-[clamp(4px,1vmin,8px)] text-[clamp(10px,2.5vmin,13px)] tracking-wider cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ fontFamily: "'Exo 2', sans-serif" }}
               >
                 ↶ Undo
@@ -676,7 +679,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
             )}
             <button
               onClick={toggleHint}
-              className={`rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border ${
+              className={`rounded-full px-[clamp(8px,2.2vmin,20px)] py-[clamp(4px,1vmin,8px)] text-[clamp(10px,2.5vmin,13px)] tracking-wider cursor-pointer border ${
                 hintShown
                   ? "bg-[#3b82f6]/80 text-white border-[#3b82f6]"
                   : "bg-black/65 text-white/80 border-white/30"
@@ -696,7 +699,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
             <button
               onClick={offerDraw}
               disabled={drawOfferSent}
-              className="rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-black/65 text-white/80 border-white/30 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="rounded-full px-[clamp(8px,2.2vmin,20px)] py-[clamp(4px,1vmin,8px)] text-[clamp(10px,2.5vmin,13px)] tracking-wider cursor-pointer border bg-black/65 text-white/80 border-white/30 disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ fontFamily: "'Exo 2', sans-serif" }}
             >
               {drawOfferSent ? "Draw offered…" : "Offer draw"}
@@ -714,14 +717,14 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
                     setConfirmResign(false);
                     resign();
                   }}
-                  className="rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-[#7f1d1d]/80 text-white border-[#ef4444]/50"
+                  className="rounded-full px-[clamp(8px,2vmin,16px)] py-[clamp(4px,1vmin,8px)] text-[clamp(10px,2.5vmin,13px)] tracking-wider cursor-pointer border bg-[#7f1d1d]/80 text-white border-[#ef4444]/50"
                   style={{ fontFamily: "'Exo 2', sans-serif" }}
                 >
                   Yes
                 </button>
                 <button
                   onClick={() => setConfirmResign(false)}
-                  className="rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-black/65 text-white/80 border-white/30"
+                  className="rounded-full px-[clamp(8px,2vmin,16px)] py-[clamp(4px,1vmin,8px)] text-[clamp(10px,2.5vmin,13px)] tracking-wider cursor-pointer border bg-black/65 text-white/80 border-white/30"
                   style={{ fontFamily: "'Exo 2', sans-serif" }}
                 >
                   No
@@ -730,7 +733,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
             ) : (
               <button
                 onClick={() => setConfirmResign(true)}
-                className="rounded-full px-3 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-[13px] tracking-wider cursor-pointer border bg-[#7f1d1d]/80 text-white border-[#ef4444]/50"
+                className="rounded-full px-[clamp(8px,2.2vmin,20px)] py-[clamp(4px,1vmin,8px)] text-[clamp(10px,2.5vmin,13px)] tracking-wider cursor-pointer border bg-[#7f1d1d]/80 text-white border-[#ef4444]/50"
                 style={{ fontFamily: "'Exo 2', sans-serif" }}
               >
                 Resign
@@ -801,7 +804,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       {showNames && (
         <div className="w-full flex justify-center mt-1.5">
           <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">
-            <span className="text-[17px]" style={{ fontFamily: "'Roboto', sans-serif" }}>
+            <span className="text-[17px] font-bold" style={{ fontFamily: "'Roboto', sans-serif" }}>
               {user!.username}
             </span>
             {clockReady && <TimerChip time={myTime} active={myActive} />}

@@ -39,6 +39,15 @@ function TavernButton({
 // Stable references so the replay hook's effect doesn't re-run while loading.
 const EMPTY: string[] = [];
 
+const navBtnStyle: React.CSSProperties = {
+  fontSize: "clamp(10px, 2.6vmin, 13px)",
+  padding: "clamp(2px, 0.7vmin, 5px) clamp(6px, 1.7vmin, 12px)",
+};
+const cornerBtnStyle: React.CSSProperties = {
+  fontSize: "clamp(10px, 2.8vmin, 14px)",
+  padding: "clamp(3px, 0.9vmin, 6px) clamp(8px, 2vmin, 16px)",
+};
+
 export const ReplayPage = () => {
   const { gameId } = useParams();
   const navigate = useNavigate();
@@ -140,22 +149,22 @@ export const ReplayPage = () => {
           to   { opacity: 1; transform: translateY(0); }
         }
       `}</style>
-      <div className="w-full max-w-[80vh] flex justify-between items-center mb-4">
-        <TavernButton onClick={() => navigate(-1)} className="px-4 py-1.5 text-[15px]">
+      <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex justify-between items-center mb-4">
+        <TavernButton onClick={() => navigate(-1)} style={cornerBtnStyle}>
           ← Back
         </TavernButton>
         <div className="text-center" style={{ fontFamily: "'Grenze Gotisch', serif" }}>
-          <h2 className="text-2xl font-bold text-[#e2d0a4]" style={{ letterSpacing: "0.03em" }}>
+          <h2 className="text-lg sm:text-2xl font-bold text-[#e2d0a4]" style={{ letterSpacing: "0.03em" }}>
             {replayData ? `${replayData.whiteUsername} vs ${replayData.blackUsername}` : "Replay"}
           </h2>
-          <span className="text-sm text-[#c9a84c]/70">
+          <span className="text-xs sm:text-sm text-[#c9a84c]/70">
             {replayData ? `Result: ${replayData.result}` : "Loading…"}
           </span>
         </div>
         <div className="w-20" />
       </div>
 
-      <div ref={windowRef} className={`relative w-full max-w-[80vh] aspect-square rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] bg-[#1a1a1a]${controlsHidden ? " cursor-none" : ""}`}>
+      <div ref={windowRef} className={`relative w-full max-w-[80vh] aspect-square min-[1900px]:max-w-[1400px] min-[1900px]:aspect-auto min-[1900px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] bg-[#1a1a1a]${controlsHidden ? " cursor-none" : ""}`}>
         <canvas ref={canvasRef} className="w-full h-full block touch-none" />
         {!replayData && !replayError && (
           <div
@@ -215,37 +224,42 @@ export const ReplayPage = () => {
 
         <TavernButton
           onClick={toggleFullscreen}
-          className={`absolute top-3 left-3 z-30 px-4 py-1.5 text-[14px] ${fade}`}
+          style={cornerBtnStyle}
+          className={`absolute top-2 left-2 sm:top-3 sm:left-3 z-30 ${fade}`}
         >
           {isFullscreen ? "⤢ Exit" : "⛶ Fullscreen"}
         </TavernButton>
 
         <div
-          className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center gap-3 p-3 rounded-lg border-2 border-[#3d2b18] ${fade}`}
+          className={`absolute bottom-1 sm:bottom-2 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center rounded-lg border-2 border-[#3d2b18] ${fade}`}
           style={{
             background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
             boxShadow:
               "0 4px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,220,150,0.08)",
+            gap: "clamp(2px, 0.9vmin, 8px)",
+            padding: "clamp(3px, 0.9vmin, 8px)",
           }}
         >
-          <TavernButton onClick={firstMove} disabled={currentMoveIndex === 0} className="px-4 py-2 text-[15px]">
+          <TavernButton onClick={firstMove} disabled={currentMoveIndex === 0} style={navBtnStyle}>
             ⏪
           </TavernButton>
-          <TavernButton onClick={prevMove} disabled={currentMoveIndex === 0} className="px-4 py-2 text-[15px]">
+          <TavernButton onClick={prevMove} disabled={currentMoveIndex === 0} style={navBtnStyle}>
             ◀
           </TavernButton>
 
           <span
-            className="text-[20px] min-w-[80px] text-center text-[#e2d0a4] tabular-nums"
-            style={{ fontFamily: "'Grenze Gotisch', serif", fontWeight: 700 }}
+            className="text-center text-[#e2d0a4] tabular-nums"
+            style={{ fontFamily: "'Grenze Gotisch', serif", fontWeight: 700,
+              fontSize: "clamp(11px, 3vmin, 17px)", minWidth: "clamp(40px, 11vmin, 64px)",
+            }}
           >
             {currentMoveIndex} / {maxIndex}
           </span>
 
-          <TavernButton onClick={nextMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 text-[15px]">
+          <TavernButton onClick={nextMove} disabled={currentMoveIndex === maxIndex} style={navBtnStyle}>
             ▶
           </TavernButton>
-          <TavernButton onClick={lastMove} disabled={currentMoveIndex === maxIndex} className="px-4 py-2 text-[15px]">
+          <TavernButton onClick={lastMove} disabled={currentMoveIndex === maxIndex} style={navBtnStyle}>
             ⏩
           </TavernButton>
         </div>
