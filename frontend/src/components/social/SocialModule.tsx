@@ -5,10 +5,12 @@ import { ChatSection } from "./chat/ChatSection";
 import { FriendSection } from "./friends/FriendSection";
 
 import type { GameInvitation, SocialTab } from "./social.types";
+import { useToast } from "../../lib/toast";
 
 export function SocialModule(): JSX.Element {
   const { socket } = useSocket();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [incomingGameInvite, setIncomingGameInvite] = useState<GameInvitation | null>(null);
   const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
@@ -98,10 +100,13 @@ export function SocialModule(): JSX.Element {
       setGameActionPending(false);
     };
 
-    const handleSocketError = () => {
+    const handleSocketError = (errorMessage: string) => {
+      showToast(errorMessage); 
+  
       setInvitingFriendId(null);
       setPendingGameId(null);
       setGameActionPending(false);
+      setIncomingGameInvite(null);
     };
 
     socket.on("connect", recoverPendingGames);
@@ -111,7 +116,7 @@ export function SocialModule(): JSX.Element {
     socket.on("game_invitation:sent", handleInviteSent);
     socket.on("invitation_pending", handleInvitationPending);
     socket.on("invitation_cancelled", handleInvitationCancelled);
-    socket.on("error", handleSocketError);
+    socket.on("socket_error", handleSocketError);
 
     if (socket.connected) {
       recoverPendingGames();
@@ -125,7 +130,7 @@ export function SocialModule(): JSX.Element {
       socket.off("game_invitation:sent", handleInviteSent);
       socket.off("invitation_pending", handleInvitationPending);
       socket.off("invitation_cancelled", handleInvitationCancelled);
-      socket.off("error", handleSocketError);
+      socket.off("socket_error", handleSocketError);
     };
   }, [socket, navigate]);
 
