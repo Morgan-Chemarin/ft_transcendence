@@ -7,7 +7,12 @@ export class InvitationService {
 
 	constructor(private prisma: PrismaService) {}
 
-	async createPendingMatch(requesterId: number, receiverId: number) {
+	async createPendingMatch(
+		requesterId: number,
+		receiverId: number,
+		initialTimeSecs: number,
+		incrementMs: number,
+	) {
 		return this.prisma.game.create({
 			data: {
 				whiteId: requesterId,
@@ -16,9 +21,10 @@ export class InvitationService {
 				status: 'PENDING',
 				fen: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'],
 				moves: [],
-				initialTimeSecs: 600,
-				whiteTimeMs: 600000,
-				blackTimeMs: 600000,
+				initialTimeSecs,
+				incrementMs,
+				whiteTimeMs: initialTimeSecs * 1000,
+				blackTimeMs: initialTimeSecs * 1000,
 				activeColor: 'WHITE',
 				turnStartedAt: new Date(),
 			},

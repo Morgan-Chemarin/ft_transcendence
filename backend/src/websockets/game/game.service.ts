@@ -72,7 +72,7 @@ export class GameService {
       throw new BadRequestException('ilegal move');
     }
 
-    const incrementMS = 3000;
+    const incrementMS = game.incrementMs;
     if (game.moves.length >= 2)
     {
       if (isWhiteTurn)
