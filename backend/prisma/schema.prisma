@@ -43,7 +43,6 @@ enum Status {
 
 enum Activity {
   AVAILABLE
-  // IDLE
   IN_QUEUE
   IN_GAME
 }
@@ -66,13 +65,6 @@ model User {
   // des méthodes include/select mais elles n'existent pas dans le SQL
   gamesAsWhite Game[] @relation("WhitePlayer")
   gamesAsBlack Game[] @relation("BlackPlayer")
-
-  // To discuss with mchemari and mvachon to anticipate game stats/ history and gamification
-  // sentMessages  Message[]         @relation("Sender")
-  // friendsSent   Friendship[]      @relation("Requester")
-  // friendsRecv   Friendship[]      @relation("Receiver")
-  // eloHistory    EloHistory[]
-  // achievements  UserAchievement[]
 
   refreshTokens      RefreshToken[]
   verificationTokens VerificationToken[]
@@ -98,17 +90,11 @@ model RefreshToken {
   // This ID link with our User id
   userId Int
 
-  // @relation(fields: [userId], references: [id])
-  //   "userId dans cette table fait référence à id dans User"
-  // onDelete: Cascade
-  //   si le User est supprimé, tous ses RefreshTokens sont supprimés automatiquement
-  //   sans ça, la suppression d'un User échouerait (violation de contrainte de clé étrangère)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   expiresAt DateTime
 
-  // accelerates user-based search/deletion
   @@index([userId])
 }
 
@@ -126,7 +112,6 @@ model VerificationToken {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// A cancelled game is deleted (deleteMany), never stored, so no CANCELED value here
 enum GameResult {
   ONGOING
   WHITE_WIN
@@ -140,6 +125,7 @@ enum Color {
 }
 
 enum GameStatus {
+  PENDING
   ACTIVE
   WHITE_DISCONNECTED
   BLACK_DISCONNECTED
@@ -164,8 +150,6 @@ model Game {
   fen   String[]
   // each turn we ask our back to validate a move, sent as UCI protocal "e2e4" we can store it too, but it's optional (for game analysis maybe ?)
   moves String[]
-  // timeControl Int? -> blitz, classical ...
-  // durationSecs Int?
 
   // Timings
   initialTimeSecs Int // Match duration
@@ -176,7 +160,7 @@ model Game {
   turnStartedAt DateTime
 
   // Disconnection
-  status              GameStatus @default(ACTIVE) // ACTIVE, WHITE_DISCONNECTED, BLACK_DISCONNECTED, ABANDONED, FINISHED
+  status              GameStatus @default(PENDING)
   gracePeriodSecs     Int        @default(30) // 30s to forfeit
   whiteDisconnectedAt DateTime?
   blackDisconnectedAt DateTime?
@@ -186,7 +170,6 @@ model Game {
   updatedAt DateTime @updatedAt
 }
 
-// to preshot the friend feature in user management
 model Friendship {
   id Int @id @default(autoincrement())
 
@@ -210,15 +193,15 @@ model Friendship {
 }
 
 model Message {
-  id          Int       @id @default(autoincrement())
+  id          Int    @id @default(autoincrement())
   senderId    Int
-  sender      User      @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  sender      User   @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   recipientId Int
-  recipient   User      @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
+  recipient   User   @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
   content     String
-  
-  createdAt   DateTime  @default(now())
-  readAt      DateTime? // Null till viewed
+
+  createdAt DateTime  @default(now())
+  readAt    DateTime? // Null till viewed
 
   @@index([senderId, recipientId])
 }

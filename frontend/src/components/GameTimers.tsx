@@ -1,41 +1,31 @@
 import React from 'react';
-import { useGameClock } from '../timer/useGameClock';
 
 const formatTime = (ms: number) => {
   const totalSeconds = Math.ceil(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  
+
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 };
 
-export const GameTimers: React.FC = () => {
-  const { whiteTime, blackTime, activeColor } = useGameClock();
+// `active` = it's this player's turn ; red styling kicks in under 10s.
+export const TimerChip: React.FC<{ time: number; active: boolean }> = ({
+  time,
+  active,
+}) => {
+  const low = time <= 10_000;
 
   return (
-    <div className="flex flex-col gap-4 p-4 bg-primary text-secondary-foreground rounded-lg w-48 shadow-lg border border-secondary-foreground/20">
-      <div 
-        className={`flex items-center justify-between p-3 rounded-md transition-colors ${
-          activeColor === 'b' ? 'bg-primary-foreground/20 border border-primary-foreground' : 'bg-secondary'
-        }`}
-      >
-        <span className="font-bold">Black</span>
-        <span className={`font-mono text-xl ${whiteTime === 0 || blackTime === 0 ? 'text-red-500' : ''}`}>
-          {formatTime(blackTime)}
-        </span>
-      </div>
-      <div className="h-px w-full bg-secondary-foreground/10" />
-      <div 
-        className={`flex items-center justify-between p-3 rounded-md transition-colors ${
-          activeColor === 'w' ? 'bg-primary-foreground/20 border border-primary-foreground' : 'bg-secondary'
-        }`}
-      >
-        <span className="font-bold text-white">White</span>
-        <span className={`font-mono text-xl ${whiteTime === 0 || blackTime === 0 ? 'text-red-500' : ''}`}>
-          {formatTime(whiteTime)}
-        </span>
-      </div>
-
-    </div>
+    <span
+      className={`font-mono tabular-nums text-lg sm:text-xl px-3 py-1 rounded-md border transition-colors ${
+        low
+          ? 'text-red-400 border-red-500/50 bg-red-950/30'
+          : active
+            ? 'text-white border-white/50 bg-white/15'
+            : 'text-white/70 border-white/15 bg-white/5'
+      }`}
+    >
+      {formatTime(time)}
+    </span>
   );
 };

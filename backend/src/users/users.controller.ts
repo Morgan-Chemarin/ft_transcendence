@@ -4,7 +4,6 @@ import {
   Req,
   Query,
   Param,
-  UnauthorizedException,
   Patch,
   Body,
 } from '@nestjs/common';
@@ -21,9 +20,9 @@ export class UsersController {
   }
 
   @Get('search')
-  searchUsers(@Query('username') username: string) {
+  searchUsers(@Query('username') username: string, @Req() req: any) {
     if (!username?.trim()) return [];
-    return this.usersService.getUsersByNames(username);
+    return this.usersService.getUsersByNames(username, req.user.id);
   }
 
   @Get(':username')

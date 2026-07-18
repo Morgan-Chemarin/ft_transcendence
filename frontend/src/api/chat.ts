@@ -1,101 +1,124 @@
-import type { Conversation, Message } from "../components/social/chat/ChatSection";
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+async function extractError(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { message?: string | string[] };
+    if (Array.isArray(body.message)) return body.message.join(", ");
+    if (body.message) return body.message;
+  } catch {
+    // non-JSON
+  }
+  return `Erreur ${res.status}`;
 }
 
-let mockConversations: Conversation[] = [
-  {
-    friendId: 2,
-    friendName: "mchemari",
-    lastMessage: "Tu veux jouer ce soir ?",
-    lastAt: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
-    unreadCount: 1,
-    online: true,
-  },
-  {
-    friendId: 3,
-    friendName: "jmagand",
-    lastMessage: "OK pour demain",
-    lastAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
-    unreadCount: 0,
-    online: false,
-  },
-];
+function getAuthHeaders(token: string): HeadersInit {
+  return {
+    Authorization: "Bearer " + token,
+    "Content-Type": "application/json",
+  };
+}
 
-let mockMessagesByFriendId: Record<number, Message[]> = {
-  2: [
-    {
-      id: 1,
-      friendId: 2,
-      senderId: 2,
-      content: "Salut, dispo pour une game ?",
-      createdAt: new Date(Date.now() - 1000 * 60 * 10).toISOString(),
-      status: "sent",
-    },
-    {
-      id: 2,
-      friendId: 2,
-      senderId: 1,
-      content: "Oui, dans 10 min",
-      createdAt: new Date(Date.now() - 1000 * 60 * 7).toISOString(),
-      status: "sent",
-    },
-  ],
-  3: [
-    {
-      id: 3,
-      friendId: 3,
-      senderId: 3,
-      content: "On joue demain ?",
-      createdAt: new Date(Date.now() - 1000 * 60 * 50).toISOString(),
-      status: "sent",
-    },
-  ],
+export type ChatMessage = {
+  id: number;
+  content: string;
+  createdAt: string;
+  readAt: string | null;
+  senderId: number;
+  recipientId: number;
+  sender: {
+    id: number;
+    username: string;
+    avatarUrl: string | null;
+  };
 };
 
-// laffichage initial des amis, conversation et historique de discussion avec REST
-export async function listConversations(): Promise<Conversation[]> {
-  await wait(250);
-  return [...mockConversations].sort((a, b) => {
-	const aTime = a.lastAt ? Date.parse(a.lastAt) : 0;
-	const bTime = b.lastAt ? Date.parse(b.lastAt) : 0;
-	return bTime - aTime;
-  });
-}
+export type ConversationPage = {
+  messages: ChatMessage[];
+  total: number;
+  limit: number;
+  offset: number;
+};
 
-export async function listMessages(friendId: number): Promise<Message[]> {
-  await wait(200);
-  return [...(mockMessagesByFriendId[friendId] ?? [])].sort(
-	(a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+// historique de discussion avec REST
+export async function getConversation(
+  token: string,
+  friendId: number,
+  limit: number = 50,
+  offset: number = 0,
+): Promise<ConversationPage> {
+  const res = await fetch(
+    `/chat/conversation/${friendId}?limit=${limit}&offset=${offset}`,
+    { headers: getAuthHeaders(token) },
   );
+
+  if (!res.ok) throw new Error(await extractError(res));
+  return (await res.json()) as ConversationPage;
 }
 
-// sendMessage et reception en WS
+// envoyer un message par REST
 export async function sendMessage(
+  token: string,
   friendId: number,
   content: string,
+): Promise<ChatMessage> {
+  const res = await fetch("/chat/send", {
+    method: "POST",
+    headers: getAuthHeaders(token),
+    body: JSON.stringify({ recipientId: friendId, content }),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+  return (await res.json()) as ChatMessage;
+}
+
+// block user
+export async function blockUser(
+  token: string,
+  blockedId: number,
+): Promise<void> {
+  const res = await fetch(`/chat/block/${blockedId}`, {
+    method: "POST",
+    headers: getAuthHeaders(token),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+}
+
+// unblock user
+export async function unblockUser(
+  token: string,
+  blockedId: number,
+): Promise<void> {
+  const res = await fetch(`/chat/block/${blockedId}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(token),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+}
+
+
+// check user block ( from me or him )
+//! export type
+export async function getBlockStatus(
+  token: string,
+  userId: number,
+): Promise<{ isBlocked: boolean; blockedByMe: number | false; blockedByThem: number | false }> {
+  const res = await fetch(`/chat/block/status/${userId}`, {
+    headers: getAuthHeaders(token),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+  return (await res.json()) as { isBlocked: boolean; blockedByMe: number | false; blockedByThem: number | false };
+}
+
+// conversation mark as read
+export async function markAsRead(
+  token: string,
   senderId: number,
-): Promise<Message> {
-  await wait(180);
+): Promise<void> {
+  const res = await fetch(`/chat/read/${senderId}`, {
+    method: "PATCH",
+    headers: getAuthHeaders(token),
+  });
 
-  const msg: Message = {
-    id: Date.now(),
-    friendId,
-    senderId,
-    content,
-    createdAt: new Date().toISOString(),
-    status: "sent",
-  };
-
-  const existing = mockMessagesByFriendId[friendId] ?? [];
-  mockMessagesByFriendId[friendId] = [...existing, msg];
-
-  const conversation = mockConversations.find((c) => c.friendId === friendId);
-  if (conversation) {
-    conversation.lastMessage = content;
-    conversation.lastAt = msg.createdAt;
-  }
-
-  return msg;
+  if (!res.ok) throw new Error(await extractError(res));
 }

@@ -12,7 +12,9 @@ import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { NavBar } from "./components/NavBar";
-import { useEffect, useState } from "react";
+import { SocialModule } from "./components/social/SocialModule";
+import { useEffect, useRef, useState } from "react";
+import { ReplayPage } from "./pages/ReplayPage";
 
 function PublicRoute({
   authed,
@@ -22,24 +24,6 @@ function PublicRoute({
   children: React.ReactNode;
 }) {
   return authed ? <Navigate to="/dashboard" replace /> : <>{children}</>;
-}
-
-// Continuously reports to the backend which game page we are on 
-function GamePresence(): null {
-  const location = useLocation();
-  const { socket } = useSocket();
-  useEffect(() => {
-    if (!socket) return;
-    const m = location.pathname.match(/^\/game\/(\d+)/);
-    const gameId = m ? Number(m[1]) : null;
-    const report = () => socket.emit("presence_game", { gameId });
-    report();
-    socket.on("connect", report); // re-report after a reconnect
-    return () => {
-      socket.off("connect", report);
-    };
-  }, [location.pathname, socket]);
-  return null;
 }
 
 // Same route (/game/:gameId) for every game, so React Router reuses the component
@@ -112,9 +96,18 @@ function PrivateLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col text-white">
+    <div className="flex h-screen flex-col text-white">
+
       <NavBar username={username} onLogout={onLogout} />
-      <div className="flex-1 overflow-auto p-4">{children}</div>
+
+      <div className="relative flex flex-1 overflow-hidden">
+        <main className="flex-1 overflow-auto p-4">
+          {children}
+        </main>
+        
+        <SocialModule />
+
+      </div>
     </div>
   );
 }
@@ -123,6 +116,29 @@ export function App(): JSX.Element {
   const { authed, user, logout, login: setAuthUser, refreshSession } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { socket } = useSocket();
+  const location = useLocation();
+  const pathnameRef = useRef(location.pathname);
+  pathnameRef.current = location.pathname;
+
+  /*
+    A player who dropped out of an ongoing game is sent back to its board on
+    reconnection. This has to live above the routes: the game page listens to
+    game_reconnected too, but only once it is mounted, so it cannot bring back a
+    player who is sitting on another page.
+  */
+  useEffect(() => {
+    if (!socket) return;
+    const onGameReconnected = (data: { gameId: number; whiteId: number }) => {
+      const target = `/game/${data.gameId}`;
+      if (pathnameRef.current === target) return; // already there, let the page sync
+      navigate(target, { state: { whiteId: data.whiteId } });
+    };
+    socket.on("game_reconnected", onGameReconnected);
+    return () => {
+      socket.off("game_reconnected", onGameReconnected);
+    };
+  }, [socket, navigate]);
 
   useEffect(() => {
     if (searchParams.get("oauth") !== "success") return;
@@ -147,10 +163,9 @@ export function App(): JSX.Element {
   return (
 
     <div className="relative min-h-screen">
-      <GamePresence />
       <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-primary">
         <img
-          src="/bg-pion.webp"
+          src="/PAWN.png"
           alt=""
           aria-hidden="true"
           className="w-[900px] max-w-none object-contain opacity-65 scale-150 translate-y-30 blur-xs"
@@ -290,6 +305,20 @@ export function App(): JSX.Element {
                 onLogout={handleLogout}
               >
                 <BotTrainingPage />
+              </PrivateLayout>
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/game/:gameId/replay"
+          element={
+            <PrivateRoute>
+              <PrivateLayout
+                username={user?.username ?? null}
+                onLogout={handleLogout}
+              >
+                <ReplayPage /> 
               </PrivateLayout>
             </PrivateRoute>
           }

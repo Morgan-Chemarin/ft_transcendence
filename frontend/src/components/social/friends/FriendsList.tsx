@@ -1,17 +1,16 @@
 import type { Friend } from "../../../api/friends";
 
-type IncomingInvite = {
-  fromUserId: number;
-};
+type IncomingInvite = { fromUserId: number };
 
 type FriendsListProps = {
   friends: Friend[];
   loading?: boolean;
   error?: string | null;
 
-  onInvite?: (friendId: number) => void;
   invitingFriendId?: number | null;
+
   onOpenChat?: (friendId: number) => void;
+  onRemove?: (friendId: number) => void;
 
   incomingInvite?: IncomingInvite | null;
   onAcceptInvite?: (fromUserId: number) => void;
@@ -22,10 +21,9 @@ export function FriendsList({
   friends,
   loading = false,
   error = null,
-  onInvite,
-  invitingFriendId = null,
   onOpenChat,
-  incomingInvite = null,
+  onRemove,
+  incomingInvite,
   onAcceptInvite,
   onDeclineInvite,
 }: FriendsListProps): JSX.Element {
@@ -73,9 +71,6 @@ export function FriendsList({
       ) : (
         <ul className="flex flex-col gap-2">
           {friends.map((friend) => {
-            const isOffline =
-              (friend.status ?? "OFFLINE").toUpperCase() === "OFFLINE";
-            const isInviting = invitingFriendId === friend.id;
 
             return (
               <li
@@ -89,6 +84,7 @@ export function FriendsList({
                   </span>
                 </div>
 
+                {/* ouvrir chat */}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -98,13 +94,14 @@ export function FriendsList({
                     Chat
                   </button>
 
+                  {/* supprimer ami */}
                   <button
                     type="button"
-                    disabled={isOffline || isInviting}
-                    onClick={() => onInvite?.(friend.id)}
-                    className="rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+                    disabled={loading}
+                    onClick={() => onRemove?.(friend.id)}
+                    className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400"
                   >
-                    {isInviting ? "Invitation..." : "Proposer un match"}
+                    Supprimer
                   </button>
                 </div>
               </li>

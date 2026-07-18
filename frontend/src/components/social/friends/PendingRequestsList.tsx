@@ -3,12 +3,14 @@ import type { PendingFriendRequest } from "../../../api/friends";
 type PendingRequestsListProps = {
   pending: PendingFriendRequest[];
   onAccept: (requesterId: number) => void;
+  onReject: (requesterId: number) => void;
   loading?: boolean;
 };
 
 export function PendingRequestsList({
   pending,
   onAccept,
+  onReject,
   loading = false,
 }: PendingRequestsListProps): JSX.Element {
   if (loading) {
@@ -38,6 +40,13 @@ export function PendingRequestsList({
             className="px-3 py-1 rounded bg-green-600 hover:bg-green-500"
           >
             Accepter
+          </button>
+
+          <button
+            onClick={() => onReject(req.requesterId)}
+            className="px-3 py-1 rounded bg-red-600 hover:bg-red-500"
+          >
+            Refuser
           </button>
         </li>
       ))}

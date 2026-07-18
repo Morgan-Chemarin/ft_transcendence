@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { getMyProfile, updateProfile } from "../api/profile";
-import type { MyProfile, ProfileFields, UpdateProfileInput } from "../api/profile";
+import { getMyProfile, updateProfile, uploadAvatar } from "../api/profile";
+import type {
+  MyProfile,
+  ProfileFields,
+  UpdateProfileInput,
+} from "../api/profile";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { getFriends, type Friend } from "../api/friends";
+import { useNavigate } from "react-router-dom";
 
 // Profile page — a read-only view of the authenticated user's account details
 // plus an edit form (PATCH /users/me).
@@ -14,6 +19,9 @@ export function ProfilePage(): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [friends, setFriends] = useState<Friend[]>([]);
+  // Cache-busting: changing this value forces the browser to reload the avatar
+  // image after an upload, since its URL is otherwise identical.
+  const [avatarVersion, setAvatarVersion] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -29,8 +37,12 @@ export function ProfilePage(): JSX.Element {
 
     // On lance les deux requêtes
     const p1 = getMyProfile(accessToken)
-      .then((d) => { if (!cancelled) setProfile(d); })
-      .catch((e) => { if (!cancelled) setError("Err Profile: " + e.message); });
+      .then((d) => {
+        if (!cancelled) setProfile(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError("Err Profile: " + e.message);
+      });
 
     const p2 = getFriends(accessToken)
       .then((f) => {
@@ -47,7 +59,9 @@ export function ProfilePage(): JSX.Element {
       if (!cancelled) setLoading(false);
     });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [accessToken]);
 
   // useEffect(() => {
@@ -92,9 +106,7 @@ export function ProfilePage(): JSX.Element {
 
       <section style={sectionStyle}>
         <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Account</h2>
-        <p style={{ color: "#aaa", marginTop: 0 }}>
-          Your account details.
-        </p>
+        <p style={{ color: "#aaa", marginTop: 0 }}>Your account details.</p>
 
         {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
         {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
@@ -102,8 +114,10 @@ export function ProfilePage(): JSX.Element {
           <>
             <DataView
               profile={profile}
-              avatarUrl={`/users/${profile.id}/avatar`}
+              avatarUrl={`/users/${profile.id}/avatar?v=${avatarVersion}`}
               friends={friends}
+              accessToken={accessToken}
+              onAvatarChange={() => setAvatarVersion(Date.now())}
             />
             <EditProfile
               current={{ username: profile.username, email: profile.email }}
@@ -121,14 +135,45 @@ function DataView({
   profile,
   avatarUrl,
   friends,
+  accessToken,
+  onAvatarChange,
 }: {
   profile: MyProfile;
   avatarUrl: string | null;
-  friends: Friend[],
+  friends: Friend[];
+  accessToken: string | null;
+  onAvatarChange: () => void;
 }): JSX.Element {
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // Reset so selecting the same file again re-triggers.
+    if (!file || !accessToken) return;
+
+    setUploadError(null);
+    setUploading(true);
+    try {
+      await uploadAvatar(file, accessToken);
+      onAvatarChange();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 12 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 16,
+          marginBottom: 12,
+        }}
+      >
         <img
           src={avatarUrl}
           alt="Profile avatar"
@@ -144,6 +189,21 @@ function DataView({
         <div>
           <div style={{ fontWeight: 700 }}>{profile.username}</div>
           <div style={{ color: "#aaa", fontSize: 13 }}>{profile.email}</div>
+          <label style={uploadLabelStyle}>
+            {uploading ? "Uploading..." : "Change avatar"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={onFile}
+              disabled={uploading}
+              style={{ display: "none" }}
+            />
+          </label>
+          {uploadError && (
+            <div style={{ color: "#ff6b6b", fontSize: 13, marginTop: 4 }}>
+              {uploadError}
+            </div>
+          )}
         </div>
       </div>
 
@@ -288,6 +348,18 @@ const inputStyle: React.CSSProperties = {
   border: "1px solid #555",
   background: "#1a1a1a",
   color: "#fff",
+};
+
+const uploadLabelStyle: React.CSSProperties = {
+  display: "inline-block",
+  marginTop: 6,
+  padding: "4px 10px",
+  borderRadius: 6,
+  border: "1px solid #555",
+  background: "#1a1a1a",
+  color: "#ccc",
+  fontSize: 13,
+  cursor: "pointer",
 };
 
 const saveBtnStyle: React.CSSProperties = {
