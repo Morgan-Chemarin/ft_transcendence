@@ -132,22 +132,6 @@ export class ConnectionGateway
       // Remove any temporary bot game left behind by this player.
       await this.botService.deleteUserBotGames(userId);
 
-      const pendingGames = await this.invitationService.getPendingGamesByUser(userId);
-      
-      for (const game of pendingGames) {
-        const opponentId = game.whiteId === userId ? game.blackId : game.whiteId;
-        const opponentSocketIds = this.presenceService.getSocketIds(opponentId);
-
-        await this.invitationService.cancelMatch(game.id);
-
-        if (opponentSocketIds.length > 0) {
-          this.server.to(opponentSocketIds).emit('invitation_cancelled', {
-            gameId: game.id,
-            byUserId: userId,
-          });
-        }
-      }
-
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: { activity: true },
