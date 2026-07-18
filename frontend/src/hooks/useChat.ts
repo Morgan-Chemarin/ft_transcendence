@@ -89,7 +89,7 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
 		    return;
       setMessages((prev) => [...prev, toUIChatMessage(dto)]);
 
-      if (dto.recipientId === selectedFriendId) {
+      if (dto.senderId === selectedFriendId) {
         try {
           await markAsRead(accessToken, selectedFriendId);
         } catch (e) {
@@ -118,6 +118,7 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
 		    setIsFriendTyping(false);
     };
 	
+    // readAt ??
     const onMessageRead = (dto: { readerId: number; readAt: string }) => {
       if (dto.readerId !== selectedFriendId)
         return;
