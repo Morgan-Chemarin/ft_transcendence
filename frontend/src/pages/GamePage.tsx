@@ -76,6 +76,20 @@ function ParchmentPanel({
   );
 }
 
+// Small inline tag shown next to a player's name while they are disconnected.
+function OfflineTag({ secsLeft }: { secsLeft: number | null }): JSX.Element {
+  return (
+    <span
+      className="flex items-center gap-1 text-[12px] text-amber-400/90 whitespace-nowrap"
+      style={{ fontFamily: "'Roboto', sans-serif" }}
+      title="Opponent disconnected"
+    >
+      <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+      disconnected{secsLeft != null ? ` · ${secsLeft}s` : ""}
+    </span>
+  );
+}
+
 function ChooseSideBanner({
   onChoose,
 }: {
@@ -619,7 +633,11 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         {gameCancelled ? (
           <GameCancelledBanner reason={gameCancelled} onBack={onBack} />
         ) : (
-          connectionStage && (
+          // opponent_gone no longer blocks the board: the game continues (see the
+          // OfflineTag next to the name), so only the loading/waiting stages show
+          // the full-screen banner.
+          connectionStage &&
+          connectionStage !== "opponent_gone" && (
             <ConnectionBanner
               stage={connectionStage}
               secsLeft={stageSecsLeft}

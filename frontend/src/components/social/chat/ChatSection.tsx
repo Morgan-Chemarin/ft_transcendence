@@ -23,11 +23,17 @@ export type Message = {
 type ChatSectionProps = {
   forcedFriendId?: number | null;
   incomingGameInvite?: GameInvitation | null;
-  onInviteGame?: (friendId: number) => void;
+  onInviteGame?: (friendId: number, initialTimeSecs: number, incrementMs: number) => void;
   onAcceptGameInvite?: () => void;
   onDeclineGameInvite?: () => void;
   gameActionPending?: boolean;
 };
+
+const TIME_PRESETS = [
+  { label: "Blitz 3+2", initialTimeSecs: 180, incrementMs: 2000 },
+  { label: "Rapide 5+0", initialTimeSecs: 300, incrementMs: 0 },
+  { label: "Classique 10+0", initialTimeSecs: 600, incrementMs: 0 },
+];
 
 export function ChatSection({
   forcedFriendId = null,
@@ -41,6 +47,24 @@ export function ChatSection({
   const { accessToken } = useAuth();
   const { socket } = useSocket();
   const [selectedFriendId, setSelectedFriendId] = useState<number | null>(null);
+
+  // Time control picker: preset index, or -1 for a custom value
+  const [presetIndex, setPresetIndex] = useState(0);
+  const [customMinutes, setCustomMinutes] = useState(5);
+  const [customIncrement, setCustomIncrement] = useState(0);
+
+  const timeControl =
+    presetIndex >= 0
+      ? { initialTimeSecs: TIME_PRESETS[presetIndex].initialTimeSecs, incrementMs: TIME_PRESETS[presetIndex].incrementMs }
+      : { initialTimeSecs: customMinutes * 60, incrementMs: customIncrement * 1000 };
+
+  const isTimeControlValid =
+    Number.isInteger(timeControl.initialTimeSecs) &&
+    timeControl.initialTimeSecs >= 60 &&
+    timeControl.initialTimeSecs <= 3600 &&
+    Number.isInteger(timeControl.incrementMs) &&
+    timeControl.incrementMs >= 0 &&
+    timeControl.incrementMs <= 60000;
 
   const {
     loading,
@@ -100,15 +124,75 @@ export function ChatSection({
 
       {selectedFriendId && (
         <>
-          {/* proposer match */}
-          <button
-            type="button"
-            disabled={gameActionPending}
-            onClick={() => onInviteGame?.(selectedFriendId)}
-            className="w-max rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
-          >
-            {gameActionPending ? "Invitation..." : "Proposer un match"}
-          </button>
+          {/* propose match: time control picker */}
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {TIME_PRESETS.map((preset, index) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setPresetIndex(index)}
+                  className={
+                    "rounded-md px-2.5 py-1 text-xs font-medium border " +
+                    (presetIndex === index
+                      ? "bg-indigo-600 text-white border-indigo-500"
+                      : "bg-white/5 text-gray-300 border-white/10 hover:bg-white/10")
+                  }
+                >
+                  {preset.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setPresetIndex(-1)}
+                className={
+                  "rounded-md px-2.5 py-1 text-xs font-medium border " +
+                  (presetIndex === -1
+                    ? "bg-indigo-600 text-white border-indigo-500"
+                    : "bg-white/5 text-gray-300 border-white/10 hover:bg-white/10")
+                }
+              >
+                Custom
+              </button>
+            </div>
+
+            {presetIndex === -1 && (
+              <div className="flex items-center gap-2 text-xs text-gray-300">
+                <label className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={customMinutes}
+                    onChange={(e) => setCustomMinutes(Number(e.target.value))}
+                    className="w-14 rounded-md bg-white/5 border border-white/10 px-2 py-1 text-white"
+                  />
+                  min
+                </label>
+                <span>+</span>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={60}
+                    value={customIncrement}
+                    onChange={(e) => setCustomIncrement(Number(e.target.value))}
+                    className="w-14 rounded-md bg-white/5 border border-white/10 px-2 py-1 text-white"
+                  />
+                  s / move
+                </label>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={gameActionPending || !isTimeControlValid}
+              onClick={() => onInviteGame?.(selectedFriendId, timeControl.initialTimeSecs, timeControl.incrementMs)}
+              className="w-max rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+            >
+              {gameActionPending ? "Inviting..." : "Propose a match"}
+            </button>
+          </div>
 
           <ChatMessageList 
             messages={messages} 

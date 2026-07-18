@@ -45,6 +45,7 @@ export class UtilsGateway {
 				client.emit('game_over', {
 					reason: closed.isDraw ? 'draw' : 'game_finished',
 					winnerId: closed.winnerId,
+					whiteId: closed.whiteId,
 				});
 			}
 			return;

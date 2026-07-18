@@ -31,7 +31,8 @@ export class InvitationGateway {
 	@SubscribeMessage('invite_game')
 	async handleInvite(
 		@ConnectedSocket() client: Socket,
-		@MessageBody() payload: { opponentId: number },
+		@MessageBody()
+		payload: { opponentId: number; initialTimeSecs: number; incrementMs: number },
 	) {
 		const requesterId = Number(client.data.user.id);
 		const opponentId = Number(payload.opponentId);
@@ -39,6 +40,22 @@ export class InvitationGateway {
 		if (!requesterId || !opponentId) {
 			this.logger.warn(`[WS] Invite failed: Invalid IDs`);
 			return client.emit('error', 'Authentication error or invalid opponent');
+		}
+
+		const initialTimeSecs = Number(payload.initialTimeSecs);
+		const incrementMs = Number(payload.incrementMs);
+
+		// Time control bounds: 1-60 min base, 0-60 s increment
+		if (
+			!Number.isInteger(initialTimeSecs) ||
+			initialTimeSecs < 60 ||
+			initialTimeSecs > 3600 ||
+			!Number.isInteger(incrementMs) ||
+			incrementMs < 0 ||
+			incrementMs > 60000
+		) {
+			this.logger.warn(`[WS] Invite failed: invalid time control`);
+			return client.emit('error', 'Invalid time control');
 		}
 
 		const opponentSocketIds = this.presenceService.getSocketIds(opponentId);
@@ -62,12 +79,16 @@ export class InvitationGateway {
 		const game = await this.invitationService.createPendingMatch(
 			requesterId,
 			opponentId,
+			initialTimeSecs,
+			incrementMs,
 		);
 
 		this.server.to(opponentSocketIds).emit('game_invitation', {
 			gameId: game.id,
 			fromUserId: requesterId,
 			fromUsername: client.data.user.username,
+			initialTimeSecs: game.initialTimeSecs,
+			incrementMs: game.incrementMs,
 		});
 
 		client.emit('game_invitation:sent', {
@@ -192,6 +213,7 @@ export class InvitationGateway {
 				blackTimeMs: updatedGame.blackTimeMs,
 				turnStartedAt: updatedGame.turnStartedAt,
 				activeColor: updatedGame.activeColor,
+				moveCount: updatedGame.moves.length,
 			};
 
 			this.utilsService.openReadyStage(
