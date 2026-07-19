@@ -361,8 +361,21 @@ On the engineering side, he designed and implemented the **Minimax AI engine** (
 - **Product ownership.** Estimating the effort of each module to balance the team's workload, spotting overlaps between modules, and coordinating with the PM to clear blockers and keep everyone moving smoothly — including prioritising, and sometimes dropping or reworking, features and modules.
 
 ### jmagand — Project Manager / Scrum Master
-Coordinated the team and the planning. Built the **NestJS backend** foundations, the **authentication** system (JWT, sessions), and contributed to the **WebSocket** layer, **user interaction** (chat, friends) and **advanced chat**.
-**Challenges:** _TODO_
+Coordinated the team and the planning. 
+
+Built the **NestJS backend** foundations, the **authentication** system (JWT, sessions), and contributed to the **WebSocket** layer, **user interaction** (invite, chat, friends) and **advanced chat**, and finally, **real-time WebSocket**.
+
+**Challenges:**
+- **Agile coordination and API contract management**. As PM/Scrum Master, he defined API contracts early to unblock frontend development, managed the team's velocity, and resolved cross-module dependencies. He had to constantly balance shipping advanced features (like the advanced chat system) with the necessity of maintaining a stable, bug-free core backend, ensuring the team moved smoothly toward the final release.
+
+- **Designing secure, frictionless authentication**. Implementing JWT access tokens paired with HttpOnly refresh cookies to mitigate XSS and CSRF risks while maintaining smooth user sessions. 
+He set up refresh token rotation and database revocation to handle device logouts securely, balancing strict security constraints with a seamless login flow.
+
+- **Orchestrating complex user interactions**. Building the social ecosystem (friends, invites, chat, blocking) meant handling race conditions—such as mutual invites, cancelling pending games, or deleting a friend mid-conversation—and synchronizing state across multiple clients.
+He structured the events so that actions like blocking a user instantly and cleanly reflected across all active tabs and devices.
+
+- **Bridging REST and WebSockets seamlessly**. Managing the real-time social layer (presence, chat, game invitations) required careful coordination between the HTTP API and the WebSocket gateways.
+He ensured that states like pending invites, online status, and message read receipts survived disconnects and reconnects, creating a unified experience without coupling the backend services too tightly.
 
 ### mvachon — Technical Lead / Architect
 Defined the technical architecture. Implemented the **3D rendering with Babylon.js** and the **Google OAuth 2.0** sign-in.
