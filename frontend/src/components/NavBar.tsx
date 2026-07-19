@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { useGame } from "../context/GameContext";
 
 interface NavBarProps {
   username: string | null;
@@ -8,6 +10,15 @@ interface NavBarProps {
 
 export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProps) => {
   const [isOpen, setIsOpen] = useState(false);
+  const { activeGame } = useGame();
+  const navigate = useNavigate();
+
+  const handleReconnect = () => {
+    if (!activeGame)
+      return;
+    navigate(`/game/${activeGame.gameId}`, { state: { whiteId: activeGame.whiteId } });
+    setIsOpen(false);
+  };
 
   const navLinkStyle = ({ isActive }: { isActive: boolean }) =>
     `px-6 py-2 rounded-xl border-2 text-base font-semibold tracking-wide transition-all duration-200 ${
@@ -15,7 +26,6 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
         ? "border-primary-foreground bg-primary-foreground text-primary"
         : "border-primary-foreground bg-[#171628] text-primary-foreground hover:bg-primary-foreground hover:text-primary"
     }`;
-
   
   return (
     <nav className="bg-primary text-primary-foreground border-b border-slate-900 px-4 sm:px-6 lg:px-10 py-3 shadow-md z-50 relative">
@@ -67,7 +77,15 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
         {/* centre ( desktop ) */}
         <div className="hidden md:flex items-center justify-center gap-6">
           <NavLink to="/dashboard" className={navLinkStyle}>Home</NavLink>
-          <NavLink to="/game" className={navLinkStyle}>Play</NavLink>
+          {/* <NavLink to="/game" className={navLinkStyle}>Play</NavLink> */}
+          <button
+            type="button"
+            onClick={handleReconnect}
+            disabled={!activeGame}
+            className="text-base text-gray-400 hover:text-white transition px-5 py-3 rounded-lg border border-slate-800 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400"
+          >
+            Reconnexion
+          </button>
         </div>
 
         {/* droite ( desktop ) */}
