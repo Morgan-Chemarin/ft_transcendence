@@ -9,6 +9,7 @@ import type {
 import { useAuth } from "../context/AuthContext";
 import { getFriends, type Friend } from "../api/friends";
 import { useNavigate } from "react-router-dom";
+import { useToast } from "../lib/toast";
 
 // Profile page — a read-only view of the authenticated user's account details
 // plus an edit form (PATCH /users/me).
@@ -299,6 +300,8 @@ function EditProfile({
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const { showToast } = useToast(); 
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -321,7 +324,18 @@ function EditProfile({
       onSaved(updated);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error");
+      const apiMsg = err?.response?.data?.message;
+      let msg = "Updating error";
+      
+      if (Array.isArray(apiMsg) && apiMsg.length > 0) {
+        msg = apiMsg.join("\n");
+      } else if (typeof apiMsg === "string") {
+        msg = apiMsg;
+      } else if (err instanceof Error) {
+        msg = err.message;
+      }
+      setError(msg);
+      showToast(msg); 
     } finally {
       setSaving(false);
     }
