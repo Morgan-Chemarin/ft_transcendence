@@ -354,6 +354,9 @@ export function App(): JSX.Element {
           }
         />
 
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
