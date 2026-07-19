@@ -1,6 +1,6 @@
 type ChatHeaderProps = {
   selectedFriendId: number | null;
-  friendProfile?: { username: string; avatarUrl: string | null } | null;
+  friendProfile?: { username: string; avatarUrl: string | null; status?: "ONLINE" | "OFFLINE" } | null;
   isBlockedByMe: boolean;
   onBlock: () => void;
   onUnblock: () => void;
@@ -25,7 +25,12 @@ export function ChatHeader({ selectedFriendId, friendProfile, isBlockedByMe, onB
                   {friendProfile.username}
                 </div>
               )}
+
               <h2 className="text-lg font-semibold text-white">{friendProfile.username}</h2>
+
+              <span className={`h-3 w-3 rounded-full ring-2 ring-slate-900 ${
+                  friendProfile.status === "ONLINE" ? "bg-green-500" : "bg-zinc-500"
+                }`} />
             </>
           ) : (
             <h2 className="text-xl font-semibold text-white">Chat</h2>

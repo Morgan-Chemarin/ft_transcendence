@@ -193,7 +193,7 @@ function ChooseDifficultyBanner({
       </div>
       <div className="h-px w-48 sm:w-72 bg-[#6b4e2a]/50" />
       {}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 w-full sm:w-auto">
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 min-[1920px]:grid-cols-4 gap-3 sm:gap-6 w-full">
         {options.map((o) => (
           <button
             key={o.key}
