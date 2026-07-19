@@ -4,70 +4,63 @@ import {
   Post,
   Patch,
   Delete,
+  Req,
   Body,
   Param,
   UnauthorizedException,
 } from '@nestjs/common';
 import { FriendshipsService } from './friendships.service';
 import { AddFriendDto } from './dto/add-friend.dto';
-import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import type { JwtUserPayload } from 'src/auth/interfaces/auth-request.interface';
 
 @Controller('friends')
 export class FriendshipsController {
   constructor(private friendshipsService: FriendshipsService) {}
 
   @Get('list')
-  async getFriends(@CurrentUser() user: JwtUserPayload) {
-    if (!user) throw new UnauthorizedException('User not authenticated');
-    return this.friendshipsService.getFriendsList(user.id);
+  async getFriends(@Req() req: any) {
+    if (!req.user) throw new UnauthorizedException('User not authenticated');
+    return this.friendshipsService.getFriendsList(req.user.id);
   }
 
   @Get('/pending')
-  async getPending(@CurrentUser() user: JwtUserPayload) {
-    if (!user) throw new UnauthorizedException('User not authenticated');
-    return this.friendshipsService.getPendingRequests(user.id);
+  async getPending(@Req() req: any) {
+    if (!req.user) throw new UnauthorizedException('User not authenticated');
+    return this.friendshipsService.getPendingRequests(req.user.id);
   }
 
   @Post('/request')
-  async requestFriend(
-    @CurrentUser() user: JwtUserPayload,
-    @Body() dto: AddFriendDto,
-  ) {
-    if (!user) throw new UnauthorizedException('User not authenticated');
-    return this.friendshipsService.sendFriendRequest(user.id, dto);
+  async requestFriend(@Req() req: any, @Body() dto: AddFriendDto) {
+    if (!req.user) throw new UnauthorizedException('User not authenticated');
+    return this.friendshipsService.sendFriendRequest(req.user.id, dto);
   }
 
   @Patch('/accept/:requesterId')
   async acceptFriend(
-    @CurrentUser() user: JwtUserPayload,
+    @Req() req: any,
     @Param('requesterId') requesterId: string,
   ) {
-    if (!user) throw new UnauthorizedException('User not authenticated');
+    if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.friendshipsService.acceptFriendRequest(
-      user.id,
+      req.user.id,
       Number(requesterId),
     );
   }
 
   @Delete('/reject/:requesterId')
   async rejectFriend(
-    @CurrentUser() user: JwtUserPayload,
+    @Req() req: any,
     @Param('requesterId') requesterId: string,
   ) {
-    if (!user) throw new UnauthorizedException('User not authenticated');
+    if (!req.user) throw new UnauthorizedException('User not authenticated');
     return this.friendshipsService.rejectFriendRequest(
-      user.id,
+      req.user.id,
       Number(requesterId),
     );
   }
 
   @Delete('/:friendId')
-  async removeFriend(
-    @CurrentUser() user: JwtUserPayload,
-    @Param('friendId') friendId: string,
-  ) {
-    if (!user) throw new UnauthorizedException('User not authenticated');
-    return this.friendshipsService.removeFriend(user.id, Number(friendId));
+  async removeFriend(@Req() req: any, @Param('friendId') friendId: string) {
+    if (!req.user) throw new UnauthorizedException('User not authenticated');
+    return this.friendshipsService.removeFriend(req.user.id, Number(friendId));
   }
 }

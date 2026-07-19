@@ -7,14 +7,13 @@ import {
   Body,
   Param,
   Query,
+  Req,
   HttpCode,
   HttpStatus,
   ParseIntPipe,
 } from '@nestjs/common';
 import { ChatService } from './chat.service';
 import { SendMessageDto } from './dto/send-message.dto';
-import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import type { JwtUserPayload } from 'src/auth/interfaces/auth-request.interface';
 
 @Controller('chat')
 export class ChatController {
@@ -22,22 +21,19 @@ export class ChatController {
 
   @Post('send')
   @HttpCode(HttpStatus.OK)
-  async sendMessage(
-    @CurrentUser() user: JwtUserPayload,
-    @Body() dto: SendMessageDto,
-  ) {
-    return this.chatService.sendMessage(user.id, dto);
+  async sendMessage(@Req() req: any, @Body() dto: SendMessageDto) {
+    return this.chatService.sendMessage(req.user.id, dto);
   }
 
   @Get('conversation/:recipientId')
   async getConversation(
-    @CurrentUser() user: JwtUserPayload,
+    @Req() req: any,
     @Param('recipientId', ParseIntPipe) recipientId: number,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ) {
     return this.chatService.getConversation(
-      user.id,
+      req.user.id,
       recipientId,
       limit ? parseInt(limit, 10) : 50,
       offset ? parseInt(offset, 10) : 0,
@@ -47,35 +43,35 @@ export class ChatController {
   @Patch('read/:senderId')
   @HttpCode(HttpStatus.OK)
   async markAsRead(
-    @CurrentUser() user: JwtUserPayload,
+    @Req() req: any,
     @Param('senderId', ParseIntPipe) senderId: number,
   ) {
-    return this.chatService.markAsRead(user.id, senderId);
+    return this.chatService.markAsRead(req.user.id, senderId);
   }
 
   @Post('block/:blockedId')
   @HttpCode(HttpStatus.OK)
   async blockUser(
-    @CurrentUser() user: JwtUserPayload,
+    @Req() req: any,
     @Param('blockedId', ParseIntPipe) blockedId: number,
   ) {
-    return this.chatService.blockUser(user.id, blockedId);
+    return this.chatService.blockUser(req.user.id, blockedId);
   }
 
   @Get('block/status/:userId')
   async getBlockStatus(
-    @CurrentUser() user: JwtUserPayload,
+    @Req() req: any,
     @Param('userId', ParseIntPipe) userId: number,
   ) {
-    return this.chatService.getBlockStatus(user.id, userId);
+    return this.chatService.getBlockStatus(req.user.id, userId);
   }
 
   @Delete('block/:blockedId')
   @HttpCode(HttpStatus.OK)
   async unblockUser(
-    @CurrentUser() user: JwtUserPayload,
+    @Req() req: any,
     @Param('blockedId', ParseIntPipe) blockedId: number,
   ) {
-    return this.chatService.unblockUser(user.id, blockedId);
+    return this.chatService.unblockUser(req.user.id, blockedId);
   }
 }
