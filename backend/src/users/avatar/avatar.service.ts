@@ -85,10 +85,7 @@ export class AvatarService {
 
       return updatedUser;
     } catch (error) {
-      this.logger.error(
-        `[${getRequestId()}] Avatar upload failed`,
-        error?.stack || error,
-      );
+      this.logger.error(`[${getRequestId()}] Avatar upload failed`, error);
       try {
         await unlink(filePath);
       } catch {}

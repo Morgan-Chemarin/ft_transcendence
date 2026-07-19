@@ -153,11 +153,22 @@ function DataView({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // Reset so selecting the same file again re-triggers.
     if (!file || !accessToken) return;
+
+    const MAX_SIZE_MO = 1;
+    const fileSizeInMo = file.size / (1024 * 1024);
+
+    if (fileSizeInMo > MAX_SIZE_MO) {
+      const msg = `File is too big (Max ${MAX_SIZE_MO} Mo).`;
+      setUploadError(msg);
+      showToast(msg);
+      return;
+    }
 
     setUploadError(null);
     setUploading(true);
@@ -168,7 +179,10 @@ function DataView({
         onAvatarUploaded(updatedUser.avatarUrl);
       }
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Error");
+      const msg = err instanceof Error ? err.message : "Image upload failed.";
+
+      setUploadError(msg);
+      showToast(msg);
     } finally {
       setUploading(false);
     }
@@ -300,7 +314,7 @@ function EditProfile({
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const { showToast } = useToast(); 
+  const { showToast } = useToast();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -326,7 +340,7 @@ function EditProfile({
     } catch (err) {
       const apiMsg = err?.response?.data?.message;
       let msg = "Updating error";
-      
+
       if (Array.isArray(apiMsg) && apiMsg.length > 0) {
         msg = apiMsg.join("\n");
       } else if (typeof apiMsg === "string") {
@@ -335,7 +349,7 @@ function EditProfile({
         msg = err.message;
       }
       setError(msg);
-      showToast(msg); 
+      showToast(msg);
     } finally {
       setSaving(false);
     }
