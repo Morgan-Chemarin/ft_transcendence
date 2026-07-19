@@ -127,7 +127,7 @@ export class UsersService {
       });
 
       if (dto.username) {
-        this.userGateway.emitUsernameChanged(userId, updated.username);
+        await this.userGateway.emitUsernameChanged(userId, updated.username);
       }
 
       return updated;
