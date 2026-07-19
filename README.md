@@ -388,8 +388,19 @@ On the engineering side, he owned the **3D rendering with Babylon.js**: the inte
 - **Keeping two boards in sync in real time.** Making the 3D board reflect a live game shared over WebSockets: rendering only server-validated moves, rebuilding the board from a FEN position on reconnect (F5), rewinding it on takeback, and handling the socket-listener attach races that come with it — so both players always see the same position.
 
 ### mchemari — Developer (Happiness Manager)
-Built the **frontend framework** foundations (React) and the **user-interaction** features — chat, friends and profiles — plus the **advanced chat** features (blocking, profile access from chat).
-**Challenges:** _TODO_
+
+As **Happiness Manager**, mchemari looked after team cohesion and morale alongside the day-to-day engineering work, helping keep friction low through the long shared working sessions.
+
+On the engineering side, they built the React frontend foundations, routing with react-router-dom, the public/private route guards, and the AuthContext/SocketContext session and socket layers, then the social layer end to end: the friends system (requests, accept/reject, online status), direct-message chat (REST history plus live Socket.IO messages), and the advanced chat features (block/unblock, opening a profile from a conversation,  typing indicators, read receipts). They later refactored both ChatSection and FriendSection into dedicated hooks (useChat, useFriend) to pull state, API calls and socket wiring out of the components.
+
+Challenges:
+- **Resolving a race condition related to React's StrictMode.** React StrictMode double-invokes effects in dev, so the initial session bootstrap (`/auth/refresh` on load) fired twice and could race. I fixed it by deduplicating concurrent refresh calls behind a single shared in-flight promise in AuthContext, so only one `/auth/refresh` request is ever outstanding no matter how many effects trigger it.
+
+- **Migrating auth off localStorage.** The first auth implementation stored the **access token** in localStorage and read it back on every request : an XSS-exposed pattern. I reworked the client auth path end to end (`api/auth.ts`, `AuthContext`, `SocketContext`, `ProfilePage`) to keep the **refresh token** in an httpOnly cookie and thread the **access token** through React context/props instead, touching every call site that had grown a dependency on the old storage.
+
+- **A socket that existed but didn't trigger renders.** SocketContext held the Socket.IO instance in a **useRef** to avoid recreating it on every render, but that meant components consuming the socket via context never re-rendered when it connected or disconnected : refs don't propagate changes. I mirrored the ref into **useState** so the context value updates and consumers correctly react to connect/disconnect.
+
+- **Keeping the social layer readable as it grew.** Chat and friends state, **REST calls**, **WebSocket listeners**, local UI state, all ended up interleaved inside ChatSection/FriendSection, and each new feature (typing indicators, read receipts, blocking) added another branch. I extracted the logic into `useChat`/`useFriend` hooks, separating socket/API plumbing from the JSX so new features could land without re-reading the whole component.
 
 ### pibreiss — Developer (QA)
 Implemented the **remote-players** module and contributed to the **real-time WebSocket** layer — matchmaking, move synchronisation, latency and reconnection handling.
