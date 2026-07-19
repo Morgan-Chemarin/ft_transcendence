@@ -101,6 +101,7 @@ export function SocialModule(): JSX.Element {
     };
 
     socket.on("game_invitation", handleGameInvitation);
+    socket.on("game_start", handleGameStart);
     socket.on("invitation_declined", handleInvitationDeclined);
     socket.on("game_invitation:sent", handleInviteSent);
     socket.on("invitation_pending", handleInvitationPending);

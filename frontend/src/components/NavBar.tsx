@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useGame } from "../context/GameContext";
 
 interface NavBarProps {
@@ -12,6 +11,7 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
   const [isOpen, setIsOpen] = useState(false);
   const { activeGame } = useGame();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleReconnect = () => {
     if (!activeGame)
@@ -20,12 +20,21 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
     setIsOpen(false);
   };
 
+  const isOnGame = location.pathname.startsWith("/game");
+
   const navLinkStyle = ({ isActive }: { isActive: boolean }) =>
     `px-6 py-2 rounded-xl border-2 text-base font-semibold tracking-wide transition-all duration-200 ${
       isActive
         ? "border-primary-foreground bg-primary-foreground text-primary"
         : "border-primary-foreground bg-[#171628] text-primary-foreground hover:bg-primary-foreground hover:text-primary"
     }`;
+
+  const mobileNavLinkStyle = ({ isActive }: { isActive: boolean }) =>
+  `text-center py-4 text-lg border rounded-xl ${
+    isActive
+      ? "border-primary-foreground bg-primary-foreground text-primary"
+      : "border-slate-800 text-gray-400 hover:text-white"
+  }`;
   
   return (
     <nav className="bg-primary text-primary-foreground border-b border-slate-900 px-4 sm:px-6 lg:px-10 py-3 shadow-md z-50 relative">
@@ -77,14 +86,13 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
         {/* centre ( desktop ) */}
         <div className="hidden md:flex items-center justify-center gap-6">
           <NavLink to="/dashboard" className={navLinkStyle}>Home</NavLink>
-          {/* <NavLink to="/game" className={navLinkStyle}>Play</NavLink> */}
           <button
             type="button"
             onClick={handleReconnect}
             disabled={!activeGame}
-            className="text-base text-gray-400 hover:text-white transition px-5 py-3 rounded-lg border border-slate-800 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400"
-          >
-            Reconnexion
+            className={`${navLinkStyle({ isActive: isOnGame })} disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400`}
+          > 
+            Reconnect
           </button>
         </div>
 
@@ -104,7 +112,7 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
               onClick={onLogout}
               className="text-base text-gray-400 hover:text-red-400 transition px-5 py-3 rounded-lg border border-slate-800"
             >
-              Déconnexion
+              Log out
             </button>
           </div>
         </div>
@@ -113,12 +121,18 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
       {/* navbar mobile*/}
       {isOpen && (
         <div className="md:hidden mt-8 space-y-4 pb-4 border-t border-slate-900 pt-5 flex flex-col items-stretch">
-          <NavLink to="/" onClick={() => setIsOpen(false)} className="text-center py-4 text-lg text-gray-400 hover:text-white border border-slate-800 rounded-xl">
+          <NavLink to="/dashboard" onClick={() => setIsOpen(false)} className={mobileNavLinkStyle}>
             Home
           </NavLink>
-          <NavLink to="/game" onClick={() => setIsOpen(false)} className="text-center py-4 text-lg text-gray-400 hover:text-white border border-slate-800 rounded-xl">
-            Play
-          </NavLink>
+          
+          <button
+            type="button"
+            onClick={handleReconnect}
+            disabled={!activeGame}
+            className={`${mobileNavLinkStyle({ isActive: isOnGame })} disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400`}
+          > 
+            Reconnect
+          </button>
 
           {username ? (
             <div className="pt-4 flex flex-col items-center border-t border-slate-900 mt-3 space-y-4">
@@ -135,7 +149,7 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
                 }}
                 className="w-full text-center bg-red-950/40 text-red-400 border border-red-900 py-3 rounded-xl text-base"
               >
-                Déconnexion
+                Log out
               </button>
             </div>
           ) : (
@@ -144,7 +158,7 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
               onClick={() => setIsOpen(false)}
               className="w-full text-center bg-[#4f46e5] py-3 rounded-xl text-base font-medium text-white mt-2"
             >
-              Connexion
+              Log in
             </NavLink>
           )}
         </div>
