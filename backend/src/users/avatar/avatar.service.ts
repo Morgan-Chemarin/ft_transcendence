@@ -10,6 +10,7 @@ import { createWriteStream } from 'fs';
 import { unlink } from 'fs/promises';
 import { randomUUID } from 'crypto';
 import { getRequestId } from 'src/common/context/request.context';
+import { FriendshipGateway } from 'src/websockets/friendship/friendship.gateway';
 
 @Injectable()
 export class AvatarService {

@@ -118,6 +118,9 @@ export function ProfilePage(): JSX.Element {
               friends={friends}
               accessToken={accessToken}
               onAvatarChange={() => setAvatarVersion(Date.now())}
+              onAvatarUploaded={(avatarUrl) => {
+                if (user) setAuthUser({ ...user, avatarUrl });
+              }}
             />
             <EditProfile
               current={{ username: profile.username, email: profile.email }}
@@ -137,12 +140,14 @@ function DataView({
   friends,
   accessToken,
   onAvatarChange,
+  onAvatarUploaded,
 }: {
   profile: MyProfile;
   avatarUrl: string | null;
   friends: Friend[];
   accessToken: string | null;
   onAvatarChange: () => void;
+  onAvatarUploaded: (avatarUrl: string) => void;
 }): JSX.Element {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -156,8 +161,11 @@ function DataView({
     setUploadError(null);
     setUploading(true);
     try {
-      await uploadAvatar(file, accessToken);
+      const updatedUser = await uploadAvatar(file, accessToken);
       onAvatarChange();
+      if (updatedUser?.avatarUrl) {
+        onAvatarUploaded(updatedUser.avatarUrl);
+      }
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Error");
     } finally {
