@@ -1,6 +1,5 @@
 import { Routes, Route, Navigate, useNavigate, useSearchParams, useParams, useLocation } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
-import { useSocket } from "./context/SocketContext";
 import { useToast } from "./lib/toast";
 import { HomePage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -16,6 +15,7 @@ import { NavBar } from "./components/NavBar";
 import { SocialModule } from "./components/social/SocialModule";
 import { useEffect, useRef, useState } from "react";
 import { ReplayPage } from "./pages/ReplayPage";
+import { useSocket } from "./context/SocketContext";
 
 function PublicRoute({
   authed,
@@ -122,6 +122,7 @@ export function App(): JSX.Element {
   const location = useLocation();
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
+  const { socket } = useSocket();
 
   const { showToast } = useToast();
 

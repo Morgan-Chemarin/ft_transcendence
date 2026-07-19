@@ -14,14 +14,12 @@ createRoot(document.getElementById("root")! as HTMLElement).render(
       <BrowserRouter>
         <SocketProvider>
           <GameProvider>
-            <App />
+            <ToastProvider>
+              <App />
+            </ToastProvider>
           </GameProvider>
-          <ToastProvider>
-          <App />
-          </ToastProvider>
         </SocketProvider>
       </BrowserRouter>
     </AuthProvider>
   </React.StrictMode>
-    
 );
