@@ -1,4 +1,12 @@
-import { Routes, Route, Navigate, useNavigate, useSearchParams, useParams, useLocation } from "react-router-dom";
+import {
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useSearchParams,
+  useParams,
+  useLocation,
+} from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import { useToast } from "./lib/toast";
 import { HomePage } from "./pages/HomePage";
@@ -36,11 +44,7 @@ function KeyedGamePage({ onBack }: { onBack: () => void }) {
   return <GamePage key={gameId ?? "bot"} onBack={onBack} />;
 }
 
-function PrivateRoute({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { authed, refreshSession } = useAuth();
   const [checking, setChecking] = useState(!authed);
   const [checkedOnce, setCheckedOnce] = useState(false);
@@ -64,7 +68,6 @@ function PrivateRoute({
       try {
         await refreshSession();
       } catch {
-
       } finally {
         if (!cancelled) {
           setChecking(false);
@@ -102,23 +105,25 @@ function PrivateLayout({
 }) {
   return (
     <div className="flex h-screen flex-col text-white">
-
       <NavBar username={username} userId={userId} onLogout={onLogout} />
 
       <div className="relative flex flex-1 overflow-hidden">
-        <main className="flex-1 overflow-auto p-4">
-          {children}
-        </main>
+        <main className="flex-1 overflow-auto p-4">{children}</main>
 
         <SocialModule />
-
       </div>
     </div>
   );
 }
 
 export function App(): JSX.Element {
-  const { authed, user, logout, login: setAuthUser, refreshSession } = useAuth();
+  const {
+    authed,
+    user,
+    logout,
+    login: setAuthUser,
+    refreshSession,
+  } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -147,7 +152,7 @@ export function App(): JSX.Element {
     };
   }, [socket, navigate]);
 
-   useEffect(() => {
+  useEffect(() => {
     if (!socket) return;
 
     const handleSocketError = (errorMessage: string) => {
@@ -181,7 +186,6 @@ export function App(): JSX.Element {
   };
 
   return (
-
     <div className="relative min-h-screen">
       <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-primary">
         <img
@@ -193,10 +197,9 @@ export function App(): JSX.Element {
       </div>
 
       <Routes>
-
         <Route
           path="/"
-          element={ authed ? <Navigate to="/dashboard" replace /> : <HomePage/>}
+          element={authed ? <Navigate to="/dashboard" replace /> : <HomePage />}
         />
 
         <Route
@@ -240,10 +243,10 @@ export function App(): JSX.Element {
         <Route
           path="/reset-password"
           element={
-              <ResetPasswordPage
-                token={searchParams.get("token") ?? ""}
-                onPasswordChanged={() => navigate("/login")}
-              />
+            <ResetPasswordPage
+              token={searchParams.get("token") ?? ""}
+              onPasswordChanged={() => navigate("/login")}
+            />
           }
         />
 
@@ -335,7 +338,6 @@ export function App(): JSX.Element {
           }
         />
 
-<<<<<<< HEAD
         <Route
           path="/game/:gameId/replay"
           element={
@@ -350,14 +352,8 @@ export function App(): JSX.Element {
             </PrivateRoute>
           }
         />
-=======
-        <Route path="/privacy" element={<PrivacyPage />} />
-
-        <Route path="/terms" element={<TermsPage />} />
->>>>>>> feat/README
 
         <Route path="*" element={<Navigate to="/" replace />} />
-
       </Routes>
 
       <Footer />
