@@ -6,7 +6,7 @@ import { FriendsList } from "./FriendsList";
 import { useFriend } from "../../../hooks/useFriend";
 
 type FriendSectionProps = {
-  onOpenChat?: (friend: { id: number; username: string; avatarUrl: string | null }) => void;
+  onOpenChat?: (friend: { id: number; username: string; avatarUrl: string | null; status: "ONLINE" | "OFFLINE" }) => void;
 };
 
 export function FriendSection({
