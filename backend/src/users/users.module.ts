@@ -6,7 +6,7 @@ import { FriendshipsService } from '../friendships/friendships.service';
 import { UsersController } from './users.controller';
 import { AvatarController } from './avatar/avatar.controller';
 import { FriendshipsController } from '../friendships/friendships.controller';
-import { WebsocketsModule } from 'src/websockets/websockets.module';
+import { WebsocketsModule } from '../websockets/websockets.module';
 
 @Module({
   imports: [PrismaModule, WebsocketsModule],

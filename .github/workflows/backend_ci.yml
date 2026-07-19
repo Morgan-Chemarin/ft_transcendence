@@ -1,0 +1,109 @@
+name: backend CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'backend/**'
+      - 'scripts/gdpr.sh'
+      - '.github/workflows/backend_ci.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'scripts/gdpr.sh'
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-backend:
+    name: Build & test
+    runs-on: ubuntu-latest
+    env:
+      JWT_SECRET: "CI_test_secret_key_access"
+      JWT_REFRESH_SECRET: "CI_test_secret_key_refresh"
+      JWT_REFRESH_EXPIRATION_IN_DAYS: "7"
+      POSTGRES_USER: "user"
+      POSTGRES_PASSWORD: "password"
+      POSTGRES_DB: "transcendence_db"
+      GOOGLE_CLIENT_ID: "CI_test_google_client_id"
+      GOOGLE_CLIENT_SECRET: "CI_test_google_client_secret"
+      GOOGLE_CALLBACK_URL: "http://localhost:3000/auth/google/callback"
+      RESEND_API_KEY: "CI_test_resend_api_key"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cleanup local env files
+        run: rm -f .env .env.local backend/.env backend/.env.local
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Dependency security audit (npm audit)
+        working-directory: ./backend
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+      - name: Generate Prisma Client
+        working-directory: ./backend
+        run: npx prisma generate
+
+      - name: Build Project
+        working-directory: ./backend
+        run: npm run build
+
+      - name: Run Unit Tests
+        working-directory: ./backend
+        run: npm run test:cov
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/coverage
+          retention-days: 7
+
+      - name: Create .env for Docker Compose
+        run: |
+          cat > .env <<EOF
+          POSTGRES_USER=$POSTGRES_USER
+          POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+          POSTGRES_DB=$POSTGRES_DB
+          EOF
+
+      - name: Start PostgreSQL (alone)
+        run: docker compose -f docker-compose.dev.yml up -d postgres
+
+      - name: Wait for PostgreSQL and Set Database URL
+        run: |
+          echo "Waiting for postgres..."
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = "healthy" ]; do
+            sleep 2
+          done
+          echo "PostgreSQL is healthy!"
+
+          echo "DATABASE_URL=postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5432/$POSTGRES_DB?schema=public" >> $GITHUB_ENV
+
+      - name: Sync Database Schema
+        working-directory: ./backend
+        run: npx prisma db push
+
+      - name: Run E2E Tests
+        working-directory: ./backend
+        run: npm run test:e2e
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose -f docker-compose.dev.yml down -v
