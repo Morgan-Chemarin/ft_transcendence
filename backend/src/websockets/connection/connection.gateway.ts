@@ -75,6 +75,11 @@ export class ConnectionGateway
         data: { status: 'ONLINE' },
       });
 
+      this.server.emit('user_status_changed', {
+        userId: payload.sub,
+        status: 'ONLINE'
+      });
+
       const activeGame = await this.prisma.game.findFirst({
         where: {
           OR: [{ whiteId: client.data.user.id }, {blackId: client.data.user.id}],
@@ -131,22 +136,6 @@ export class ConnectionGateway
     try {
       // Remove any temporary bot game left behind by this player.
       await this.botService.deleteUserBotGames(userId);
-
-      const pendingGames = await this.invitationService.getPendingGamesByUser(userId);
-      
-      for (const game of pendingGames) {
-        const opponentId = game.whiteId === userId ? game.blackId : game.whiteId;
-        const opponentSocketIds = this.presenceService.getSocketIds(opponentId);
-
-        await this.invitationService.cancelMatch(game.id);
-
-        if (opponentSocketIds.length > 0) {
-          this.server.to(opponentSocketIds).emit('invitation_cancelled', {
-            gameId: game.id,
-            byUserId: userId,
-          });
-        }
-      }
 
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
@@ -209,6 +198,11 @@ export class ConnectionGateway
       await this.prisma.user.update({
         where: { id: userId },
         data: { status: 'OFFLINE', activity: 'AVAILABLE' },
+      });
+
+      this.server.emit('user_status_changed', {
+        userId: userId,
+        status: 'OFFLINE'
       });
 
     } catch (error) {

@@ -1,20 +1,12 @@
 import type { Friend } from "../../../api/friends";
 
-type IncomingInvite = { fromUserId: number };
-
 type FriendsListProps = {
   friends: Friend[];
   loading?: boolean;
   error?: string | null;
 
-  invitingFriendId?: number | null;
-
-  onOpenChat?: (friendId: number) => void;
+  onOpenChat?: (friend: { id: number; username: string; avatarUrl: string | null }) => void;
   onRemove?: (friendId: number) => void;
-
-  incomingInvite?: IncomingInvite | null;
-  onAcceptInvite?: (fromUserId: number) => void;
-  onDeclineInvite?: (fromUserId: number) => void;
 };
 
 export function FriendsList({
@@ -23,9 +15,6 @@ export function FriendsList({
   error = null,
   onOpenChat,
   onRemove,
-  incomingInvite,
-  onAcceptInvite,
-  onDeclineInvite,
 }: FriendsListProps): JSX.Element {
   if (loading) {
     return <p className="text-gray-400">Chargement...</p>;
@@ -41,74 +30,49 @@ export function FriendsList({
 
   return (
     <div className="flex flex-col gap-3">
-      {incomingInvite && (
-        <div className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 p-3">
-          <p className="text-sm text-emerald-200">
-            <span className="font-semibold">{incomingInvite.fromUserId}</span>{" "}
-            vous propose une partie.
-          </p>
-          <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              onClick={() => onAcceptInvite?.(incomingInvite.fromUserId)}
-              className="rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-400"
+      <ul className="flex flex-col gap-2">
+        {friends.map((friend) => {
+
+          return (
+            <li
+              key={friend.id}
+              className="flex items-center justify-between rounded-lg bg-white/5 px-4 py-3"
             >
-              Accepter
-            </button>
-            <button
-              type="button"
-              onClick={() => onDeclineInvite?.(incomingInvite.fromUserId)}
-              className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
-            >
-              Refuser
-            </button>
-          </div>
-        </div>
-      )}
+              <div className="flex flex-col">
+                <span>{friend.username}</span>
+                <span className="text-sm text-gray-400">
+                  {friend.status ?? "OFFLINE"}
+                </span>
+              </div>
 
-      {friends.length === 0 ? (
-        <p className="text-gray-400">Aucun ami pour le moment.</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {friends.map((friend) => {
+              {/* ouvrir chat */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenChat?.({ 
+                    id: friend.id, 
+                    username: friend.username, 
+                    avatarUrl: friend.avatarUrl 
+                  })}
+                  className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+                >
+                  Chat
+                </button>
 
-            return (
-              <li
-                key={friend.id}
-                className="flex items-center justify-between rounded-lg bg-white/5 px-4 py-3"
-              >
-                <div className="flex flex-col">
-                  <span>{friend.username}</span>
-                  <span className="text-sm text-gray-400">
-                    {friend.status ?? "OFFLINE"}
-                  </span>
-                </div>
-
-                {/* ouvrir chat */}
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpenChat?.(friend.id)}
-                    className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
-                  >
-                    Chat
-                  </button>
-
-                  {/* supprimer ami */}
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => onRemove?.(friend.id)}
-                    className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400"
-                  >
-                    Supprimer
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                {/* supprimer ami */}
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => onRemove?.(friend.id)}
+                  className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400"
+                >
+                  Supprimer
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

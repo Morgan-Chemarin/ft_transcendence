@@ -1,6 +1,5 @@
 import { Routes, Route, Navigate, useNavigate, useSearchParams, useParams, useLocation } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
-import { useSocket } from "./context/SocketContext";
 import { HomePage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/auth/LoginPage";
@@ -88,17 +87,19 @@ function PrivateRoute({
 
 function PrivateLayout({
   username,
+  userId,
   onLogout,
   children,
 }: {
   username: string | null;
+  userId: string | null;
   onLogout: () => Promise<void> | void;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex h-screen flex-col text-white">
 
-      <NavBar username={username} onLogout={onLogout} />
+      <NavBar username={username} userId={userId} onLogout={onLogout} />
 
       <div className="relative flex flex-1 overflow-hidden">
         <main className="flex-1 overflow-auto p-4">
@@ -116,29 +117,9 @@ export function App(): JSX.Element {
   const { authed, user, logout, login: setAuthUser, refreshSession } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { socket } = useSocket();
   const location = useLocation();
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
-
-  /*
-    A player who dropped out of an ongoing game is sent back to its board on
-    reconnection. This has to live above the routes: the game page listens to
-    game_reconnected too, but only once it is mounted, so it cannot bring back a
-    player who is sitting on another page.
-  */
-  useEffect(() => {
-    if (!socket) return;
-    const onGameReconnected = (data: { gameId: number; whiteId: number }) => {
-      const target = `/game/${data.gameId}`;
-      if (pathnameRef.current === target) return; // already there, let the page sync
-      navigate(target, { state: { whiteId: data.whiteId } });
-    };
-    socket.on("game_reconnected", onGameReconnected);
-    return () => {
-      socket.off("game_reconnected", onGameReconnected);
-    };
-  }, [socket, navigate]);
 
   useEffect(() => {
     if (searchParams.get("oauth") !== "success") return;
@@ -246,6 +227,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <DashboardPage />
@@ -260,6 +242,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <KeyedGamePage onBack={() => navigate("/dashboard")} />
@@ -274,6 +257,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <KeyedGamePage onBack={() => navigate("/dashboard")} />
@@ -288,6 +272,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <ProfilePage />
@@ -302,6 +287,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <BotTrainingPage />
@@ -316,6 +302,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <ReplayPage /> 

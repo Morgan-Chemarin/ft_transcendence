@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
   NotFoundException,
   Logger,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
@@ -229,6 +230,7 @@ export class AuthService {
         `[${getRequestId()}] Transaction failed during password reset userId=${tokenRecord.userId}`,
         error instanceof Error ? error.stack : String(error),
       );
+      throw new InternalServerErrorException('Password reset failed');  
     }
 
     this.logger.log(

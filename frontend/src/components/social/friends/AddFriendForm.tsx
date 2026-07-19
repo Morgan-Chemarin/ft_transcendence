@@ -21,7 +21,7 @@ export function AddFriendForm({
   searching,
 }: AddFriendFormProps): JSX.Element {
   return (
-    <div className="mb-6 rounded-lg bg-black/20 p-4">
+    <div className="bg-black/20 p-4">
       
       {/* query pour rechercher par username */}
       <form onSubmit={onSearchUsersByUsername} className="flex gap-2">
@@ -52,11 +52,17 @@ export function AddFriendForm({
               className="flex items-center justify-between rounded bg-white/5 px-3 py-2 text-sm"
             >
               <div className="flex items-center gap-2">
-                {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt="" className="h-6 w-6 rounded-full" />
-                ) : (
-                  <div className="h-6 w-6 rounded-full bg-indigo-500/30" />
-                )}
+
+                <div className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-500/30 text-[10px] font-bold text-indigo-200">
+                  {user.username.charAt(0).toUpperCase()}
+                  <img
+                    src={`/users/${user.id}/avatar`}
+                    alt=""
+                    className="absolute inset-0 h-full w-full rounded-full object-cover bg-indigo-500/30"
+                    onError={(e) => { e.currentTarget.style.display = 'none' }}
+                  />
+                </div>
+
                 <span className="font-medium text-white">{user.username}</span>
               </div>
               
