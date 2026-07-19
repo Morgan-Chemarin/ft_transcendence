@@ -1,3 +1,5 @@
+import { NavLink } from "react-router-dom";
+
 export function DashboardPage(): JSX.Element {
   return (
     <div className="min-h-full flex flex-col items-center px-4 sm:px-6">
@@ -9,19 +11,14 @@ export function DashboardPage(): JSX.Element {
       </p>
 
       <div className="flex items-center gap-4 mt-6">
-        <button
-          className="w-full max-w-md p-6 bg-white/5 hover:bg-white/10 rounded-lg shadow-md cursor-pointer text-left"
-        >
-          <div className="text-xl font-semibold">Mode Solo</div>
-          <div className="text-sm text-gray-400 mt-1">Entraînez-vous contre l'IA ou le chrono</div>
-        </button>
-
-        <button
-          className="w-full max-w-md p-6 bg-white/5 hover:bg-white/10 rounded-lg shadow-md cursor-pointer text-left"
-        >
-          <div className="text-xl font-semibold">Multijoueur</div>
-          <div className="text-sm text-gray-400 mt-1">Jouez avec vos amis en ligne</div>
-        </button>
+          <NavLink to="/game">
+            <button
+              className="w-full max-w-md p-6 bg-white/5 hover:bg-white/10 rounded-lg shadow-md cursor-pointer text-left"
+            >
+              <div className="text-xl font-semibold">Mode Solo</div>
+              <div className="text-sm text-gray-400 mt-1">Entraînez-vous contre l'IA ou le chrono</div>
+            </button>
+          </NavLink>
       </div>
     </div>
   );
