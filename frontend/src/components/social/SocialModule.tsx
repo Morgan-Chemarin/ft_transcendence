@@ -127,6 +127,12 @@ export function SocialModule(): JSX.Element {
       });
     };
 
+    const handleAvatarUpdated = (data: { userId: number; avatarUrl: string }) => {
+      setSelectedFriend((prev) => 
+        prev?.id === data.userId ? { ...prev, avatarUrl: data.avatarUrl } : prev
+      );
+    };
+
     const handleSocketError = (errorMessage: string) => {
       showToast(errorMessage); 
   
@@ -143,6 +149,7 @@ export function SocialModule(): JSX.Element {
       socket.on("invitation_pending", handleInvitationPending);
       socket.on("invitation_cancelled", handleInvitationCancelled);
       socket.on("friend:removed", handleFriendRemoved);
+      socket.on("avatar_updated", handleAvatarUpdated);
       socket.on("socket_error", handleSocketError);
 
       if (socket.connected) {
@@ -158,6 +165,7 @@ export function SocialModule(): JSX.Element {
         socket.off("invitation_pending", handleInvitationPending);
         socket.off("invitation_cancelled", handleInvitationCancelled);
         socket.off("friend:removed", handleFriendRemoved);
+        socket.off("avatar_updated", handleAvatarUpdated);
         socket.off("socket_error", handleSocketError);
       };
     }, [socket, navigate]);

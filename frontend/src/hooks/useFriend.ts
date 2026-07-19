@@ -90,11 +90,20 @@ const { showToast } = useToast();
       refreshAll();
     };
 
+    const handleAvatarUpdated = (data: { userId: number; avatarUrl: string }) => {
+      setFriends((prevFriends) =>
+        prevFriends.map((f) =>
+          f.id === data.userId ? { ...f, avatarUrl: data.avatarUrl } : f
+        )
+      );
+    };
+
     socket.on("user_status_changed", handleStatusChange);
     socket.on("friend_request:new", handleFriendRequestNew);
     socket.on("friend_request:accepted", handleFriendRequestAccepted);
     socket.on("friend_request:rejected", handleFriendRequestRejected);
     socket.on("friend:removed", handleFriendRemoved);
+    socket.on("avatar_updated", handleAvatarUpdated);
 
     return () => {
       socket.off("user_status_changed", handleStatusChange);
@@ -103,6 +112,7 @@ const { showToast } = useToast();
       socket.off("friend_request:accepted", handleFriendRequestAccepted);
       socket.off("friend_request:rejected", handleFriendRequestRejected);
       socket.off("friend:removed", handleFriendRemoved);
+      socket.off("avatar_updated", handleAvatarUpdated);
     };
   }, [socket, accessToken]);
 
