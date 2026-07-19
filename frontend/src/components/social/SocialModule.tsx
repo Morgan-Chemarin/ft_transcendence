@@ -133,9 +133,7 @@ export function SocialModule(): JSX.Element {
       );
     };
 
-    const handleSocketError = (errorMessage: string) => {
-      showToast(errorMessage); 
-  
+    const handleSocketError = () => {
       setInvitingFriendId(null);
       setPendingGameId(null);
       setGameActionPending(false);
