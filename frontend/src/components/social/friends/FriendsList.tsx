@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { Friend } from "../../../api/friends";
 
 type FriendsListProps = {
@@ -38,12 +39,12 @@ export function FriendsList({
               key={friend.id}
               className="flex items-center justify-between rounded-lg bg-white/5 px-4 py-3"
             >
-              <div className="flex flex-col">
+              <Link to={`/profile/${friend.username}`} className="flex flex-col hover:underline">
                 <span>{friend.username}</span>
                 <span className="text-sm text-gray-400">
                   {friend.status ?? "OFFLINE"}
                 </span>
-              </div>
+              </Link>
 
               {/* ouvrir chat */}
               <div className="flex items-center gap-2">

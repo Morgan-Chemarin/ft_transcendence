@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 type ChatHeaderProps = {
   selectedFriendId: number | null;
   friendProfile?: { username: string; avatarUrl: string | null; status?: "ONLINE" | "OFFLINE" } | null;
@@ -26,7 +28,12 @@ export function ChatHeader({ selectedFriendId, friendProfile, isBlockedByMe, onB
                 </div>
               )}
 
-              <h2 className="text-lg font-semibold text-white">{friendProfile.username}</h2>
+              <Link
+                to={`/profile/${friendProfile.username}`}
+                className="text-lg font-semibold text-white hover:underline"
+              >
+                {friendProfile.username}
+              </Link>
 
               <span className={`h-3 w-3 rounded-full ring-2 ring-slate-900 ${
                   friendProfile.status === "ONLINE" ? "bg-green-500" : "bg-zinc-500"
