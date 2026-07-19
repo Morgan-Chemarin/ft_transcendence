@@ -8,12 +8,16 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { getRequestId } from '../common/context/request.context';
+import { UserGateway } from '../websockets/user/user.gateway';
 
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name); // Allow to use this.logger.log !
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private userGateway: UserGateway,
+  ) {}
 
   async getMyProfile(userId: number) {
     const user = await this.prisma.user.findUnique({
@@ -110,7 +114,7 @@ export class UsersService {
     this.logger.log(`[${getRequestId()}] Update profile userId=${userId}`);
 
     try {
-      return await this.prisma.user.update({
+      const updated = await this.prisma.user.update({
         where: { id: userId },
         data: dto,
         select: {
@@ -121,6 +125,12 @@ export class UsersService {
           status: true,
         },
       });
+
+      if (dto.username) {
+        this.userGateway.emitUsernameChanged(userId, updated.username);
+      }
+
+      return updated;
     } catch (e) {
       //in case the user try to update to an already existing username / email
       if (
