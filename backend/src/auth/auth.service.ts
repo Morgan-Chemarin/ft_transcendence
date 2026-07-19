@@ -161,7 +161,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid ids');
     }
 
-    const tokens = await this.generateTokens(user.id, user.email || '');
+    const tokens = await this.generateTokens(user.id, user.email || '', user.username);
 
     /* Save the hashed refresh token. This allows us to revoke individual sessions. */
     await this.saveRefreshToken(user.id, tokens.refreshToken);
@@ -305,7 +305,7 @@ export class AuthService {
 
       if (!user) throw new UnauthorizedException('User not found');
 
-      const tokens = await this.generateTokens(user.id, user.email || '');
+      const tokens = await this.generateTokens(user.id, user.email || '', user.username);
       await this.saveRefreshToken(user.id, tokens.refreshToken);
 
       this.logger.log(
@@ -384,8 +384,8 @@ export class AuthService {
     });
   }
 
-  async issueSession(userId: number, email: string) {
-    const tokens = await this.generateTokens(userId, email);
+  async issueSession(userId: number, email: string, username: string) {
+    const tokens = await this.generateTokens(userId, email, username);
     await this.saveRefreshToken(userId, tokens.refreshToken);
     return tokens;
   }
@@ -413,17 +413,17 @@ export class AuthService {
   // -- GENERATE TOKENS --
   /* 'private' - This method can only be called from within this class.
   It's an internal helper, not part of the public API. */
-  private async generateTokens(userId: number, email: string) {
+  private async generateTokens(userId: number, email: string, username: string) {
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
-        { sub: userId, email },
+        { sub: userId, email, username },
         {
           secret: this.configService.get<string>('JWT_SECRET'),
           expiresIn: this.configService.get('JWT_EXPIRATION'),
         },
       ),
       this.jwtService.signAsync(
-        { sub: userId, email },
+        { sub: userId, email, username },
         {
           secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
           expiresIn: this.configService.get('JWT_REFRESH_EXPIRATION'),

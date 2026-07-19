@@ -128,12 +128,20 @@ export function SocialModule(): JSX.Element {
     };
 
     const handleAvatarUpdated = (data: { userId: number; avatarUrl: string }) => {
-      setSelectedFriend((prev) => 
+      setSelectedFriend((prev) =>
         prev?.id === data.userId ? { ...prev, avatarUrl: data.avatarUrl } : prev
       );
     };
 
-    const handleSocketError = () => {
+    const handleUsernameChanged = (data: { userId: number; username: string }) => {
+      setSelectedFriend((prev) =>
+        prev?.id === data.userId ? { ...prev, username: data.username } : prev
+      );
+    };
+
+    const handleSocketError = (errorMessage: string) => {
+      showToast(errorMessage); 
+  
       setInvitingFriendId(null);
       setPendingGameId(null);
       setGameActionPending(false);
@@ -148,6 +156,7 @@ export function SocialModule(): JSX.Element {
       socket.on("invitation_cancelled", handleInvitationCancelled);
       socket.on("friend:removed", handleFriendRemoved);
       socket.on("avatar_updated", handleAvatarUpdated);
+      socket.on("user_username_changed", handleUsernameChanged);
       socket.on("socket_error", handleSocketError);
 
       if (socket.connected) {
@@ -164,6 +173,7 @@ export function SocialModule(): JSX.Element {
         socket.off("invitation_cancelled", handleInvitationCancelled);
         socket.off("friend:removed", handleFriendRemoved);
         socket.off("avatar_updated", handleAvatarUpdated);
+        socket.off("user_username_changed", handleUsernameChanged);
         socket.off("socket_error", handleSocketError);
       };
     }, [socket, navigate]);

@@ -7,6 +7,7 @@ import type {
 } from "../api/profile";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
+import { useSocket } from "../context/SocketContext";
 import { getFriends, type Friend } from "../api/friends";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "../lib/toast";
@@ -15,6 +16,7 @@ import { useToast } from "../lib/toast";
 // plus an edit form (PATCH /users/me).
 export function ProfilePage(): JSX.Element {
   const { user, login: setAuthUser, accessToken } = useAuth();
+  const { socket } = useSocket();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +90,41 @@ export function ProfilePage(): JSX.Element {
   //     cancelled = true;
   //   };
   // }, [data?.user?.id]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleUsernameChanged = (data: { userId: number; username: string }) => {
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              gamesAsWhite: prev.gamesAsWhite.map((g) =>
+                g.blackId === data.userId
+                  ? { ...g, black: { username: data.username } }
+                  : g
+              ),
+              gamesAsBlack: prev.gamesAsBlack.map((g) =>
+                g.whiteId === data.userId
+                  ? { ...g, white: { username: data.username } }
+                  : g
+              ),
+            }
+          : prev
+      );
+
+      setFriends((prev) =>
+        prev.map((f) =>
+          f.id === data.userId ? { ...f, username: data.username } : f
+        )
+      );
+    };
+
+    socket.on("user_username_changed", handleUsernameChanged);
+    return () => {
+      socket.off("user_username_changed", handleUsernameChanged);
+    };
+  }, [socket]);
 
   const handleSaved = (updated: ProfileFields) => {
     setProfile((prev) => (prev ? { ...prev, ...updated } : prev));

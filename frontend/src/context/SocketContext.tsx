@@ -9,7 +9,7 @@ interface SocketContextType {
 const SocketContext = createContext<SocketContextType | null>(null);
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
-  const { authed, accessToken } = useAuth();
+  const { authed, accessToken, updateUser } = useAuth();
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
@@ -26,13 +26,19 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
     s.on("connect", () => console.log("WebSocket connecté"));
     s.on("disconnect", () => console.log("WebSocket déconnecté"));
+    // Keeps this user's other tabs/devices in sync after a username change
+    // made from one of them (the tab that submitted the form updates itself
+    // directly via the PATCH /users/me response).
+    s.on("user_username_changed", (data: { userId: number; username: string }) => {
+      updateUser({ username: data.username });
+    });
     setSocket(s);
 
     return () => {
       s.disconnect();
       setSocket(null);
     };
-  }, [authed, accessToken]);
+  }, [authed, accessToken, updateUser]);
 
   return (
     <SocketContext.Provider value={{ socket }}>
