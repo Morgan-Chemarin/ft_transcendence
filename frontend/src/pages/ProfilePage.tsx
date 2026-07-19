@@ -7,13 +7,16 @@ import type {
 } from "../api/profile";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
+import { useSocket } from "../context/SocketContext";
 import { getFriends, type Friend } from "../api/friends";
 import { useNavigate } from "react-router-dom";
+import { useToast } from "../lib/toast";
 
 // Profile page — a read-only view of the authenticated user's account details
 // plus an edit form (PATCH /users/me).
 export function ProfilePage(): JSX.Element {
   const { user, login: setAuthUser, accessToken } = useAuth();
+  const { socket } = useSocket();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +91,41 @@ export function ProfilePage(): JSX.Element {
   //   };
   // }, [data?.user?.id]);
 
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleUsernameChanged = (data: { userId: number; username: string }) => {
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              gamesAsWhite: prev.gamesAsWhite.map((g) =>
+                g.blackId === data.userId
+                  ? { ...g, black: { username: data.username } }
+                  : g
+              ),
+              gamesAsBlack: prev.gamesAsBlack.map((g) =>
+                g.whiteId === data.userId
+                  ? { ...g, white: { username: data.username } }
+                  : g
+              ),
+            }
+          : prev
+      );
+
+      setFriends((prev) =>
+        prev.map((f) =>
+          f.id === data.userId ? { ...f, username: data.username } : f
+        )
+      );
+    };
+
+    socket.on("user_username_changed", handleUsernameChanged);
+    return () => {
+      socket.off("user_username_changed", handleUsernameChanged);
+    };
+  }, [socket]);
+
   const handleSaved = (updated: ProfileFields) => {
     setProfile((prev) => (prev ? { ...prev, ...updated } : prev));
 
@@ -118,6 +156,9 @@ export function ProfilePage(): JSX.Element {
               friends={friends}
               accessToken={accessToken}
               onAvatarChange={() => setAvatarVersion(Date.now())}
+              onAvatarUploaded={(avatarUrl) => {
+                if (user) setAuthUser({ ...user, avatarUrl });
+              }}
             />
             <EditProfile
               current={{ username: profile.username, email: profile.email }}
@@ -137,29 +178,48 @@ function DataView({
   friends,
   accessToken,
   onAvatarChange,
+  onAvatarUploaded,
 }: {
   profile: MyProfile;
   avatarUrl: string | null;
   friends: Friend[];
   accessToken: string | null;
   onAvatarChange: () => void;
+  onAvatarUploaded: (avatarUrl: string) => void;
 }): JSX.Element {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // Reset so selecting the same file again re-triggers.
     if (!file || !accessToken) return;
 
+    const MAX_SIZE_MO = 1;
+    const fileSizeInMo = file.size / (1024 * 1024);
+
+    if (fileSizeInMo > MAX_SIZE_MO) {
+      const msg = `File is too big (Max ${MAX_SIZE_MO} Mo).`;
+      setUploadError(msg);
+      showToast(msg);
+      return;
+    }
+
     setUploadError(null);
     setUploading(true);
     try {
-      await uploadAvatar(file, accessToken);
+      const updatedUser = await uploadAvatar(file, accessToken);
       onAvatarChange();
+      if (updatedUser?.avatarUrl) {
+        onAvatarUploaded(updatedUser.avatarUrl);
+      }
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Error");
+      const msg = err instanceof Error ? err.message : "Image upload failed.";
+
+      setUploadError(msg);
+      showToast(msg);
     } finally {
       setUploading(false);
     }
@@ -291,6 +351,8 @@ function EditProfile({
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const { showToast } = useToast();
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -313,7 +375,18 @@ function EditProfile({
       onSaved(updated);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error");
+      const apiMsg = err?.response?.data?.message;
+      let msg = "Updating error";
+
+      if (Array.isArray(apiMsg) && apiMsg.length > 0) {
+        msg = apiMsg.join("\n");
+      } else if (typeof apiMsg === "string") {
+        msg = apiMsg;
+      } else if (err instanceof Error) {
+        msg = err.message;
+      }
+      setError(msg);
+      showToast(msg);
     } finally {
       setSaving(false);
     }

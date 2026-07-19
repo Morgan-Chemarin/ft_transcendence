@@ -100,40 +100,40 @@ export class UtilsService {
 	}
 
 	async handlePlayerDisconnection(
-		userId: number,
-		onForfeit: (res: {
-			gameId: number;
-			winnerId: number;
-			loserId: number;
-		}) => void,
-		onCancel: (res: { gameId: number }) => void,
-	) {
-		const game = await this.prisma.game.findFirst({
-			where: {
-				result: 'ONGOING',
-				status: 'ACTIVE',
-				OR: [{ whiteId: userId }, { blackId: userId }],
-			},
-		});
+        userId: number,
+        onForfeit: (res: {
+            gameId: number;
+            winnerId: number;
+            loserId: number;
+        }) => void,
+        onCancel: (res: { gameId: number }) => void,
+    ) {
+        const game = await this.prisma.game.findFirst({
+            where: {
+                result: 'ONGOING',
+                status: 'ACTIVE',
+                OR: [{ whiteId: userId }, { blackId: userId }],
+            },
+        });
 
-		if (!game) return null;
+        if (!game) return null;
 
-		/*
-			Still in the connection stage: cancel right away rather than granting a
-			grace period, since the stage timer already bounds how long the other
-			player waits. Past the stage, the grace period below applies.
-		*/
-		if (this.isInReadyStage(game.id)) {
-			this.closeReadyStage(game.id);
-			await this.invitationService.cancelMatch(game.id);
-			this.logger.log(
-				`[WS] Player ${userId} left during connection stage, match cancelled gameId=${game.id}`,
-			);
-			return { gameId: game.id, cancelled: true };
-		}
+        /*
+            Still in the connection stage: cancel right away rather than granting a
+            grace period, since the stage timer already bounds how long the other
+            player waits. Past the stage, the grace period below applies.
+        */
+        if (this.isInReadyStage(game.id)) {
+            this.closeReadyStage(game.id);
+            await this.invitationService.abortActiveGame(game.id);
+            this.logger.log(
+                `[WS] Player ${userId} left during connection stage, match aborted gameId=${game.id}`,
+            );
+            return { gameId: game.id, cancelled: true };
+        }
 
-		const now = new Date();
-		const isWhite = game.whiteId === userId;
+        const now = new Date();
+        const isWhite = game.whiteId === userId;
 
 		/*
 			A forfeit needs both players to have proved they are really playing, which
@@ -143,53 +143,53 @@ export class UtilsService {
 			timer fires would let the opponent turn a cancel into a forfeit just by
 			moving while the other is away.
 		*/
-		const outcome: 'cancel' | 'forfeit' =
-			game.moves.length < 2 ? 'cancel' : 'forfeit';
+        const outcome: 'cancel' | 'forfeit' =
+            game.moves.length < 2 ? 'cancel' : 'forfeit';
 
-		await this.prisma.game.updateMany({
-			where: { id: game.id, result: 'ONGOING' },
-			data: {
-				...(isWhite
-					? { whiteDisconnectedAt: now }
-					: { blackDisconnectedAt: now }),
-			},
-		});
+        await this.prisma.game.updateMany({
+            where: { id: game.id, result: 'ONGOING' },
+            data: {
+                ...(isWhite
+                    ? { whiteDisconnectedAt: now }
+                    : { blackDisconnectedAt: now }),
+            },
+        });
 
-		this.cancelDisconnectTimer(userId);
-		const timer = setTimeout(async () => {
-			this.disconnectionTimers.delete(userId);
+        this.cancelDisconnectTimer(userId);
+        const timer = setTimeout(async () => {
+            this.disconnectionTimers.delete(userId);
 
-			if (outcome === 'cancel') {
-				if (await this.invitationService.cancelMatch(game.id)) {
-					this.logger.log(
-						`[WS] Player ${userId} never came back before both had moved, match cancelled gameId=${game.id}`,
-					);
-					onCancel({ gameId: game.id });
-				}
-				return;
-			}
+            if (outcome === 'cancel') {
+                if (await this.invitationService.abortActiveGame(game.id)) {
+                    this.logger.log(
+                        `[WS] Player ${userId} never came back before both had moved, match aborted gameId=${game.id}`,
+                    );
+                    onCancel({ gameId: game.id });
+                }
+                return;
+            }
 
-			const winnerId = isWhite ? game.blackId : game.whiteId;
-			const resultColor = isWhite ? 'BLACK_WIN' : 'WHITE_WIN';
+            const winnerId = isWhite ? game.blackId : game.whiteId;
+            const resultColor = isWhite ? 'BLACK_WIN' : 'WHITE_WIN';
 
-			const forfeitUpdate = await this.prisma.game.updateMany({
-				where: { id: game.id, result: 'ONGOING' },
-				data: { result: resultColor },
-			});
-			if (forfeitUpdate.count > 0) {
-				await this.prisma.user.updateMany({
-					where: { id: { in: [game.whiteId, game.blackId] } },
-					data: { activity: 'AVAILABLE' },
-				});
+            const forfeitUpdate = await this.prisma.game.updateMany({
+                where: { id: game.id, result: 'ONGOING' },
+                data: { result: resultColor },
+            });
+            if (forfeitUpdate.count > 0) {
+                await this.prisma.user.updateMany({
+                    where: { id: { in: [game.whiteId, game.blackId] } },
+                    data: { activity: 'AVAILABLE' },
+                });
 
-				this.logger.log(`[WS] Forfeit confirmed for game id=${game.id}`);
-				onForfeit({ gameId: game.id, winnerId, loserId: userId });
-			}
-		}, 30000);
+                this.logger.log(`[WS] Forfeit confirmed for game id=${game.id}`);
+                onForfeit({ gameId: game.id, winnerId, loserId: userId });
+            }
+        }, 30000);
 
-		this.disconnectionTimers.set(userId, timer);
-		return { gameId: game.id, cancelled: false, outcome };
-	}
+        this.disconnectionTimers.set(userId, timer);
+        return { gameId: game.id, cancelled: false, outcome };
+    }
 
 	/*
 		Why getReconnectState refused: a finished game must send the player to its

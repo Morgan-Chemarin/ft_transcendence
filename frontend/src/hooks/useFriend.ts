@@ -11,6 +11,7 @@ import {
   type PendingFriendRequest,
   type SearchedUser,
 } from "../api/friends";
+import { useToast } from "../lib/toast";
 
 export function useFriend(accessToken: string | null, socket: any) {
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -23,6 +24,8 @@ export function useFriend(accessToken: string | null, socket: any) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+const { showToast } = useToast();
 
   const refreshAll = async () => {
     if (!accessToken) return;
@@ -42,6 +45,7 @@ export function useFriend(accessToken: string | null, socket: any) {
           ? e.message
           : "Erreur lors du chargement des données."
       );
+      showToast(message);
     } finally {
       setLoading(false);
     }
@@ -86,11 +90,29 @@ export function useFriend(accessToken: string | null, socket: any) {
       refreshAll();
     };
 
+    const handleAvatarUpdated = (data: { userId: number; avatarUrl: string }) => {
+      setFriends((prevFriends) =>
+        prevFriends.map((f) =>
+          f.id === data.userId ? { ...f, avatarUrl: data.avatarUrl } : f
+        )
+      );
+    };
+
+    const handleUsernameChanged = (data: { userId: number; username: string }) => {
+      setFriends((prevFriends) =>
+        prevFriends.map((f) =>
+          f.id === data.userId ? { ...f, username: data.username } : f
+        )
+      );
+    };
+
     socket.on("user_status_changed", handleStatusChange);
     socket.on("friend_request:new", handleFriendRequestNew);
     socket.on("friend_request:accepted", handleFriendRequestAccepted);
     socket.on("friend_request:rejected", handleFriendRequestRejected);
     socket.on("friend:removed", handleFriendRemoved);
+    socket.on("avatar_updated", handleAvatarUpdated);
+    socket.on("user_username_changed", handleUsernameChanged);
 
     return () => {
       socket.off("user_status_changed", handleStatusChange);
@@ -99,6 +121,8 @@ export function useFriend(accessToken: string | null, socket: any) {
       socket.off("friend_request:accepted", handleFriendRequestAccepted);
       socket.off("friend_request:rejected", handleFriendRequestRejected);
       socket.off("friend:removed", handleFriendRemoved);
+      socket.off("avatar_updated", handleAvatarUpdated);
+      socket.off("user_username_changed", handleUsernameChanged);
     };
   }, [socket, accessToken]);
 
@@ -121,6 +145,7 @@ export function useFriend(accessToken: string | null, socket: any) {
       setError(
         err instanceof Error ? err.message : "Erreur lors de la recherche"
       );
+      showToast(message);
     } finally {
       setSearching(false);
     }
@@ -143,6 +168,7 @@ export function useFriend(accessToken: string | null, socket: any) {
       const msg =
         e instanceof Error ? e.message : "Erreur d'envoi de la demande";
       setError(msg);
+      showToast(msg);
       setMessage(null);
     }
   };
@@ -159,6 +185,7 @@ export function useFriend(accessToken: string | null, socket: any) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur acceptation";
       setError(msg);
+      showToast(msg);
       setMessage(null);
     }
   };
@@ -176,6 +203,7 @@ export function useFriend(accessToken: string | null, socket: any) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur refus demande";
       setError(msg);
+      showToast(msg);
       setMessage(null);
     }
   };
@@ -193,6 +221,7 @@ export function useFriend(accessToken: string | null, socket: any) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur suppression ami";
       setError(msg);
+      showToast(msg);
       setMessage(null);
     }
   };

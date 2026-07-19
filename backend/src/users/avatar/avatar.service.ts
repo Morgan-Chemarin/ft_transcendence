@@ -1,16 +1,25 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import path from 'path';
 import { createWriteStream } from 'fs';
 import { unlink } from 'fs/promises';
 import { randomUUID } from 'crypto';
-import { getRequestId } from '../../common/context/request.context';
+import { getRequestId } from 'src/common/context/request.context';
+import { FriendshipGateway } from 'src/websockets/friendship/friendship.gateway';
 
 @Injectable()
 export class AvatarService {
   private readonly logger = new Logger(AvatarService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private friendshipGateway: FriendshipGateway,
+  ) {}
 
   async getAvatar(userId: number) {
     const user = await this.prisma.user.findUnique({
@@ -29,7 +38,9 @@ export class AvatarService {
 
     const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowedMimes.includes(file.mimetype)) {
-      throw new BadRequestException('Invalid file type. Only images are allowed.');
+      throw new BadRequestException(
+        'Invalid file type. Only images are allowed.',
+      );
     }
 
     const fileName = `avatar_${userId}_${randomUUID()}.${fileExtension}`;
@@ -56,19 +67,28 @@ export class AvatarService {
         select: { id: true, username: true, avatarUrl: true },
       });
 
+      this.friendshipGateway.server.emit('avatar_updated', {
+        userId: updatedUser.id,
+        avatarUrl: updatedUser.avatarUrl,
+      });
+
       this.logger.log(`[${getRequestId()}] Avatar updated userId=${userId}`);
 
       if (oldAvatar && oldAvatar !== 'default_avatar.png') {
         const oldAvatarPath = path.join(process.cwd(), 'uploads', oldAvatar);
         unlink(oldAvatarPath).catch((err) =>
-          this.logger.warn(`[${getRequestId()}] Failed to delete old avatar: ${err.message}`),
+          this.logger.warn(
+            `[${getRequestId()}] Failed to delete old avatar: ${err.message}`,
+          ),
         );
       }
 
       return updatedUser;
     } catch (error) {
-      this.logger.error(`[${getRequestId()}] Avatar upload failed`, error?.stack || error);
-      try { await unlink(filePath); } catch {}
+      this.logger.error(`[${getRequestId()}] Avatar upload failed`, error);
+      try {
+        await unlink(filePath);
+      } catch {}
       throw error;
     }
   }

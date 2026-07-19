@@ -17,7 +17,7 @@ export function ChatHeader({ selectedFriendId, friendProfile, isBlockedByMe, onB
             <>
               {friendProfile.avatarUrl ? (
                 <img
-                  src={`/users/${selectedFriendId}/avatar`}
+                src={`/users/${selectedFriendId}/avatar?v=${friendProfile.avatarUrl ?? 'default'}`} 
                   alt="Avatar"
                   className="h-10 w-10 rounded-full object-cover" />
               ) : (

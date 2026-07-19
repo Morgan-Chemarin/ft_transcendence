@@ -33,7 +33,7 @@ export class BotGateway {
 				error instanceof Error ? error.stack : String(error),
 			);
 			client.emit(
-				'error',
+				'socket_error',
 				error instanceof Error ? error.message : String(error),
 			);
 		}

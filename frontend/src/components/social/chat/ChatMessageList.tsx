@@ -7,6 +7,13 @@ type ChatMessageListProps = {
 };
 
 export function ChatMessageList({ messages, loading, userId }: ChatMessageListProps) {
+  myAvatarUrl?: string | null;
+  friendAvatarUrl?: string | null;
+  myUsername?: string | null;
+  friendUsername?: string | null;
+};
+
+export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friendAvatarUrl, myUsername, friendUsername }: ChatMessageListProps) {
   if (loading)
     return <p className="text-gray-400">Chargement des messages...</p>;
   if (messages.length === 0)
@@ -18,6 +25,10 @@ export function ChatMessageList({ messages, loading, userId }: ChatMessageListPr
         {messages.map((message) => {
           
           const isMyMessage = message.senderId === userId;
+
+          const avatarUrl = isMyMessage ? myAvatarUrl : friendAvatarUrl;
+          const imgSrc = `/users/${message.senderId}/avatar?v=${avatarUrl ?? 'default'}`;
+          const senderUsername = (isMyMessage ? myUsername : friendUsername) ?? message.sender.username;
 
           const sendTime = new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           const readTime = message.readAt ? new Date(message.readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
@@ -39,6 +50,14 @@ export function ChatMessageList({ messages, loading, userId }: ChatMessageListPr
                   ) : (
                     <div className="h-8 w-8 rounded-full bg-gray-600 flex items-center justify-center text-xs text-white font-bold">
                       {message.sender.username}
+                    <img
+                      src={imgSrc}
+                      alt={senderUsername}
+                      className="h-8 w-8 rounded-full object-cover border border-white/10"
+                    />
+                  ) : (
+                    <div className="h-8 w-8 rounded-full bg-gray-600 flex items-center justify-center text-xs text-white font-bold">
+                      {senderUsername}
                     </div>
                   )}
                 </div>
@@ -46,6 +65,7 @@ export function ChatMessageList({ messages, loading, userId }: ChatMessageListPr
                 <div className={`flex flex-col ${isMyMessage ? "items-end" : "items-start"}`}>
                   <span className="text-xs text-gray-400 mb-1 ml-1 mr-1">
                     {message.sender.username}
+                    {senderUsername}
                   </span>
                   
                   <div className={`rounded-2xl px-4 py-2 text-sm text-white shadow-sm ${

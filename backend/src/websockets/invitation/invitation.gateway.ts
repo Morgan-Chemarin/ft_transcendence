@@ -45,27 +45,17 @@ export class InvitationGateway {
 
     if (!requesterId || !opponentId) {
       this.logger.warn(`[WS] Invite failed: Invalid IDs`);
-      return client.emit(
-        'socket_error',
-        'Authentication error or invalid opponent',
-      );
+      return client.emit('socket_error', 'Authentication error or invalid opponent');
     }
 
-    const requester = await this.prisma.user.findUnique({
-      where: { id : requesterId },
-    });
-
-    if (requester?.activity === 'IN_GAME') {
-      return client.emit(
-        'error',
-        "You cannot send invitations while you're playing a game",
-      );
+    const requesterActivity = await this.invitationService.getUserActivity(requesterId);
+    if (requesterActivity === 'IN_GAME') {
+      return client.emit('socket_error', "You cannot send invitations while you're playing a game");
     }
 
     const initialTimeSecs = Number(payload.initialTimeSecs);
     const incrementMs = Number(payload.incrementMs);
 
-    // Time control bounds: 1-60 min base, 0-60 s increment
     if (
       !Number.isInteger(initialTimeSecs) ||
       initialTimeSecs < 60 ||
@@ -85,15 +75,14 @@ export class InvitationGateway {
       return client.emit('socket_error', 'This user is offline');
     }
 
-    const existingPending = await this.invitationService.getPendingGameByUsers(
-      requesterId,
-      opponentId,
-    );
+    const areFriends = await this.invitationService.areStillFriends(requesterId, opponentId);
+    if (!areFriends) {
+      return client.emit('socket_error', 'You are no longer friends with this user.');
+    }
+    
+    const existingPending = await this.invitationService.getPendingGameByUsers(requesterId, opponentId);
     if (existingPending) {
-      return client.emit(
-        'error',
-        'You already have a pending invitation with this player',
-      );
+      return client.emit('socket_error', 'You already have a pending invitation with this player');
     }
 
     const game = await this.invitationService.createPendingMatch(
@@ -137,10 +126,7 @@ export class InvitationGateway {
         return client.emit('socket_error', 'Invitation is no longer available');
       }
       if (game.whiteId !== requesterId) {
-        return client.emit(
-          'error',
-          'Only the sender can cancel the invitation',
-        );
+        return client.emit('socket_error', 'Only the sender can cancel the invitation');
       }
 
       const deleted = await this.invitationService.cancelMatch(gameId);
@@ -159,14 +145,10 @@ export class InvitationGateway {
         });
       }
 
-      this.logger.log(
-        `[WS] User ${requesterId} cancelled invitation to ${receiverId}`,
-      );
+      this.logger.log(`[WS] User ${requesterId} cancelled invitation to ${receiverId}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.logger.error(
-        `[WS] Error cancelling invitation ${gameId}: ${message}`,
-      );
+      this.logger.error(`[WS] Error cancelling invitation ${gameId}: ${message}`);
       client.emit('socket_error', message);
     }
   }
@@ -198,16 +180,10 @@ export class InvitationGateway {
 
       if (requesterSocketIds.length === 0) {
         await this.invitationService.cancelMatch(gameId);
-        return client.emit(
-          'error',
-          'Player who sent you invitation is now offline',
-        );
+        return client.emit('socket_error', 'Player who sent you invitation is now offline');
       }
 
-      const updatedGame = await this.invitationService.acceptPendingMatch(
-        gameId,
-        accepterId,
-      );
+      const updatedGame = await this.invitationService.acceptPendingMatch(gameId, accepterId);
 
       const roomId = `game_${updatedGame.id}`;
       client.join(roomId);
@@ -223,13 +199,8 @@ export class InvitationGateway {
 
       if (joinedTabsCount === 0) {
         client.leave(roomId);
-        this.logger.warn(
-          `[WS] Accept failed: User ${requesterId} crashed right before joining room`,
-        );
-        return client.emit(
-          'error',
-          'Opponent disconnected during room creation',
-        );
+        this.logger.warn(`[WS] Accept failed: User ${requesterId} crashed right before joining room`);
+        return client.emit('socket_error', 'Opponent disconnected during room creation');
       }
 
       const startPayload = {
@@ -248,9 +219,7 @@ export class InvitationGateway {
         [updatedGame.whiteId, updatedGame.blackId],
         () => {
           void this.invitationService.cancelMatch(updatedGame.id).then(() => {
-            this.server
-              .to(roomId)
-              .emit('game_cancelled', { reason: 'ready_timeout' });
+            this.server.to(roomId).emit('game_cancelled', { reason: 'ready_timeout' });
             this.server.in(roomId).socketsLeave(roomId);
           });
         },
@@ -281,13 +250,10 @@ export class InvitationGateway {
 
       await this.invitationService.cancelMatch(gameId);
 
-      const requesterId =
-        game.whiteId === declinerId ? game.blackId : game.whiteId;
+      const requesterId = game.whiteId === declinerId ? game.blackId : game.whiteId;
       const requesterSocketIds = this.presenceService.getSocketIds(requesterId);
 
-      this.logger.log(
-        `[WS] User ${declinerId} declined invitation from ${requesterId}`,
-      );
+      this.logger.log(`[WS] User ${declinerId} declined invitation from ${requesterId}`);
 
       if (requesterSocketIds.length > 0) {
         this.server.to(requesterSocketIds).emit('invitation_declined', {
@@ -314,17 +280,18 @@ export class InvitationGateway {
             opponentId: game.blackId,
           });
         } else {
+          const senderUsername = await this.invitationService.getUsernameById(game.whiteId);
+          
           client.emit('game_invitation', {
             gameId: game.id,
             fromUserId: game.whiteId,
-            fromUsername: 'Adversaire',
+            fromUsername: senderUsername,
+            initialTimeSecs: game.initialTimeSecs,
+            incrementMs: game.incrementMs,
           });
         }
       } else if (game.status === 'ACTIVE') {
-        const state = await this.utilsService.getReconnectState(
-          game.id,
-          userId,
-        );
+        const state = await this.utilsService.getReconnectState(game.id, userId);
         if (state) {
           client.join(`game_${game.id}`);
           client.emit('game_reconnected', state);

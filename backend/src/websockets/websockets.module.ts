@@ -14,11 +14,12 @@ import { UtilsGateway } from './utils/utils.gateway';
 import { UtilsService } from './utils/utils.service';
 import { BotGateway } from './bot/bot.gateway';
 import { BotService } from './bot/bot.service';
+import { UserGateway } from './user/user.gateway';
 
 @Module({
   imports: [PrismaModule, JwtModule.register({})],
   controllers: [ReplayController],
-  providers: [ConnectionGateway, PresenceService, GameGateway, GameService, FriendshipGateway, InvitationGateway, InvitationService, ReplayService, UtilsGateway, UtilsService, BotGateway, BotService],
-  exports: [PresenceService, GameService, InvitationService, ReplayService, UtilsService, BotService, FriendshipGateway],
+  providers: [ConnectionGateway, PresenceService, GameGateway, GameService, FriendshipGateway, InvitationGateway, InvitationService, ReplayService, UtilsGateway, UtilsService, BotGateway, BotService, UserGateway],
+  exports: [PresenceService, GameService, InvitationService, ReplayService, UtilsService, BotService, FriendshipGateway, UserGateway],
 })
 export class WebsocketsModule {}

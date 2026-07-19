@@ -121,6 +121,7 @@ export function ChatSection({
     <section className="flex h-full w-full max-w-md mx-auto flex-col rounded-xl border border-white/10 bg-white/5 p-6 overflow-hidden">
 
       <ChatHeader
+        friendProfile={selectedFriend}
         selectedFriendId={selectedFriendId}
         friendProfile={selectedFriend}
         isBlockedByMe={isBlockedByMe}
@@ -197,7 +198,10 @@ export function ChatSection({
 
             <button
               type="button"
-              disabled={gameActionPending}
+              disabled={
+                gameActionPending ||
+                (!isInvitingSelectedFriend && (!isTimeControlValid || !!invitationForCurrentConversation))
+              }
               onClick={handleGameButtonClick}
               className={
                 "w-max rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed " +
@@ -219,6 +223,10 @@ export function ChatSection({
               messages={messages}
               loading={loading}
               userId={user?.id}
+              myAvatarUrl={user?.avatarUrl}
+              friendAvatarUrl={selectedFriend?.avatarUrl}
+              myUsername={user?.username}
+              friendUsername={selectedFriend?.username}
             />
           </div>
 
