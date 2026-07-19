@@ -4,10 +4,11 @@ import { useGame } from "../context/GameContext";
 
 interface NavBarProps {
   username: string | null;
+  userId: string | null;
   onLogout: () => void;
 }
 
-export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProps) => {
+export const NavBar: React.FC<NavBarProps> = ({ username, userId, onLogout }: NavBarProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const { activeGame } = useGame();
   const navigate = useNavigate();
@@ -100,12 +101,24 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
         <div className="hidden md:flex items-center justify-end gap-8">
           <div className="flex items-center gap-5">
             <Link to="/profile" className="flex items-center gap-4 group">
-              <div className="w-12 h-12 rounded-full bg-[#1e1b4b] border-2 border-[#4f46e5] flex items-center justify-center text-[#a78bfa] text-base font-bold group-hover:bg-[#4f46e5] group-hover:text-white transition">
-                42
-              </div>
+              
+              {userId ? (
+                <img 
+                  src={`/users/${userId}/avatar`} 
+                  alt="Avatar" 
+                  className="w-12 h-12 rounded-full object-cover transition bg-[#111]"
+                  onError={(e) => { e.currentTarget.style.display = 'none' }} // Cache l'image si elle n'existe pas
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-[#1e1b4b] border-2 border-[#4f46e5] flex items-center justify-center text-[#a78bfa] text-base font-bold">
+                  {username ? username.charAt(0).toUpperCase() : "?"}
+                </div>
+              )}
+
               <span className="text-gray-300 group-hover:text-white text-lg font-medium transition">
                 {username}
               </span>
+
             </Link>
 
             <button
@@ -137,10 +150,22 @@ export const NavBar: React.FC<NavBarProps> = ({ username, onLogout }: NavBarProp
           {username ? (
             <div className="pt-4 flex flex-col items-center border-t border-slate-900 mt-3 space-y-4">
               <Link to="/profile" onClick={() => setIsOpen(false)} className="flex items-center gap-3 py-3">
-                <div className="w-10 h-10 rounded-full bg-[#1e1b4b] border border-[#4f46e5] flex items-center justify-center text-[#a78bfa] text-sm font-bold">
-                  42
-                </div>
+                
+                {userId ? (
+                  <img 
+                    src={`/users/${userId}/avatar`} 
+                    alt="Avatar" 
+                    className="w-10 h-10 rounded-full object-cover"
+                    onError={(e) => { e.currentTarget.style.display = 'none' }}
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-[#1e1b4b] border border-[#4f46e5] flex items-center justify-center text-[#a78bfa] text-sm font-bold">
+                    {username ? username.charAt(0).toUpperCase() : "?"}
+                  </div>
+                )}
+
                 <span className="text-white text-lg">{username}</span>
+              
               </Link>
               <button
                 onClick={() => {
