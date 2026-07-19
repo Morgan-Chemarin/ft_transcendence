@@ -6,13 +6,11 @@ import { FriendsList } from "./FriendsList";
 import { useFriend } from "../../../hooks/useFriend";
 
 type FriendSectionProps = {
-  onOpenChat?: (friendId: number) => void;
-  invitingFriendId?: number | null;
+  onOpenChat?: (friend: { id: number; username: string; avatarUrl: string | null }) => void;
 };
 
 export function FriendSection({
   onOpenChat,
-  invitingFriendId = null,
 }: FriendSectionProps): JSX.Element {
   const { accessToken } = useAuth();
   const { socket } = useSocket();
@@ -35,7 +33,7 @@ export function FriendSection({
   } = useFriend(accessToken, socket);
 
   return (
-    <div className="w-full max-w-md">
+    <div className="w-full max-w-md mx-auto p-4">
       {message && <p className="text-indigo-300 mb-2 text-sm">{message}</p>}
         
       {/* form add friend */}
@@ -62,7 +60,6 @@ export function FriendSection({
         friends={friends}
         loading={loading}
         error={error}
-        invitingFriendId={invitingFriendId}
         onOpenChat={onOpenChat}
         onRemove={onRemoveFriend}
       />

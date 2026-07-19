@@ -16,6 +16,7 @@ interface AuthContextType {
   login: (userData: User, token?: string) => void;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
+  updateUser: (data: Partial<User>) => void;
 }
 
 type SessionSnapshot = {
@@ -100,6 +101,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [accessToken, clearSession]);
 
+  const updateUser = useCallback((data: Partial<User>) => {
+    setUser((prevUser) => prevUser ? { ...prevUser, ...data } : prevUser);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -110,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         logout,
         refreshSession,
+        updateUser,
       }}
     >
       {children}

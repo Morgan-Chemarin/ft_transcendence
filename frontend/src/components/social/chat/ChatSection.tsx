@@ -1,32 +1,25 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { useSocket } from "../../../context/SocketContext";
-import type { GameInvitation } from "../social.types";
-
 import { useChat } from "../../../hooks/useChat";
+
 import { ChatHeader } from "./ChatHeader";
 import { ChatMessageList } from "./ChatMessageList";
 import { ChatGameInvite } from "./ChatGameInvite";
 import { ChatInput } from "./ChatInput";
 
-export type MessageStatus = "sending" | "sent" | "failed";
-
-export type Message = {
-  id: number;
-  friendId: number;
-  senderId: number;
-  content: string;
-  createdAt: string;
-  status: MessageStatus;
-};
+import type { GameInvitation } from "../social.types";
 
 type ChatSectionProps = {
-  forcedFriendId?: number | null;
+  selectedFriend?: { id: number; username: string; avatarUrl: string | null } | null;
   incomingGameInvite?: GameInvitation | null;
   onInviteGame?: (friendId: number, initialTimeSecs: number, incrementMs: number) => void;
   onAcceptGameInvite?: () => void;
   onDeclineGameInvite?: () => void;
   gameActionPending?: boolean;
+
+  invitingFriendId?: number | null;
+  onCancelInvite?: () => void;
 };
 
 const TIME_PRESETS = [
@@ -36,17 +29,21 @@ const TIME_PRESETS = [
 ];
 
 export function ChatSection({
-  forcedFriendId = null,
+  selectedFriend,
   incomingGameInvite = null,
   onInviteGame,
   onAcceptGameInvite,
   onDeclineGameInvite,
   gameActionPending = false,
+
+  invitingFriendId = null,
+  onCancelInvite,
 }: ChatSectionProps): JSX.Element {
 
-  const { accessToken } = useAuth();
+  const { accessToken, user } = useAuth();
   const { socket } = useSocket();
-  const [selectedFriendId, setSelectedFriendId] = useState<number | null>(null);
+
+  const selectedFriendId = selectedFriend?.id ?? null;
 
   // Time control picker: preset index, or -1 for a custom value
   const [presetIndex, setPresetIndex] = useState(0);
@@ -79,16 +76,11 @@ export function ChatSection({
     onUnblockClick
   } = useChat(selectedFriendId, accessToken, socket);
 
-  useEffect(() => {
-    if (forcedFriendId)
-      setSelectedFriendId(forcedFriendId);
-  }, [forcedFriendId]);
-
   // fonction pour bloquer quelqu'un
   const handleBlockClick = async () => {
-    try{
+    try {
       await onBlockClick();
-    } 
+    }
     catch (e) {
       setError(e instanceof Error ? e.message : "Erreur blocage");
     }
@@ -98,19 +90,38 @@ export function ChatSection({
   const handleUnblockClick = async () => {
     try {
       await onUnblockClick();
-    } 
+    }
     catch (e) {
       setError(e instanceof Error ? e.message : "Erreur déblocage");
     }
   };
 
-  const invitationForCurrentConversation = 
+  const invitationForCurrentConversation =
     incomingGameInvite?.fromUserId === selectedFriendId ? incomingGameInvite : null;
 
+  // true si j'ai deja demandé un ami a faire une game
+  const isInvitingSelectedFriend =
+    invitingFriendId !== null && invitingFriendId === selectedFriendId;
+
+  const handleGameButtonClick = () => {
+    if (!selectedFriendId) return;
+
+    if (isInvitingSelectedFriend) {
+      onCancelInvite?.();
+    } else {
+      onInviteGame?.(
+        selectedFriendId,
+        timeControl.initialTimeSecs,
+        timeControl.incrementMs,
+      );
+    }
+  };
+
   return (
-    <section className="w-full max-w-3xl rounded-xl border border-white/10 bg-white/5 p-4">
-      
-      <ChatHeader 
+    <section className="flex h-full w-full max-w-md mx-auto flex-col rounded-xl border border-white/10 bg-white/5 p-6 overflow-hidden">
+
+      <ChatHeader
+        friendProfile={selectedFriend}
         selectedFriendId={selectedFriendId}
         isBlockedByMe={isBlockedByMe}
         error={error}
@@ -186,27 +197,46 @@ export function ChatSection({
 
             <button
               type="button"
-              disabled={gameActionPending || !isTimeControlValid}
-              onClick={() => onInviteGame?.(selectedFriendId, timeControl.initialTimeSecs, timeControl.incrementMs)}
-              className="w-max rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+              disabled={
+                gameActionPending ||
+                (!isInvitingSelectedFriend && (!isTimeControlValid || !!invitationForCurrentConversation))
+              }
+              onClick={handleGameButtonClick}
+              className={
+                "w-max rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed " +
+                (isInvitingSelectedFriend
+                  ? "bg-red-500 hover:bg-red-400 disabled:bg-red-500/40"
+                  : "bg-indigo-500 hover:bg-indigo-400 disabled:bg-indigo-500/40")
+              }
             >
-              {gameActionPending ? "Inviting..." : "Propose a match"}
+              {gameActionPending
+                ? "Inviting..."
+                : isInvitingSelectedFriend
+                  ? "Cancel invitation"
+                  : "Propose a match"}
             </button>
           </div>
 
-          <ChatMessageList 
-            messages={messages} 
-            loading={loading} 
-          />
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <ChatMessageList
+              messages={messages}
+              loading={loading}
+              userId={user?.id}
+              myAvatarUrl={user?.avatarUrl}
+              friendAvatarUrl={selectedFriend?.avatarUrl}
+              myUsername={user?.username}
+              friendUsername={selectedFriend?.username}
+            />
+          </div>
 
-          <ChatGameInvite 
+          <ChatGameInvite
             invitation={invitationForCurrentConversation}
             gameActionPending={gameActionPending}
             onAccept={onAcceptGameInvite!}
             onDecline={onDeclineGameInvite!}
           />
 
-          <ChatInput 
+          <ChatInput
             selectedFriendId={selectedFriendId}
             socket={socket}
             isBlockedByMe={isBlockedByMe}

@@ -21,7 +21,7 @@ export function AddFriendForm({
   searching,
 }: AddFriendFormProps): JSX.Element {
   return (
-    <div className="mb-6 rounded-lg bg-black/20 p-4">
+    <div className="bg-black/20 p-4">
       
       {/* query pour rechercher par username */}
       <form onSubmit={onSearchUsersByUsername} className="flex gap-2">

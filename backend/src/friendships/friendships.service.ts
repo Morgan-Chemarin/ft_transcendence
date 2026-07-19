@@ -7,8 +7,9 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddFriendDto } from './dto/add-friend.dto';
-import { getRequestId } from '../common/context/request.context';
-import { FriendshipGateway } from '../websockets/friendship/friendship.gateway';
+import { getRequestId } from 'src/common/context/request.context';
+import { FriendshipGateway } from 'src/websockets/friendship/friendship.gateway';
+import { InvitationService } from 'src/websockets/invitation/invitation.service';
 
 @Injectable()
 export class FriendshipsService {
@@ -17,6 +18,7 @@ export class FriendshipsService {
   constructor(
     private prisma: PrismaService,
     private friendshipGateway: FriendshipGateway,
+    private invitationService: InvitationService,
   ) {}
 
   async sendFriendRequest(userId: number, dto: AddFriendDto) {
@@ -160,6 +162,12 @@ export class FriendshipsService {
       throw new NotFoundException('No relationship found with this user');
     }
 
+    const pendingGame = await this.invitationService.getPendingGameByUsers(userId, friendId);
+    if (pendingGame) {
+      await this.invitationService.cancelMatch(pendingGame.id);
+      this.logger.log(`[Friendships] Pending game ${pendingGame.id} cancelled due to friend removal.`);
+    }
+
     await this.prisma.friendship.delete({
       where: { id: friendship.id },
     });
@@ -171,6 +179,9 @@ export class FriendshipsService {
       }
     );
     
+    this.friendshipGateway.emitFriendRemoved(friendId, { removedBy: userId });
+    this.friendshipGateway.emitFriendRemoved(userId, { removedBy: friendId });
+
     const message =
       friendship.status === 'accepted'
         ? 'Friend removed successfully'
