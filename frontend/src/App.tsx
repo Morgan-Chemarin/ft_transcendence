@@ -22,6 +22,7 @@ import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { PrivacyPage } from "./pages/legal/PrivacyPage";
 import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
+import { Footer } from "./components/Footer";
 import { SocialModule } from "./components/social/SocialModule";
 import { useEffect, useRef, useState } from "react";
 import { ReplayPage } from "./pages/ReplayPage";
