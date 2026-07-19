@@ -11,6 +11,8 @@ import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { BotTrainingPage } from "./pages/BotTrainingPage";
+import { PrivacyPage } from "./pages/legal/PrivacyPage";
+import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
 import { SocialModule } from "./components/social/SocialModule";
 import { useEffect, useRef, useState } from "react";
@@ -107,7 +109,7 @@ function PrivateLayout({
         <main className="flex-1 overflow-auto p-4">
           {children}
         </main>
-        
+
         <SocialModule />
 
       </div>
@@ -189,7 +191,7 @@ export function App(): JSX.Element {
           className="w-[900px] max-w-none object-contain opacity-65 scale-150 translate-y-30 blur-xs"
         />
       </div>
-    
+
       <Routes>
 
         <Route
@@ -333,6 +335,7 @@ export function App(): JSX.Element {
           }
         />
 
+<<<<<<< HEAD
         <Route
           path="/game/:gameId/replay"
           element={
@@ -342,15 +345,22 @@ export function App(): JSX.Element {
                 userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
-                <ReplayPage /> 
+                <ReplayPage />
               </PrivateLayout>
             </PrivateRoute>
           }
         />
+=======
+        <Route path="/privacy" element={<PrivacyPage />} />
+
+        <Route path="/terms" element={<TermsPage />} />
+>>>>>>> feat/README
 
         <Route path="*" element={<Navigate to="/" replace />} />
 
       </Routes>
+
+      <Footer />
     </div>
   );
 }
