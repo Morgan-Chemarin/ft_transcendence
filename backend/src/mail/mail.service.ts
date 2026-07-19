@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import { ConfigService } from '@nestjs/config';
-import { getRequestId } from 'src/common/context/request.context';
+import { getRequestId } from '../common/context/request.context';
 
 const RESEND_FROM = 'Transcendance <onboarding@resend.dev>';
 
