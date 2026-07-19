@@ -44,12 +44,12 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
                   {message.sender.avatarUrl ? (
                     <img 
                       src={`/users/${message.senderId}/avatar`} 
-                      alt={message.sender.username} 
+                      alt={senderUsername} 
                       className="h-8 w-8 rounded-full object-cover border border-white/10" 
                     />
                   ) : (
                     <div className="h-8 w-8 rounded-full bg-gray-600 flex items-center justify-center text-xs text-white font-bold">
-                      {message.sender.username}
+                      {senderUsername}
                     <img
                       src={imgSrc}
                       alt={senderUsername}
