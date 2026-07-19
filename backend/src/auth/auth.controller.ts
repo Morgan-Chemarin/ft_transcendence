@@ -137,6 +137,7 @@ export class AuthController {
     const tokens = await this.authService.issueSession(
       user.id,
       user.email || '',
+      user.username,
     );
 
     const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');

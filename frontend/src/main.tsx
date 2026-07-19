@@ -5,13 +5,16 @@ import "./index.css";
 import { AuthProvider } from "./context/AuthContext";
 import { SocketProvider } from "./context/SocketContext";
 import { BrowserRouter } from "react-router-dom";
+import { ToastProvider } from "./lib/toast";
 
 createRoot(document.getElementById("root")! as HTMLElement).render(
   <React.StrictMode>
     <AuthProvider>
       <BrowserRouter>
         <SocketProvider>
+          <ToastProvider>
           <App />
+          </ToastProvider>
         </SocketProvider>
       </BrowserRouter>
     </AuthProvider>

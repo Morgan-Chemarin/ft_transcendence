@@ -102,6 +102,10 @@ export async function uploadAvatar(
   if (!res.ok) {
     if (res.status === 401)
       throw new Error("Session expired, please log in again");
+
+    if (res.status === 413)
+      throw new Error("File is too big (Max 1 Mo).");
+
     const body = await res.json().catch(() => null);
     const msg = body?.message;
     throw new Error(

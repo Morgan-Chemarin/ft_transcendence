@@ -70,7 +70,9 @@ export class GameGateway {
   ) {
     try {
       const gameId =
-        typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
+        typeof data.gameId === 'string'
+          ? parseInt(data.gameId, 10)
+          : data.gameId;
 
       const response = await this.gameService.undoMove(gameId);
 
@@ -109,7 +111,7 @@ export class GameGateway {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      client.emit('error', message);
+      client.emit('socket_error', message);
     }
   }
 
@@ -141,7 +143,7 @@ export class GameGateway {
       this.logger.error(
         `[WS] Resign failed for gameId=${data.gameId}: ${message}`,
       );
-      client.emit('error', message);
+      client.emit('socket_error', message);
     }
   }
 
@@ -171,7 +173,7 @@ export class GameGateway {
       this.logger.error(
         `[WS] Accept draw failed for gameId=${data.gameId}: ${message}`,
       );
-      client.emit('error', message);
+      client.emit('socket_error', message);
     }
   }
 
@@ -198,5 +200,4 @@ export class GameGateway {
 
     client.to(roomId).emit('draw_declined', { byUserId: client.data.user.id });
   }
-
 }
