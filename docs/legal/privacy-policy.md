@@ -1,76 +1,99 @@
 # Privacy Policy
 
-_Last updated: [TODO: date]_
+Last updated: 19th july 2026
 
-ft_transcendence is an online chess game built as a student project at 42 [TODO: campus]. This page explains what personal data we hold about you, why we have it, and what you can do about it. We've tried to keep it short and in plain language.
-
-If something here isn't clear, just ask: [TODO: contact email].
+If something here isn't clear, just ask the Beyond the board team.
 
 ## Who's responsible for your data
 
-[TODO: name the data controller — the team, the school, or a named student.] For now, the people behind the project are the development team, and questions go to [TODO: contact email].
+For now, the people behind the project are the development team, and questions go to beyond.the.board@mail.com
 
 ## What we collect
 
 **When you create an account**
-- a username — you choose it (letters, numbers, `_` and `-` only)
-- an email address
-- a password. We never store this in plain text. It's hashed with bcrypt before it ever reaches the database, so even we can't read it back.
+- a username — you choose it (3 to 20 characters, letters, numbers, `_` and `-` only)
+- an email address, which has to be a real one.
+- a password. We never store this in plain text. It's hashed with bcrypt before it ever reaches the database.
+
+**If you sign in with Google instead**
+- we ask Google for your email address and your public profile. What we keep is your email, the display name Google gives us, and your Google account ID — that ID is what lets us recognise you next time. There's no password on our side in that case.
+
+**Your profile**
+- an avatar, if you upload one. It's stored as an image file on our server. Replace it and the old one is deleted.
+- the date you signed up.
 
 **When you play**
-- your games: who played, the result, the moves, and when it happened
-- your friends list — [TODO: confirm, the friends feature is still in progress]
+- your games against other people: who played, the result, every move, the board positions, the clocks, and when it happened
+- whether you're online or offline, and whether you're idle, in the queue, or in a game.
+
+**When you use the social features**
+- your friend list and any pending friend requests
+- your private messages: who sent them, to whom, the text itself. They're stored in the database as written — we don't encrypt message content.
+- the list of people you've blocked
 
 **Behind the scenes**
-- sign-in tokens. A short-lived access token lives in your browser; a longer-lived refresh token is kept as a cookie (HttpOnly, so scripts can't read it) and, on our side, only as a hash.
-- the date you signed up.
+- sign-in tokens. A refresh token is kept as a cookie in your browser (HttpOnly, so page scripts can't read it) and, on our side, only as a hash. The short-lived access token lives in your browser's memory only — it's gone when you close the tab, and it's never written to disk.
+- email verification and password reset tokens, also stored only as hashes, with an expiry date.
+- ordinary server logs: request identifiers, the user ID involved, and what was called. Enough to debug a problem, no message contents.
 
 We don't collect anything you don't give us. No tracking pixels, no analytics, no advertising IDs.
 
-[TODO: if OAuth login (Google / 42) ships, mention the basic profile info the provider returns.]
-
 ## A word about games against the computer
 
-When you play the AI, everything runs in your browser — the bot is compiled to WebAssembly and plays locally. The server never sees those games. Nothing about a practice game against the AI is sent to us or stored anywhere.
+The chess engine itself runs entirely in your browser — it's compiled to WebAssembly and thinks locally. Your moves are still sent to our server, because the server is what validates them, and a practice game is stored in the database for as long as you're playing it.
+
+The difference is that it doesn't stick around: as soon as the game ends, or you close the tab, or you leave, that game is deleted. Practice games never appear in your history and never count toward anything.
 
 ## Why we use your data
 
-- to create and run your account
+- to create and run your account, and to verify your email address
 - to sign you in and keep you signed in
-- to let you play, and to show your history and stats
-- [TODO: chat and friends, once those land]
+- to let you play, to referee your games, and to show your history and replays
+- to run the social features: friends, presence, private messages, blocking
+- to keep the service working — debugging, and dealing with abuse
 
-That's it. We don't use it for anything else.
+That's it. We don't use it for anything else, and we don't profile you.
 
 ## Cookies and local storage
 
-We use exactly one cookie: `refreshToken`. It's what keeps you logged in between visits. It's marked HttpOnly and SameSite=strict — in plain terms, other sites can't use it and page scripts can't read it. We also keep your access token in your browser's localStorage so the app knows you're signed in.
+We use exactly one cookie: `refreshToken`. It's what keeps you logged in between visits. It's HttpOnly (page scripts can't read it) and, in production, `Secure` (HTTPS only).
 
-No third-party cookies, no ad cookies. [TODO: confirm once the analytics decision is final — current plan is none.]
-
-## How long we keep it
-
-[TODO: decide and write down retention periods.] The baseline idea: account data stays for the life of the account, and expired tokens get rotated out and dropped along the way.
+We don't store anything in localStorage. No third-party cookies, no ad cookies, no analytics.
 
 ## Who we share it with
 
-Nobody. Your data stays on our server and isn't sold, rented, or passed to third parties. [TODO: if the app ends up hosted on an external provider, name it here.]
+We keep your data on our own server. Two exceptions, both necessary to make the thing work:
+
+- **Resend**, our email provider, receives your email address and the message body whenever we send you a verification or password-reset email.
+- **Google**, if — and only if — you choose to sign in with Google. Signing in tells Google you're using this service, and Google's own privacy policy applies to their side of that exchange.
+
+Beyond those two, nothing is sold, rented, or passed to anyone.
+
+## How long we keep it
+
+- **Your account, your games, your messages**: as long as the account exists. We don't run any automatic deletion. Manual deletion is possible on demand.
+- **Practice games against the computer**: deleted the moment the game ends.
+- **Refresh tokens**: deleted when you log out, and replaced each time they're used. Logging out everywhere clears all of them at once.
+- **Email verification and password reset tokens**: deleted once used, and they expire on their own anyway.
+- **Old avatars**: deleted as soon as you upload a new one.
 
 ## Your rights
 
 You can:
 
-- **See your data.** Your profile page shows the information we hold about you.
-- **Correct it.** Edit your username or email from your profile (`PATCH /users/me`).
+- **See your data.** Your profile page shows what we hold about you (`GET /users/me`).
+- **Correct it.** Change your username or your email address from your profile (`PATCH /users/me`).
+
+For anything else, write to us at beyond.the.board@mail.com
 
 ## Keeping it safe
 
-Passwords are hashed with bcrypt. Refresh tokens are hashed too, so even a database leak wouldn't hand anyone a working session. Traffic goes over HTTPS in production. [TODO: add anything else once the infra is locked down.]
+Passwords are hashed with bcrypt. Refresh tokens and email tokens are hashed too, so a database leak wouldn't hand anyone a working session or a valid reset link. Traffic between your browser and us goes over HTTPS, terminated at our nginx front. Every input is validated on the server, not just in the page. And other players never see your email address: looking up a profile returns a username, an avatar and an online status, nothing more.
 
 ## Changes to this policy
 
-This is an early draft and it'll change as the project grows. When we change something that matters, we'll update the date at the top.
+The project is still moving, so this page will change with it. When we change something that matters, we'll update the date at the top.
 
 ## Contact
 
-[TODO: contact email or channel.]
+beyond.the.board@mail.com
