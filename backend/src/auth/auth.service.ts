@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Logger,
   InternalServerErrorException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
@@ -16,6 +17,7 @@ import * as bcrypt from 'bcryptjs';
 import { MailService } from '../mail/mail.service';
 import * as crypto from 'crypto';
 import { getRequestId } from '../common/context/request.context';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -34,53 +36,71 @@ export class AuthService {
 
   // -- REGISTER --
   async register(dto: RegisterRequestDTO) {
-    const existing = await this.prisma.user.findFirst({
-      where: {
-        OR: [{ email: dto.email }, { username: dto.username }],
-      },
-    });
-
-    if (existing) {
-      throw new BadRequestException('Username or email already taken');
-    }
-
     // '12', determines how many times the hashing algorithm runs
     const hashedPassword = await bcrypt.hash(dto.password, 12);
-
-    const user = await this.prisma.user.create({
-      data: {
-        username: dto.username,
-        email: dto.email,
-        passwordHash: hashedPassword,
-      },
-    });
 
     // Creating validation token for mail
     const verifyToken = crypto.randomBytes(32).toString('hex');
     const hashedVerifyToken = this.hashToken(verifyToken);
 
-    await this.prisma.verificationToken.create({
-      data: {
-        tokenHash: hashedVerifyToken,
-        type: 'ACCOUNT_VALIDATION',
-        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24h
-        userId: user.id,
-      },
-    });
+    try {
+      // Create user and token in a transaction
+      const user = await this.prisma.$transaction(async (tx) => {
+        const newUser = await tx.user.create({
+          data: {
+            username: dto.username,
+            email: dto.email,
+            passwordHash: hashedPassword,
+          },
+        });
 
-    // 'user.mail!' means user.mail cant be null
-    await this.mailService.sendVerificationEmail(user.email!, verifyToken);
+        await tx.verificationToken.create({
+          data: {
+            tokenHash: hashedVerifyToken,
+            type: 'ACCOUNT_VALIDATION',
+            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24h
+            userId: newUser.id,
+          },
+        });
 
-    const { passwordHash, ...safeUser } = user;
+        return newUser;
+      });
 
-    this.logger.log(
-      `[${getRequestId()}] User registered successfully userId=${user.id}`,
-    );
+      // Send the email. If it fails, we rollback the user creation manually
+      try {
+        // 'user.mail!' means user.mail cant be null
+        await this.mailService.sendVerificationEmail(user.email!, verifyToken);
+      } catch (mailError) {
+        this.logger.error(
+          `[${getRequestId()}] Email sending failed for userId=${user.id}. Rolling back user creation.`,
+          mailError instanceof Error ? mailError.stack : String(mailError),
+        );
+        // Clean up the user and token if email fails to avoid an orphan account
+        await this.prisma.user.delete({ where: { id: user.id } });
+        throw new InternalServerErrorException(
+          'Failed to send verification email. Please try registering again.',
+        );
+      }
 
-    return {
-      message: `Welcome, ${user.username}! Please check your email to verify your account.`,
-      user: safeUser,
-    };
+      const { passwordHash, ...safeUser } = user;
+
+      this.logger.log(
+        `[${getRequestId()}] User registered successfully userId=${user.id}`,
+      );
+
+      return {
+        message: `Welcome, ${user.username}! Please check your email to verify your account.`,
+        user: safeUser,
+      };
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ConflictException('Username or email already taken');
+      }
+      throw e;
+    }
   }
 
   // -- VERIFY EMAIL --
@@ -230,7 +250,7 @@ export class AuthService {
         `[${getRequestId()}] Transaction failed during password reset userId=${tokenRecord.userId}`,
         error instanceof Error ? error.stack : String(error),
       );
-      throw new InternalServerErrorException('Password reset failed');  
+      throw new InternalServerErrorException('Password reset failed');
     }
 
     this.logger.log(
@@ -242,7 +262,9 @@ export class AuthService {
     };
   }
 
-  async refreshToken(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
+  async refreshToken(
+    refreshToken: string,
+  ): Promise<{ accessToken: string; refreshToken: string }> {
     // Verify token signature and expiration
     try {
       const payload = await this.jwtService.verifyAsync(refreshToken, {
@@ -379,7 +401,9 @@ export class AuthService {
 
     let candidate = base;
     let suffix = 0;
-    while (await this.prisma.user.findUnique({ where: { username: candidate } })) {
+    while (
+      await this.prisma.user.findUnique({ where: { username: candidate } })
+    ) {
       suffix += 1;
       candidate = `${base}_${suffix}`;
     }
