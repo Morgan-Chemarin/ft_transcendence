@@ -15,6 +15,9 @@ import { NavBar } from "./components/NavBar";
 import { SocialModule } from "./components/social/SocialModule";
 import { useEffect, useRef, useState } from "react";
 import { ReplayPage } from "./pages/ReplayPage";
+import { PrivacyPage } from "./pages/legal/PrivacyPage";
+import { TermsPage } from "./pages/legal/TermsPage";
+import { LegalFooter } from "./components/LegalFooter";
 
 function PublicRoute({
   authed,
@@ -104,10 +107,13 @@ function PrivateLayout({
         <main className="flex-1 overflow-auto p-4">
           {children}
         </main>
-        
+
         <SocialModule />
 
       </div>
+
+      <LegalFooter />
+
     </div>
   );
 }
@@ -323,6 +329,9 @@ export function App(): JSX.Element {
             </PrivateRoute>
           }
         />
+
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
 

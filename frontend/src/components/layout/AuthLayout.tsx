@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LegalFooter } from "../LegalFooter";
 
 type AuthLayoutProps = {
   title: string;
@@ -11,7 +12,7 @@ export function AuthLayout({
 	subtitle,
 	children }: AuthLayoutProps): JSX.Element {
   return (
-    <div className="flex h-screen items-center justify-center px-4">
+    <div className="flex h-screen flex-col items-center justify-center px-4">
 
       <div className="w-full max-w-md rounded-xl bg-secondary p-6 text-white">
 
@@ -22,6 +23,9 @@ export function AuthLayout({
         <div className="mt-6">{children}</div>
 
       </div>
+
+      <LegalFooter />
+
     </div>
   );
 }
