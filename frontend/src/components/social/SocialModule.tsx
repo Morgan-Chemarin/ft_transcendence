@@ -28,9 +28,6 @@ export function SocialModule(): JSX.Element {
   } | null>(null);
 
   const handleOpenChat = (friend: { id: number; username: string; avatarUrl: string | null; status: "ONLINE" | "OFFLINE"}) => {
-  const [selectedFriend, setSelectedFriend] = useState<{ id: number; username: string; avatarUrl: string | null } | null>(null);
-
-  const handleOpenChat = (friend: { id: number; username: string; avatarUrl: string | null }) => {
     setSelectedFriend(friend);
     setActiveTab("chats");
     setIsOpen(true);
@@ -151,7 +148,6 @@ export function SocialModule(): JSX.Element {
       setGameActionPending(false);
     };
 
-    // pour changer en direct si l'ami selected change de status
     const handleStatusChange = (data: { userId: number; status: "ONLINE" | "OFFLINE" }) => {
       setSelectedFriend((prev) => {
         if (prev && prev.id === data.userId) {
@@ -167,7 +163,10 @@ export function SocialModule(): JSX.Element {
     socket.on("game_invitation:sent", handleInviteSent);
     socket.on("invitation_pending", handleInvitationPending);
     socket.on("invitation_cancelled", handleInvitationCancelled);
-    socket.on("error", handleSocketError);
+    socket.on("friend:removed", handleFriendRemoved);
+    socket.on("avatar_updated", handleAvatarUpdated);
+    socket.on("user_username_changed", handleUsernameChanged);
+    socket.on("socket_error", handleSocketError);
     socket.on("user_status_changed", handleStatusChange);
 
     return () => {
@@ -177,40 +176,13 @@ export function SocialModule(): JSX.Element {
       socket.off("game_invitation:sent", handleInviteSent);
       socket.off("invitation_pending", handleInvitationPending);
       socket.off("invitation_cancelled", handleInvitationCancelled);
-      socket.off("error", handleSocketError);
+      socket.off("friend:removed", handleFriendRemoved);
+      socket.off("avatar_updated", handleAvatarUpdated);
+      socket.off("user_username_changed", handleUsernameChanged);
+      socket.off("socket_error", handleSocketError);
       socket.off("user_status_changed", handleStatusChange);
     };
   }, [socket, navigate]);
-      socket.on("connect", recoverPendingGames);
-      socket.on("game_invitation", handleGameInvitation);
-      socket.on("game_start", handleGameStart);
-      socket.on("invitation_declined", handleInvitationDeclined);
-      socket.on("game_invitation:sent", handleInviteSent);
-      socket.on("invitation_pending", handleInvitationPending);
-      socket.on("invitation_cancelled", handleInvitationCancelled);
-      socket.on("friend:removed", handleFriendRemoved);
-      socket.on("avatar_updated", handleAvatarUpdated);
-      socket.on("user_username_changed", handleUsernameChanged);
-      socket.on("socket_error", handleSocketError);
-
-      if (socket.connected) {
-        recoverPendingGames();
-      }
-
-      return () => {
-        socket.off("connect", recoverPendingGames);
-        socket.off("game_invitation", handleGameInvitation);
-        socket.off("game_start", handleGameStart);
-        socket.off("invitation_declined", handleInvitationDeclined);
-        socket.off("game_invitation:sent", handleInviteSent);
-        socket.off("invitation_pending", handleInvitationPending);
-        socket.off("invitation_cancelled", handleInvitationCancelled);
-        socket.off("friend:removed", handleFriendRemoved);
-        socket.off("avatar_updated", handleAvatarUpdated);
-        socket.off("user_username_changed", handleUsernameChanged);
-        socket.off("socket_error", handleSocketError);
-      };
-    }, [socket, navigate]);
 
   const tabClass = (tab: SocialTab) =>
     "px-3 py-1.5 rounded-lg text-sm font-medium border " +

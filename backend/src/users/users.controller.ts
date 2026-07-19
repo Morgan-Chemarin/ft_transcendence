@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Req,
   Query,
   Param,
   Patch,
@@ -8,25 +9,20 @@ import {
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import type { JwtUserPayload } from 'src/auth/interfaces/auth-request.interface';
 
 @Controller('users')
 export class UsersController {
   constructor(private usersService: UsersService) {}
 
   @Get('me')
-  getMyProfile(@CurrentUser() user: JwtUserPayload) {
-    return this.usersService.getMyProfile(user.id);
+  getMyProfile(@Req() req: any) {
+    return this.usersService.getMyProfile(req.user.id);
   }
 
   @Get('search')
-  searchUsers(
-    @Query('username') username: string,
-    @CurrentUser() user: JwtUserPayload,
-  ) {
+  searchUsers(@Query('username') username: string, @Req() req: any) {
     if (!username?.trim()) return [];
-    return this.usersService.getUsersByNames(username, user.id);
+    return this.usersService.getUsersByNames(username, req.user.id);
   }
 
   @Get(':username')
@@ -35,10 +31,7 @@ export class UsersController {
   }
 
   @Patch('me')
-  updateMyProfile(
-    @CurrentUser() user: JwtUserPayload,
-    @Body() dto: UpdateUserDto,
-  ) {
-    return this.usersService.updateProfile(user.id, dto);
+  updateMyProfile(@Req() req: any, @Body() dto: UpdateUserDto) {
+    return this.usersService.updateProfile(req.user.id, dto);
   }
 }

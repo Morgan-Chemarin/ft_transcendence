@@ -40,11 +40,11 @@ export function ChatHeader({ selectedFriendId, friendProfile, isBlockedByMe, onB
         {selectedFriendId && (
           isBlockedByMe ? (
             <button onClick={onUnblock} className="text-xs bg-red-600/20 text-red-400 border border-red-500 rounded px-2 py-1">
-              Débloquer l'utilisateur
+              Unblock user
             </button>
           ) : (
             <button onClick={onBlock} className="text-xs text-gray-400 hover:text-red-400">
-              Bloquer
+              Block user
             </button>
           )
         )}
