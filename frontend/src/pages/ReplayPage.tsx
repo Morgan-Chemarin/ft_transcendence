@@ -1,15 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useSocket } from "../context/SocketContext";
+import { useAuth } from "../context/AuthContext";
 import { useChessGame } from "../babylon/useChessGame";
-
-interface ReplayData {
-  fen: string[];
-  moves: string[];
-  whiteUsername: string;
-  blackUsername: string;
-  result: string;
-}
+import { getReplay, type ReplayData } from "../api/replay";
 
 // Stable references so the replay hook's effect doesn't re-run while loading.
 const EMPTY: string[] = [];
@@ -17,8 +10,9 @@ const EMPTY: string[] = [];
 export const ReplayPage = () => {
   const { gameId } = useParams();
   const navigate = useNavigate();
-  const { socket } = useSocket();
+  const { accessToken } = useAuth();
   const [replayData, setReplayData] = useState<ReplayData | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [currentMoveIndex, setCurrentMoveIndex] = useState<number>(0);
   const windowRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -69,20 +63,26 @@ export const ReplayPage = () => {
   });
 
   useEffect(() => {
-    if (!socket || !gameId) return;
+    if (!accessToken || !gameId) return;
 
-    const onReplayData = (data: ReplayData) => {
-      setReplayData(data);
-      setCurrentMoveIndex(0);
-    };
+    let cancelled = false;
+    setError(null);
 
-    socket.on('game.replay_data', onReplayData);
-    socket.emit('game.replay_request', { gameId: Number(gameId) });
+    getReplay(Number(gameId), accessToken)
+      .then((data) => {
+        if (cancelled) return;
+        setReplayData(data);
+        setCurrentMoveIndex(0);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load replay");
+      });
 
     return () => {
-      socket.off('game.replay_data', onReplayData);
+      cancelled = true;
     };
-  }, [socket, gameId]);
+  }, [accessToken, gameId]);
 
   const maxIndex = replayData ? replayData.fen.length - 1 : 0;
 
@@ -102,7 +102,7 @@ export const ReplayPage = () => {
             {replayData ? `${replayData.whiteUsername} vs ${replayData.blackUsername}` : "Replay"}
           </h2>
           <span className="text-sm text-gray-400">
-            {replayData ? `Result: ${replayData.result}` : "Loading…"}
+            {replayData ? `Result: ${replayData.result}` : error ? error : "Loading…"}
           </span>
         </div>
         <div className="w-20" />
@@ -110,9 +110,20 @@ export const ReplayPage = () => {
 
       <div ref={windowRef} className={`relative w-full max-w-[80vh] aspect-square rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] bg-[#1a1a1a]${controlsHidden ? " cursor-none" : ""}`}>
         <canvas ref={canvasRef} className="w-full h-full block touch-none" />
-        {!replayData && (
+        {!replayData && error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60 text-white">
+            <span>{error}</span>
+            <button
+              onClick={() => navigate(-1)}
+              className="px-4 py-2 border border-white/30 rounded hover:bg-white/10"
+            >
+              ← Back
+            </button>
+          </div>
+        )}
+        {!replayData && !error && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-white">
-            Loading archive over WebSocket...
+            Loading archive...
           </div>
         )}
 
