@@ -20,6 +20,30 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
 	const [activeGame, setActiveGame] = useState<ActiveGame | null>(null);
 
+	useEffect(() => {
+		if (!socket) {
+			setActiveGame(null);
+			return;
+		}
+
+		const recoverActiveGame = () => socket.emit("game_recover");
+
+		const handleGameStart = (data: {gameId: Number; whiteId: number}) => {
+			setActiveGame({ gameId: data.gameId, whiteId: data.whiteId });
+		};
+
+		if (socket.connected) recoverActiveGame();
+
+		socket.on("connect", recoverActiveGame);
+    socket.on("game_start", handleGameStart);
+
+		return () => {
+			socket.off("connect", recoverActiveGame);
+			socket.off("game_start", handleGameStart);
+		}
+
+	}, [socket, navigate]);
+
 	return (
     <GameContext.Provider value={{ activeGame }}>
       {children}

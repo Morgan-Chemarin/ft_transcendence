@@ -58,10 +58,6 @@ export function SocialModule(): JSX.Element {
   useEffect(() => {
     if (!socket) return;
 
-    const recoverPendingGames = () => {
-      socket.emit("game_recover");
-    };
-
     const handleGameInvitation = (data: GameInvitation) => {
       setIncomingGameInvite(data);
     };
@@ -104,21 +100,14 @@ export function SocialModule(): JSX.Element {
       setGameActionPending(false);
     };
 
-    socket.on("connect", recoverPendingGames);
     socket.on("game_invitation", handleGameInvitation);
-    socket.on("game_start", handleGameStart);
     socket.on("invitation_declined", handleInvitationDeclined);
     socket.on("game_invitation:sent", handleInviteSent);
     socket.on("invitation_pending", handleInvitationPending);
     socket.on("invitation_cancelled", handleInvitationCancelled);
     socket.on("error", handleSocketError);
 
-    if (socket.connected) {
-      recoverPendingGames();
-    }
-
     return () => {
-      socket.off("connect", recoverPendingGames);
       socket.off("game_invitation", handleGameInvitation);
       socket.off("game_start", handleGameStart);
       socket.off("invitation_declined", handleInvitationDeclined);
