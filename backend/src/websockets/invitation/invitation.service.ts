@@ -12,6 +12,35 @@ export class InvitationService {
 
   constructor(private prisma: PrismaService) {}
 
+  async getUserActivity(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { activity: true },
+    });
+    return user?.activity;
+  }
+
+  async areStillFriends(user1Id: number, user2Id: number) {
+    const existingFriendship = await this.prisma.friendship.findFirst({
+      where: {
+        status: 'accepted',
+        OR: [
+          { requesterId: user1Id, receiverId: user2Id },
+          { requesterId: user2Id, receiverId: user1Id },
+        ],
+      },
+    });
+    return !!existingFriendship;
+  }
+
+  async getUsernameById(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { username: true },
+    });
+    return user?.username ?? 'Adversaire';
+  }
+
   async createPendingMatch(
     requesterId: number,
     receiverId: number,
