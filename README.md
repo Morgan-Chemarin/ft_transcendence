@@ -378,8 +378,14 @@ He structured the events so that actions like blocking a user instantly and clea
 He ensured that states like pending invites, online status, and message read receipts survived disconnects and reconnects, creating a unified experience without coupling the backend services too tightly.
 
 ### mvachon — Technical Lead / Architect
-Defined the technical architecture. Implemented the **3D rendering with Babylon.js** and the **Google OAuth 2.0** sign-in.
-**Challenges:** _TODO_
+As **Technical Lead / Architect**, mvachon drove the technical architecture and stack decisions and safeguarded code quality, acting — alongside the Product Owner — as a support point the team could turn to on technical questions.
+
+On the engineering side, he owned the **3D rendering with Babylon.js**: the interactive board and its **GLB piece models**, the animated moves and captures, the orbital camera (with a recenter animation and a 2D top-down fallback on smaller screens), the click-to-move interaction, and the visual game states — check highlight, pawn-promotion overlay and the checkmate cinematic. He also implemented **Google OAuth 2.0** sign-in (Passport strategy), including linking a Google login to an existing account and generating unique usernames. Beyond his modules, he contributed where needed across the app — the game UI and controls, and part of the deployment stack (NGINX / HTTPS).
+
+**Challenges:**
+- **Rendering an interactive 3D board that stays usable everywhere.** Building the full chess scene in Babylon.js — meshes, materials, GLB models, per-piece scaling, animations and a controllable camera — while keeping it playable on small screens. He addressed the latter with a second, orthographic **2D top-down view** using flat sprites, auto-selected below a screen-size threshold so the game remains readable and clickable on mobile.
+- **Taming the Babylon lifecycle inside React.** The 3D engine and its event listeners don't map cleanly onto React's render cycle. He had to dispose scenes properly, swap `addEventListener` for matching `removeEventListener` to stop memory leaks (including on the scroll/zoom handler), and defuse init races under React StrictMode (double-mount) by deferring setup to a `requestAnimationFrame`, so navigating in and out of a game never left a leaked or half-initialised scene.
+- **Keeping two boards in sync in real time.** Making the 3D board reflect a live game shared over WebSockets: rendering only server-validated moves, rebuilding the board from a FEN position on reconnect (F5), rewinding it on takeback, and handling the socket-listener attach races that come with it — so both players always see the same position.
 
 ### mchemari — Developer (Happiness Manager)
 Built the **frontend framework** foundations (React) and the **user-interaction** features — chat, friends and profiles — plus the **advanced chat** features (blocking, profile access from chat).
