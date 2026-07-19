@@ -222,6 +222,8 @@ export function ChatSection({
               messages={messages}
               loading={loading}
               userId={user?.id}
+              myAvatarUrl={user?.avatarUrl}
+              friendAvatarUrl={selectedFriend?.avatarUrl}
             />
           </div>
 

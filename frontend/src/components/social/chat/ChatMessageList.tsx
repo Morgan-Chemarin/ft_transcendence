@@ -4,9 +4,11 @@ type ChatMessageListProps = {
   messages: UIChatMessage[];
   loading: boolean;
   userId?: number;
+  myAvatarUrl?: string | null;
+  friendAvatarUrl?: string | null;
 };
 
-export function ChatMessageList({ messages, loading, userId }: ChatMessageListProps) {
+export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friendAvatarUrl }: ChatMessageListProps) {
   if (loading)
     return <p className="text-gray-400">Chargement des messages...</p>;
   if (messages.length === 0)
@@ -18,6 +20,9 @@ export function ChatMessageList({ messages, loading, userId }: ChatMessageListPr
         {messages.map((message) => {
           
           const isMyMessage = message.senderId === userId;
+
+          const avatarUrl = isMyMessage ? myAvatarUrl : friendAvatarUrl;
+          const imgSrc = `/users/${message.senderId}/avatar?v=${avatarUrl ?? 'default'}`;
 
           const sendTime = new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           const readTime = message.readAt ? new Date(message.readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
@@ -32,7 +37,7 @@ export function ChatMessageList({ messages, loading, userId }: ChatMessageListPr
                 <div className="flex-shrink-0 mt-auto">
                   {message.sender.avatarUrl ? (
                     <img 
-                      src={`/users/${message.senderId}/avatar`} 
+                      src={imgSrc}  
                       alt={message.sender.username} 
                       className="h-8 w-8 rounded-full object-cover border border-white/10" 
                     />
