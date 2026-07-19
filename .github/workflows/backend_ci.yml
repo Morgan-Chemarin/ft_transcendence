@@ -23,7 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JWT_SECRET: "CI_test_secret_key_access"
+      JWT_EXPIRATION: "15m"
       JWT_REFRESH_SECRET: "CI_test_secret_key_refresh"
+      JWT_REFRESH_EXPIRATION: "7d"
       JWT_REFRESH_EXPIRATION_IN_DAYS: "7"
       POSTGRES_USER: "user"
       POSTGRES_PASSWORD: "password"
