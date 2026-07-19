@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getMyProfile, updateProfile, uploadAvatar } from "../api/profile";
 import type {
+  GameRecord,
   MyProfile,
   ProfileFields,
   UpdateProfileInput,
@@ -189,7 +190,6 @@ function DataView({
 }): JSX.Element {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const navigate = useNavigate();
   const { showToast } = useToast();
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -224,37 +224,6 @@ function DataView({
       setUploading(false);
     }
   };
-
-  // Match history: finished PvP games only (bot games — where the opponent is
-  // ourselves — are excluded).
-  const matches = [
-    ...profile.gamesAsWhite.map((g) => ({
-      id: g.id,
-      createdAt: g.createdAt,
-      moves: g.moves.length,
-      opponentId: g.blackId ?? null,
-      opponentName: g.black?.username ?? null,
-      outcome:
-        g.result === "DRAW" ? "Draw" : g.result === "WHITE_WIN" ? "Win" : "Loss",
-      finished: g.result !== "ONGOING",
-    })),
-    ...profile.gamesAsBlack.map((g) => ({
-      id: g.id,
-      createdAt: g.createdAt,
-      moves: g.moves.length,
-      opponentId: g.whiteId ?? null,
-      opponentName: g.white?.username ?? null,
-      outcome:
-        g.result === "DRAW" ? "Draw" : g.result === "BLACK_WIN" ? "Win" : "Loss",
-      finished: g.result !== "ONGOING",
-    })),
-  ]
-    .filter((m) => m.finished && m.opponentId !== null && m.opponentId !== profile.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-  const wins = matches.filter((m) => m.outcome === "Win").length;
-  const losses = matches.filter((m) => m.outcome === "Loss").length;
-  const draws = matches.filter((m) => m.outcome === "Draw").length;
 
   return (
     <>
@@ -306,6 +275,57 @@ function DataView({
         <Row label="Member since" value={fmtDate(profile.createdAt)} />
       </dl>
 
+      <MatchHistory profile={profile} />
+    </>
+  );
+}
+
+// Match history + W/L/D summary, shared between the private and the public
+// profile pages.
+export function MatchHistory({
+  profile,
+}: {
+  profile: {
+    id: number;
+    gamesAsWhite: GameRecord[];
+    gamesAsBlack: GameRecord[];
+  };
+}): JSX.Element {
+  const navigate = useNavigate();
+
+  // Finished PvP games only (bot games — where the opponent is ourselves —
+  // are excluded).
+  const matches = [
+    ...profile.gamesAsWhite.map((g) => ({
+      id: g.id,
+      createdAt: g.createdAt,
+      moves: g.moves.length,
+      opponentId: g.blackId ?? null,
+      opponentName: g.black?.username ?? null,
+      outcome:
+        g.result === "DRAW" ? "Draw" : g.result === "WHITE_WIN" ? "Win" : "Loss",
+      finished: g.result !== "ONGOING",
+    })),
+    ...profile.gamesAsBlack.map((g) => ({
+      id: g.id,
+      createdAt: g.createdAt,
+      moves: g.moves.length,
+      opponentId: g.whiteId ?? null,
+      opponentName: g.white?.username ?? null,
+      outcome:
+        g.result === "DRAW" ? "Draw" : g.result === "BLACK_WIN" ? "Win" : "Loss",
+      finished: g.result !== "ONGOING",
+    })),
+  ]
+    .filter((m) => m.finished && m.opponentId !== null && m.opponentId !== profile.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const wins = matches.filter((m) => m.outcome === "Win").length;
+  const losses = matches.filter((m) => m.outcome === "Loss").length;
+  const draws = matches.filter((m) => m.outcome === "Draw").length;
+
+  return (
+    <>
       <h3 style={subTitleStyle}>Match history ({matches.length})</h3>
       {matches.length === 0 ? (
         <p style={{ color: "#aaa", margin: 0 }}>No games played yet.</p>
@@ -417,7 +437,7 @@ function EditProfile({
   );
 }
 
-function Row({ label, value }: { label: string; value: string }): JSX.Element {
+export function Row({ label, value }: { label: string; value: string }): JSX.Element {
   return (
     <div style={rowStyle}>
       <dt style={{ color: "#888", minWidth: 160 }}>{label}</dt>
@@ -426,21 +446,21 @@ function Row({ label, value }: { label: string; value: string }): JSX.Element {
   );
 }
 
-function fmtDate(iso: string): string {
+export function fmtDate(iso: string): string {
   return new Date(iso).toLocaleString("en-GB");
 }
 
-function fmtDay(iso: string): string {
+export function fmtDay(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB");
 }
 
-function outcomeStyle(outcome: string): React.CSSProperties {
+export function outcomeStyle(outcome: string): React.CSSProperties {
   const color =
     outcome === "Win" ? "#4ade80" : outcome === "Loss" ? "#f87171" : "#9ca3af";
   return { color, fontWeight: 700, minWidth: 38 };
 }
 
-const pageStyle: React.CSSProperties = {
+export const pageStyle: React.CSSProperties = {
   minHeight: "100%",
   background: "#1a1a1a",
   color: "#fff",
@@ -450,7 +470,7 @@ const pageStyle: React.CSSProperties = {
   padding: 24,
 };
 
-const sectionStyle: React.CSSProperties = {
+export const sectionStyle: React.CSSProperties = {
   background: "#242424",
   border: "1px solid #333",
   borderRadius: 12,
@@ -458,20 +478,20 @@ const sectionStyle: React.CSSProperties = {
   maxWidth: 640,
 };
 
-const subTitleStyle: React.CSSProperties = {
+export const subTitleStyle: React.CSSProperties = {
   fontSize: 15,
   color: "#ccc",
   margin: "16px 0 8px",
 };
 
-const dlStyle: React.CSSProperties = {
+export const dlStyle: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 6,
   margin: 0,
 };
 
-const rowStyle: React.CSSProperties = {
+export const rowStyle: React.CSSProperties = {
   display: "flex",
   gap: 12,
 };
@@ -492,7 +512,7 @@ const inputStyle: React.CSSProperties = {
   color: "#fff",
 };
 
-const listStyle: React.CSSProperties = {
+export const listStyle: React.CSSProperties = {
   listStyle: "none",
   margin: 0,
   padding: 0,
@@ -501,7 +521,7 @@ const listStyle: React.CSSProperties = {
   gap: 4,
 };
 
-const matchItemStyle: React.CSSProperties = {
+export const matchItemStyle: React.CSSProperties = {
   display: "grid",
   gridTemplateColumns: "auto auto 1fr auto auto",
   alignItems: "center",
@@ -511,7 +531,7 @@ const matchItemStyle: React.CSSProperties = {
   fontSize: 14,
 };
 
-const replayBtnStyle: React.CSSProperties = {
+export const replayBtnStyle: React.CSSProperties = {
   padding: "3px 10px",
   borderRadius: 6,
   border: "1px solid #444",
