@@ -4,6 +4,9 @@ type ChatMessageListProps = {
   messages: UIChatMessage[];
   loading: boolean;
   userId?: number;
+};
+
+export function ChatMessageList({ messages, loading, userId }: ChatMessageListProps) {
   myAvatarUrl?: string | null;
   friendAvatarUrl?: string | null;
   myUsername?: string | null;
@@ -39,6 +42,14 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
                 
                 <div className="flex-shrink-0 mt-auto">
                   {message.sender.avatarUrl ? (
+                    <img 
+                      src={`/users/${message.senderId}/avatar`} 
+                      alt={message.sender.username} 
+                      className="h-8 w-8 rounded-full object-cover border border-white/10" 
+                    />
+                  ) : (
+                    <div className="h-8 w-8 rounded-full bg-gray-600 flex items-center justify-center text-xs text-white font-bold">
+                      {message.sender.username}
                     <img
                       src={imgSrc}
                       alt={senderUsername}
@@ -53,6 +64,7 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
 
                 <div className={`flex flex-col ${isMyMessage ? "items-end" : "items-start"}`}>
                   <span className="text-xs text-gray-400 mb-1 ml-1 mr-1">
+                    {message.sender.username}
                     {senderUsername}
                   </span>
                   

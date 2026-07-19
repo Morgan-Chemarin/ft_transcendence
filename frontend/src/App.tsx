@@ -89,17 +89,19 @@ function PrivateRoute({
 
 function PrivateLayout({
   username,
+  userId,
   onLogout,
   children,
 }: {
   username: string | null;
+  userId: string | null;
   onLogout: () => Promise<void> | void;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex h-screen flex-col text-white">
 
-      <NavBar username={username} onLogout={onLogout} />
+      <NavBar username={username} userId={userId} onLogout={onLogout} />
 
       <div className="relative flex flex-1 overflow-hidden">
         <main className="flex-1 overflow-auto p-4">
@@ -117,7 +119,6 @@ export function App(): JSX.Element {
   const { authed, user, logout, login: setAuthUser, refreshSession } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { socket } = useSocket();
   const location = useLocation();
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
@@ -262,6 +263,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <DashboardPage />
@@ -276,6 +278,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <KeyedGamePage onBack={() => navigate("/dashboard")} />
@@ -290,6 +293,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <KeyedGamePage onBack={() => navigate("/dashboard")} />
@@ -304,6 +308,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <ProfilePage />
@@ -318,6 +323,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <BotTrainingPage />
@@ -332,6 +338,7 @@ export function App(): JSX.Element {
             <PrivateRoute>
               <PrivateLayout
                 username={user?.username ?? null}
+                userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
                 <ReplayPage /> 

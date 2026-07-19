@@ -11,7 +11,7 @@ import { ChatInput } from "./ChatInput";
 import type { GameInvitation } from "../social.types";
 
 type ChatSectionProps = {
-  selectedFriend?: { id: number; username: string; avatarUrl: string | null } | null;
+  selectedFriend?: { id: number; username: string; avatarUrl: string | null; status: "ONLINE" | "OFFLINE" } | null;
   incomingGameInvite?: GameInvitation | null;
   onInviteGame?: (friendId: number, initialTimeSecs: number, incrementMs: number) => void;
   onAcceptGameInvite?: () => void;
@@ -123,6 +123,7 @@ export function ChatSection({
       <ChatHeader
         friendProfile={selectedFriend}
         selectedFriendId={selectedFriendId}
+        friendProfile={selectedFriend}
         isBlockedByMe={isBlockedByMe}
         error={error}
         onBlock={handleBlockClick}

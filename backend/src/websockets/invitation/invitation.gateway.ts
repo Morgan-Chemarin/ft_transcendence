@@ -10,6 +10,7 @@ import { Server, Socket } from 'socket.io';
 import { PresenceService } from '../connection/presence.service';
 import { InvitationService } from './invitation.service';
 import { UtilsService } from '../utils/utils.service';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @WebSocketGateway({
   cors: {
@@ -26,6 +27,7 @@ export class InvitationGateway {
     private presenceService: PresenceService,
     private invitationService: InvitationService,
     private utilsService: UtilsService,
+    private prisma: PrismaService,
   ) {}
 
   @SubscribeMessage('invite_game')

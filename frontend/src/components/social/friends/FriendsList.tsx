@@ -5,7 +5,7 @@ type FriendsListProps = {
   loading?: boolean;
   error?: string | null;
 
-  onOpenChat?: (friend: { id: number; username: string; avatarUrl: string | null }) => void;
+  onOpenChat?: (friend: { id: number; username: string; avatarUrl: string | null; status: "ONLINE" | "OFFLINE" }) => void;
   onRemove?: (friendId: number) => void;
 };
 
@@ -52,7 +52,8 @@ export function FriendsList({
                   onClick={() => onOpenChat?.({ 
                     id: friend.id, 
                     username: friend.username, 
-                    avatarUrl: friend.avatarUrl 
+                    avatarUrl: friend.avatarUrl,
+                    status: friend.status
                   })}
                   className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
                 >

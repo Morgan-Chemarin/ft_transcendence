@@ -20,6 +20,14 @@ export function SocialModule(): JSX.Element {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SocialTab>("friends");
 
+  const [selectedFriend, setSelectedFriend] = useState<{ 
+    id: number; 
+    username: string; 
+    avatarUrl: string | null; 
+    status: "ONLINE" | "OFFLINE";
+  } | null>(null);
+
+  const handleOpenChat = (friend: { id: number; username: string; avatarUrl: string | null; status: "ONLINE" | "OFFLINE"}) => {
   const [selectedFriend, setSelectedFriend] = useState<{ id: number; username: string; avatarUrl: string | null } | null>(null);
 
   const handleOpenChat = (friend: { id: number; username: string; avatarUrl: string | null }) => {
@@ -60,10 +68,6 @@ export function SocialModule(): JSX.Element {
 
   useEffect(() => {
     if (!socket) return;
-
-    const recoverPendingGames = () => {
-      socket.emit("game_recover");
-    };
 
     const handleGameInvitation = (data: GameInvitation) => {
       setIncomingGameInvite(data);
@@ -147,6 +151,36 @@ export function SocialModule(): JSX.Element {
       setGameActionPending(false);
     };
 
+    // pour changer en direct si l'ami selected change de status
+    const handleStatusChange = (data: { userId: number; status: "ONLINE" | "OFFLINE" }) => {
+      setSelectedFriend((prev) => {
+        if (prev && prev.id === data.userId) {
+          return { ...prev, status: data.status };
+        }
+        return prev;
+      });
+    };
+
+    socket.on("game_invitation", handleGameInvitation);
+    socket.on("game_start", handleGameStart);
+    socket.on("invitation_declined", handleInvitationDeclined);
+    socket.on("game_invitation:sent", handleInviteSent);
+    socket.on("invitation_pending", handleInvitationPending);
+    socket.on("invitation_cancelled", handleInvitationCancelled);
+    socket.on("error", handleSocketError);
+    socket.on("user_status_changed", handleStatusChange);
+
+    return () => {
+      socket.off("game_invitation", handleGameInvitation);
+      socket.off("game_start", handleGameStart);
+      socket.off("invitation_declined", handleInvitationDeclined);
+      socket.off("game_invitation:sent", handleInviteSent);
+      socket.off("invitation_pending", handleInvitationPending);
+      socket.off("invitation_cancelled", handleInvitationCancelled);
+      socket.off("error", handleSocketError);
+      socket.off("user_status_changed", handleStatusChange);
+    };
+  }, [socket, navigate]);
       socket.on("connect", recoverPendingGames);
       socket.on("game_invitation", handleGameInvitation);
       socket.on("game_start", handleGameStart);
