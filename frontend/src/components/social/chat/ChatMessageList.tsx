@@ -12,9 +12,9 @@ type ChatMessageListProps = {
 
 export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friendAvatarUrl, myUsername, friendUsername }: ChatMessageListProps) {
   if (loading)
-    return <p className="text-gray-400">Chargement des messages...</p>;
+    return <p className="text-tavern-gold-light">Loading messages...</p>;
   if (messages.length === 0)
-    return <p className="text-gray-400">Pas encore de messages.</p>;
+    return <p className="text-tavern-gold-light">No messages yet.</p>;
 
   return (
     <div className="rounded-lg p-4 mt-4 h-full overflow-y-auto">
@@ -42,42 +42,42 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
                     <img 
                       src={imgSrc} 
                       alt={senderUsername} 
-                      className="h-8 w-8 rounded-full object-cover border border-white/10" 
+                      className="h-8 w-8 rounded-full object-cover border border-tavern-divider/40"
                     />
                   ) : (
-                    <div className="h-8 w-8 rounded-full bg-gray-600 flex items-center justify-center text-xs text-white font-bold">
+                    <div className="h-8 w-8 rounded-full bg-tavern-ink flex items-center justify-center text-xs text-tavern-cream font-bold">
                       {senderUsername}
                     </div>
                   )}
                 </div>
 
                 <div className={`flex flex-col ${isMyMessage ? "items-end" : "items-start"}`}>
-                  <span className="text-xs text-gray-400 mb-1 ml-1 mr-1">
+                  <span className="text-xs text-tavern-gold-light mb-1 ml-1 mr-1">
                     {message.sender.username}
                     {senderUsername}
                   </span>
-                  
-                  <div className={`rounded-2xl px-4 py-2 text-sm text-white shadow-sm ${
-                    isMyMessage 
-                      ? "bg-indigo-600 rounded-br-none" 
-                      : "bg-white/10 rounded-bl-none"
+
+                  <div className={`rounded-2xl px-4 py-2 text-sm shadow-sm ${
+                    isMyMessage
+                      ? "bg-tavern-gold text-tavern-black rounded-br-none"
+                      : "bg-tavern-ink/60 text-tavern-cream rounded-bl-none"
                   }`}>
                     <p>{message.content}</p>
                   </div>
-                  
-                  <div className="mt-1 flex items-center gap-1 text-[10px] text-gray-400">
+
+                  <div className="mt-1 flex items-center gap-1 text-[10px] text-tavern-gold-light">
                     <span>{sendTime}</span>
                     {isMyMessage && (
                       <span className="ml-1">
                         {message.status === "sending" && "🕒"}
                         {message.status === "sent" && "✓"}
                         {message.status === "read" && (
-                          <span className="text-blue-400 flex items-center gap-1">
-                            ✓✓ 
-                            {readTime && <span className="text-gray-500 text-[9px] font-medium">(lu à {readTime})</span>}
+                          <span className="text-tavern-gold flex items-center gap-1">
+                            ✓✓
+                            {readTime && <span className="text-tavern-gold-light/70 text-[9px] font-medium">(lu à {readTime})</span>}
                           </span>
                         )}
-                        {message.status === "failed" && <span className="text-red-400">❌</span>}
+                        {message.status === "failed" && <span className="text-tavern-danger-light">❌</span>}
                       </span>
                     )}
                   </div>

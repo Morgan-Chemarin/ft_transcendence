@@ -6,17 +6,17 @@ export function HomePage(): JSX.Element {
 
   return (
     <div className="flex flex-col h-screen items-center justify-center px-4">
-        <h1 className="font-bold text-2xl text-primary-foreground ">
+        <h1 className="font-bold text-2xl text-tavern-gold ">
           TRANSCENDENCE
         </h1>
 
-        <p className="mt-4 text-4xl text-white font-bold text-center">
-          Play beyond <br />the <span className="text-primary-foreground">Blindspot</span>
+        <p className="mt-4 text-4xl text-tavern-cream font-bold text-center">
+          Play beyond <br />the <span className="text-tavern-gold">Blindspot</span>
         </p>
 
         <div className="mt-8 flex flex-col flex-wrap justify-center gap-4 sm:flex-row">
-          <Button onClick={() => navigate("/login")}>Se connecter</Button>
-          <Button onClick={() => navigate("/register")}>S'inscrire</Button>
+          <Button onClick={() => navigate("/login")}>Log in</Button>
+          <Button onClick={() => navigate("/register")}>Sign in</Button>
         </div>
     </div>
   );

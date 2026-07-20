@@ -71,7 +71,7 @@ export function RegisterPage({
         />
 
       {error ? (
-          <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+          <p className="rounded-md border border-tavern-danger/40 bg-tavern-danger/10 px-3 py-2 text-sm text-tavern-danger-light">
             {error}
           </p>
         ) : null}
@@ -81,7 +81,7 @@ export function RegisterPage({
         </AuthButton>
 
         <div className="flex flex-wrap justify-center items-center justify-between text-sm">
-          <button type="button" onClick={onGoToLogin} className="text-secondary-foreground hover:text-white p-4">
+          <button type="button" onClick={onGoToLogin} className="text-tavern-gold-light hover:text-tavern-cream p-4">
             Déjà un compte ? Se connecter
           </button>
         </div>
