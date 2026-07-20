@@ -178,7 +178,11 @@ function setupClickHandler(
     if (evt.button !== 0) return;
     const dx = evt.clientX - downX, dy = evt.clientY - downY;
     if (dx * dx + dy * dy > 25) return; // ignore si drag > 5px
-    const pick = scene.pick(evt.offsetX, evt.offsetY);
+    const engine = scene.getEngine();
+    const rect = canvas.getBoundingClientRect();
+    const px = (evt.clientX - rect.left) / rect.width * engine.getRenderWidth() * engine.getHardwareScalingLevel();
+    const py = (evt.clientY - rect.top) / rect.height * engine.getRenderHeight() * engine.getHardwareScalingLevel();
+    const pick = scene.pick(px, py);
     if (!pick.hit || !pick.pickedMesh) return;
 
     let found: Mesh | null = null;
@@ -427,7 +431,11 @@ function setupRenderLoop(engine: Engine, scene: Scene, onResize: () => void): ()
   engine.runRenderLoop(() => scene.render());
   window.addEventListener("resize", resizeHandler);
   document.addEventListener("fullscreenchange", fullscreenHandler);
+  const canvas = engine.getRenderingCanvas();
+  const ro = canvas ? new ResizeObserver(() => resizeHandler()) : null;
+  if (canvas && ro) ro.observe(canvas);
   return () => {
+    ro?.disconnect();
     window.removeEventListener("resize", resizeHandler);
     document.removeEventListener("fullscreenchange", fullscreenHandler);
     try { engine.stopRenderLoop(); } catch {}
