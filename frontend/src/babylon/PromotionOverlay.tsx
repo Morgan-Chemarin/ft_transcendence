@@ -11,9 +11,9 @@ type Props = { isWhite: boolean; onChoose: (piece: string) => void };
 
 export function PromotionOverlay({ isWhite, onChoose }: Props) {
   return (
-    <div style={{ position: "absolute", inset: 0, zIndex: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 12, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(4px)" }}>
+    <div className="absolute inset-0 z-10 flex items-center justify-center gap-3 bg-tavern-black/75 backdrop-blur-sm">
       {CHOICES.map(({ code, label }) => (
-        <button key={code} onClick={() => onChoose(isWhite ? code : code.toLowerCase())} style={{ padding: "18px 24px", fontSize: 20, cursor: "pointer", background: "rgba(255,255,255,0.08)", color: "#fff", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 10 }}>
+        <button key={code} onClick={() => onChoose(isWhite ? code : code.toLowerCase())} className="py-[18px] px-6 text-xl cursor-pointer bg-tavern-ink/60 text-tavern-cream border border-tavern-gold-light/30 rounded-[10px]">
           {label}
         </button>
       ))}
