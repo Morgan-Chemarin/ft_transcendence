@@ -11,7 +11,7 @@ import {
   type PendingFriendRequest,
   type SearchedUser,
 } from "../api/friends";
-import { useToast } from "../lib/toast";
+import { showToast } from "../lib/toast";
 
 export function useFriend(accessToken: string | null, socket: any) {
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -24,8 +24,6 @@ export function useFriend(accessToken: string | null, socket: any) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-
-const { showToast } = useToast();
 
   const refreshAll = async () => {
     if (!accessToken) return;

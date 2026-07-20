@@ -10,7 +10,7 @@ import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { getFriends, type Friend } from "../api/friends";
 import { useNavigate } from "react-router-dom";
-import { useToast } from "../lib/toast";
+import { showToast } from "../lib/toast";
 
 // Profile page — a read-only view of the authenticated user's account details
 // plus an edit form (PATCH /users/me).
@@ -190,7 +190,6 @@ function DataView({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const navigate = useNavigate();
-  const { showToast } = useToast();
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

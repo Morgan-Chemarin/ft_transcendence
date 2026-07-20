@@ -5,12 +5,11 @@ import { ChatSection } from "./chat/ChatSection";
 import { FriendSection } from "./friends/FriendSection";
 
 import type { GameInvitation, SocialTab } from "./social.types";
-import { useToast } from "../../lib/toast";
+import { showToast } from "../../lib/toast";
 
 export function SocialModule(): JSX.Element {
   const { socket } = useSocket();
   const navigate = useNavigate();
-  const { showToast } = useToast();
 
   const [incomingGameInvite, setIncomingGameInvite] = useState<GameInvitation | null>(null);
   const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);

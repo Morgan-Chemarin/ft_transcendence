@@ -8,7 +8,6 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
-import { useToast } from "./lib/toast";
 import { HomePage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/auth/LoginPage";
@@ -26,6 +25,7 @@ import { SocialModule } from "./components/social/SocialModule";
 import { useEffect, useRef, useState } from "react";
 import { ReplayPage } from "./pages/ReplayPage";
 import { useSocket } from "./context/SocketContext";
+import { showToast } from "./lib/toast";
 
 function PublicRoute({
   authed,
@@ -130,8 +130,6 @@ export function App(): JSX.Element {
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
   const { socket } = useSocket();
-
-  const { showToast } = useToast();
 
   /*
     A player who dropped out of an ongoing game is sent back to its board on
