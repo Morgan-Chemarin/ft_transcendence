@@ -18,7 +18,7 @@ export default {
         "tavern-gold": "#c9a84c",
         "tavern-gold-light": "#d4b483",
         "tavern-cream": "#f4e7c9",
-        parchment: "#e2d0a4",
+        "parchment": "#e2d0a4",
         "parchment-dark": "#c9b27c",
         "parchment-light": "#efe3c4",
         "tavern-success": "#4d7c3f",
