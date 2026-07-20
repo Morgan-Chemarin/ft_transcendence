@@ -36,7 +36,11 @@ export class GameGateway {
           ? parseInt(data.gameId, 10)
           : data.gameId;
 
-      const response = await this.gameService.playMove(gameIdNum, data.uci);
+      const response = await this.gameService.playMove(
+        gameIdNum,
+        data.uci,
+        client.data.user.id,
+      );
 
       const roomId = `game_${gameIdNum}`;
       if (response.status === 'timeout') {
