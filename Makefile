@@ -43,11 +43,12 @@ build:
 #  DEV stack  (docker-compose.dev.yml) — Vite hot-reload, wasm prebuilt
 # ============================================================
 
-# start the dev stack (Vite hot-reload + prebuilt wasm) and apply Prisma migrations.
-# Stops the prod stack first (mutually exclusive, see `up`).
+# start the dev stack (Vite hot-reload + prebuilt wasm) + Prisma Studio, and apply
+# Prisma migrations. Stops the prod stack first (mutually exclusive, see `up`).
 dev:
 	-$(COMPOSE) down --remove-orphans
-	$(COMPOSE_DEV) up --build -d --remove-orphans --wait
+	$(COMPOSE_DEV) --profile tools up --build -d --remove-orphans --wait
+	@echo "Access Prisma Studio on http://localhost:5555"
 
 # stop the dev stack, keeps volumes (db + wasm) intact
 dev-down:
@@ -129,7 +130,9 @@ prisma-generate:
 	cd backend && npx prisma generate
 
 check-db:
-	$(COMPOSE_DEV) --profile tools up studio
+	-$(COMPOSE) down --remove-orphans
+	$(COMPOSE_DEV) --profile tools up -d studio
+	@echo "Access Prisma Studio on http://localhost:5555"
 
 # apply already created Prisma migrations to the PROD db (run in prod after a pull).
 # The dev stack applies pending migrations on its own at `make dev` (backend Dockerfile CMD).
