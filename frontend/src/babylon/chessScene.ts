@@ -252,7 +252,7 @@ const REF_ASPECT = 1.2; // at/above this aspect, BASE_RADIUS already fits
 
 // 3D perspective only on full-desktop widths; narrower screens use the 2D view.
 function is2DView(): boolean {
-  return window.innerWidth < 1900;
+  return window.innerWidth < 1400;
 }
 
 // Camera tilt (ArcRotateCamera "beta") for each view mode.

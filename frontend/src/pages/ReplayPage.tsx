@@ -145,7 +145,7 @@ export const ReplayPage = () => {
           to   { opacity: 1; transform: translateY(0); }
         }
       `}</style>
-      <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex justify-between items-center mb-4">
+      <div className="w-full max-w-[80vh] min-[1400px]:max-w-[1400px] flex justify-between items-center mb-4">
         <TavernButton onClick={() => navigate(-1)} style={cornerBtnStyle}>
           ← Back
         </TavernButton>
@@ -160,7 +160,7 @@ export const ReplayPage = () => {
         <div className="w-20" />
       </div>
 
-      <div ref={windowRef} className={`relative w-full max-w-[80vh] aspect-square min-[1900px]:max-w-[1400px] min-[1900px]:aspect-auto min-[1900px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] bg-[#1a1a1a]${controlsHidden ? " cursor-none" : ""}`}>
+      <div ref={windowRef} className={`relative w-full max-w-[80vh] aspect-square min-[1400px]:max-w-[1400px] min-[1400px]:aspect-auto min-[1400px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] bg-[#1a1a1a]${controlsHidden ? " cursor-none" : ""}`}>
         <canvas ref={canvasRef} className="w-full h-full block touch-none" />
         {!replayData && !replayError && (
           <div

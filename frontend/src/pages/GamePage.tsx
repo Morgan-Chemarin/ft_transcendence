@@ -558,7 +558,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       )}
       {showNames && (
         <div className="w-full flex justify-center mt-2 mb-1.5">
-          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">
+          <div className="w-full max-w-[80vh] min-[1400px]:max-w-[1400px] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-[17px] font-bold" style={{ fontFamily: "'Roboto', sans-serif" }}>
                 {opponentName}
@@ -574,7 +574,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       <div
         id="babylon-window"
         ref={windowRef}
-        className={`w-full max-w-[80vh] aspect-square min-[1900px]:max-w-[1400px] min-[1900px]:aspect-auto min-[1900px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative${
+        className={`w-full max-w-[80vh] aspect-square min-[1400px]:max-w-[1400px] min-[1400px]:aspect-auto min-[1400px]:h-[78vh] rounded-lg overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative${
           controlsHidden ? " cursor-none" : ""
         }`}
       >
@@ -587,7 +587,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         {}
         {isFullscreen && clockReady && !gameOver && !gameEnding && (
           <>
-            <div className="pointer-events-none absolute z-30 flex items-center gap-2 top-2 left-1/2 -translate-x-1/2 min-[1900px]:top-[calc(50%-2.6rem)] min-[1900px]:left-auto min-[1900px]:right-3 min-[1900px]:translate-x-0">
+            <div className="pointer-events-none absolute z-30 flex items-center gap-2 top-2 left-1/2 -translate-x-1/2 min-[1400px]:top-[calc(50%-2.6rem)] min-[1400px]:left-auto min-[1400px]:right-3 min-[1400px]:translate-x-0">
               <span className="text-[13px] font-bold text-white/90" style={{ fontFamily: "'Roboto', sans-serif" }}>
                 {opponentName}
               </span>
@@ -596,7 +596,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               )}
               <TimerChip time={oppTime} active={oppActive} />
             </div>
-            <div className="pointer-events-none absolute z-30 flex items-center gap-2 bottom-2 left-1/2 -translate-x-1/2 min-[1900px]:bottom-[calc(50%-2.6rem)] min-[1900px]:left-auto min-[1900px]:right-3 min-[1900px]:translate-x-0">
+            <div className="pointer-events-none absolute z-30 flex items-center gap-2 bottom-2 left-1/2 -translate-x-1/2 min-[1400px]:bottom-[calc(50%-2.6rem)] min-[1400px]:left-auto min-[1400px]:right-3 min-[1400px]:translate-x-0">
               <span className="text-[13px] font-bold text-white/90" style={{ fontFamily: "'Roboto', sans-serif" }}>
                 {user!.username}
               </span>
@@ -826,7 +826,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       </div>
       {showNames && (
         <div className="w-full flex justify-center mt-1.5">
-          <div className="w-full max-w-[80vh] min-[1900px]:max-w-[1400px] flex items-center justify-between gap-3">
+          <div className="w-full max-w-[80vh] min-[1400px]:max-w-[1400px] flex items-center justify-between gap-3">
             <span className="text-[17px] font-bold" style={{ fontFamily: "'Roboto', sans-serif" }}>
               {user!.username}
             </span>
