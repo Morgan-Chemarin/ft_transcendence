@@ -67,6 +67,27 @@ export class UsersService {
         username: true,
         avatarUrl: true,
         status: true,
+        createdAt: true,
+        gamesAsWhite: {
+          select: {
+            id: true,
+            result: true,
+            createdAt: true,
+            moves: true,
+            blackId: true,
+            black: { select: { username: true } },
+          },
+        },
+        gamesAsBlack: {
+          select: {
+            id: true,
+            result: true,
+            createdAt: true,
+            moves: true,
+            whiteId: true,
+            white: { select: { username: true } },
+          },
+        },
       },
     });
 

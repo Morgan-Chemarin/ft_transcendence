@@ -12,7 +12,7 @@ import { Server, Socket } from 'socket.io';
   cors: {
     origin: process.env.CORS_ORIGIN?.split(',') ?? [
       'http://localhost:5173',
-      'https://localhost',
+      'https://localhost:8443',
     ],
     credentials: true,
   },

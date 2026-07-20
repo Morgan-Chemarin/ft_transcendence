@@ -17,7 +17,7 @@ export class GameService {
   and archives the complete history (FEN and UCI) in the database.
 */
 
-  async playMove(gameId: number, uciMove: string) {
+  async playMove(gameId: number, uciMove: string, playerId: number) {
     const game = await this.prisma.game.findUnique({
       where: { id: gameId },
     });
@@ -26,9 +26,14 @@ export class GameService {
       throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
+    if (playerId !== game.whiteId && playerId !== game.blackId)
+      throw new BadRequestException('You are not a player in this game');
 
     const now = new Date();
     const isWhiteTurn = game.activeColor === 'WHITE';
+    const playerColor = playerId === game.whiteId ? 'WHITE' : 'BLACK';
+    if (game.whiteId !== game.blackId && game.activeColor !== playerColor)
+      throw new BadRequestException('It is not your turn');
     let elapsedMs = 0;
 
     if (game.moves.length <= 1)
