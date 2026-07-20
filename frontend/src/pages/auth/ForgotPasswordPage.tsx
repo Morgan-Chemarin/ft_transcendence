@@ -40,9 +40,9 @@ export function ForgotPasswordPage({
         
         {sent ? (
           <div className="space-y-4 text-center">
-            <p className="text-sm text-secondary-foreground">
+            <p className="text-sm text-tavern-gold-light">
               Si un compte existe avec{" "}
-              <span className="font-semibold text-white">{email}</span>,
+              <span className="font-semibold text-tavern-cream">{email}</span>,
               vous recevrez un email avec le lien.
             </p>
             <AuthButton type="button" variant="secondary" onClick={onBackToLogin}>
@@ -62,7 +62,7 @@ export function ForgotPasswordPage({
           />
 
           {error ? (
-            <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+            <p className="rounded-md border border-tavern-danger/40 bg-tavern-danger/10 px-3 py-2 text-sm text-tavern-danger-light">
               {error}
             </p>
           ) : null}

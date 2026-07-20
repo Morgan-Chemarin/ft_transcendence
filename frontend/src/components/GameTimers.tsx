@@ -19,10 +19,10 @@ export const TimerChip: React.FC<{ time: number; active: boolean }> = ({
     <span
       className={`font-mono tabular-nums text-lg sm:text-xl px-3 py-1 rounded-md border transition-colors ${
         low
-          ? 'text-red-400 border-red-500/50 bg-red-950/30'
+          ? 'text-tavern-danger-light border-tavern-danger/50 bg-tavern-danger/20'
           : active
-            ? 'text-white border-white/50 bg-white/15'
-            : 'text-white/70 border-white/15 bg-white/5'
+            ? 'text-tavern-cream border-tavern-cream/50 bg-tavern-cream/15'
+            : 'text-tavern-gold-light/70 border-tavern-gold-light/15 bg-tavern-gold-light/5'
       }`}
     >
       {formatTime(time)}

@@ -65,7 +65,7 @@ export function LoginPage({
         />
 
          {error ? (
-          <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+          <p className="rounded-md border border-tavern-danger/40 bg-tavern-danger/10 px-3 py-2 text-sm text-tavern-danger-light">
             {error}
           </p>
         ) : null}
@@ -74,10 +74,10 @@ export function LoginPage({
           {loading ? "Connexion..." : "Se connecter"}
         </AuthButton>
 
-        <div className="flex items-center gap-3 text-xs text-secondary-foreground">
-          <span className="h-px flex-1 bg-white/15" />
+        <div className="flex items-center gap-3 text-xs text-tavern-gold-light">
+          <span className="h-px flex-1 bg-tavern-gold-light/20" />
           ou
-          <span className="h-px flex-1 bg-white/15" />
+          <span className="h-px flex-1 bg-tavern-gold-light/20" />
         </div>
 
         <button
@@ -85,17 +85,17 @@ export function LoginPage({
           onClick={() => {
             window.location.href = "/auth/google";
           }}
-          className="flex cursor-pointer w-full items-center justify-center gap-2 rounded-md border border-white/20 bg-white px-4 py-2 font-semibold text-slate-800 transition hover:opacity-90"
+          className="flex cursor-pointer w-full items-center justify-center gap-2 rounded-md border border-tavern-gold-light/30 bg-parchment-light px-4 py-2 font-semibold text-tavern-black transition hover:opacity-90"
         >
           <FcGoogle size={18} />
           Se connecter avec Google
         </button>
 
         <div className="flex flex-wrap justify-center items-center justify-between text-sm">
-          <button type="button" onClick={onGoToForgotPassword} className="text-secondary-foreground hover:text-white p-4">
+          <button type="button" onClick={onGoToForgotPassword} className="text-tavern-gold-light hover:text-tavern-cream p-4">
             Mot de passe oublié ?
           </button>
-          <button type="button" onClick={onGoToRegister} className="text-primary-foreground hover:opacity-90 p-4">
+          <button type="button" onClick={onGoToRegister} className="text-tavern-gold hover:opacity-90 p-4">
             Créer un compte
           </button>
         </div>

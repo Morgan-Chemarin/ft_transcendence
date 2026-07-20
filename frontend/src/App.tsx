@@ -18,7 +18,6 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
-import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { PrivacyPage } from "./pages/legal/PrivacyPage";
 import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
@@ -84,7 +83,7 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 
   if (checking || !checkedOnce) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-900 text-white">
+      <div className="flex h-screen items-center justify-center bg-tavern-bg text-tavern-cream">
         Chargement...
       </div>
     );
@@ -105,7 +104,7 @@ function PrivateLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen flex-col text-white">
+    <div className="flex h-screen flex-col text-tavern-cream">
       <NavBar username={username} userId={userId} onLogout={onLogout} />
 
       <div className="relative flex flex-1 overflow-hidden">
@@ -188,7 +187,7 @@ export function App(): JSX.Element {
 
   return (
     <div className="relative min-h-screen">
-      <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-primary">
+      <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-tavern-bg">
         <img
           src="/PAWN.png"
           alt=""
@@ -325,21 +324,6 @@ export function App(): JSX.Element {
         />
 
         <Route
-          path="/bot-training"
-          element={
-            <PrivateRoute>
-              <PrivateLayout
-                username={user?.username ?? null}
-                userId={user?.id ?? null}
-                onLogout={handleLogout}
-              >
-                <BotTrainingPage />
-              </PrivateLayout>
-            </PrivateRoute>
-          }
-        />
-
-        <Route
           path="/game/:gameId/replay"
           element={
             <PrivateRoute>
@@ -353,6 +337,9 @@ export function App(): JSX.Element {
             </PrivateRoute>
           }
         />
+
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

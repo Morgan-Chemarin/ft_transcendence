@@ -13,11 +13,11 @@ export function AuthLayout({
   return (
     <div className="flex h-screen items-center justify-center px-4">
 
-      <div className="w-full max-w-md rounded-xl bg-secondary p-6 text-white">
+      <div className="w-full max-w-md rounded-xl bg-tavern-ink p-6 text-tavern-cream">
 
-        <h1 className="text-3xl font-bold text-primary-foreground text-center">{title}</h1>
+        <h1 className="text-3xl font-bold text-tavern-gold text-center">{title}</h1>
 
-        {subtitle ? <p className="mt-2 text-m text-secondary-foreground text-center">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-2 text-m text-tavern-gold-light text-center">{subtitle}</p> : null}
 
         <div className="mt-6">{children}</div>
 
