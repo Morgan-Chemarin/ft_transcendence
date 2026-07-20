@@ -22,7 +22,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] bg-red-600 text-white px-6 py-3 rounded-lg shadow-2xl border border-red-400 animate-pulse">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] bg-tavern-danger text-tavern-cream px-6 py-3 rounded-lg shadow-2xl border border-tavern-danger-light animate-pulse">
           {toast}
         </div>
       )}

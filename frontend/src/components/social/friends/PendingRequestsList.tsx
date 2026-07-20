@@ -14,11 +14,11 @@ export function PendingRequestsList({
   loading = false,
 }: PendingRequestsListProps): JSX.Element {
   if (loading) {
-    return <p className="text-gray-400">Chargement des demandes...</p>;
+    return <p className="text-tavern-gold-light">Loading pending...</p>;
   }
 
   if (pending.length === 0) {
-    return <p className="text-gray-400 mb-4">Aucune demande en attente.</p>;
+    return <p className="text-tavern-gold-light mb-4">No pending request.</p>;
   }
 
   return (
@@ -26,25 +26,25 @@ export function PendingRequestsList({
       {pending.map((req) => (
         <li
           key={req.requesterId}
-          className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-3"
+          className="flex items-center justify-between bg-tavern-ink/40 rounded-lg px-4 py-3"
         >
           <div className="flex flex-col">
             <span>{req.username}</span>
             {req.status && (
-              <span className="text-xs text-gray-400">{req.status}</span>
+              <span className="text-xs text-tavern-gold-light">{req.status}</span>
             )}
           </div>
 
           <button
             onClick={() => onAccept(req.requesterId)}
-            className="px-3 py-1 rounded bg-green-600 hover:bg-green-500"
+            className="px-3 py-1 rounded bg-tavern-success hover:bg-tavern-success-light text-tavern-cream"
           >
             Accepter
           </button>
 
           <button
             onClick={() => onReject(req.requesterId)}
-            className="px-3 py-1 rounded bg-red-600 hover:bg-red-500"
+            className="px-3 py-1 rounded bg-tavern-danger hover:bg-tavern-danger-light text-tavern-cream"
           >
             Refuser
           </button>
