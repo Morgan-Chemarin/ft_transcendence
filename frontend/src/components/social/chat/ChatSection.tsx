@@ -118,7 +118,7 @@ export function ChatSection({
   };
 
   return (
-    <section className="flex h-full w-full max-w-md mx-auto flex-col rounded-xl border border-white/10 bg-white/5 p-6 overflow-hidden">
+    <section className="flex h-full w-full max-w-md mx-auto flex-col rounded-xl border border-tavern-divider/40 bg-tavern-ink/30 p-6 overflow-hidden">
 
       <ChatHeader
         friendProfile={selectedFriend}
@@ -131,7 +131,7 @@ export function ChatSection({
       />
 
       {!selectedFriendId && (
-        <p className="text-gray-400">Ouvre un chat depuis l'onglet Amis (bouton Chat).</p>
+        <p className="text-tavern-gold-light">Open a chat from the Friends tab (Chat button).</p>
       )}
 
       {selectedFriendId && (
@@ -147,8 +147,8 @@ export function ChatSection({
                   className={
                     "rounded-md px-2.5 py-1 text-xs font-medium border " +
                     (presetIndex === index
-                      ? "bg-indigo-600 text-white border-indigo-500"
-                      : "bg-white/5 text-gray-300 border-white/10 hover:bg-white/10")
+                      ? "bg-tavern-gold text-tavern-black border-tavern-gold"
+                      : "bg-tavern-ink/40 text-tavern-gold-light border-tavern-divider/40 hover:bg-tavern-ink/70")
                   }
                 >
                   {preset.label}
@@ -160,8 +160,8 @@ export function ChatSection({
                 className={
                   "rounded-md px-2.5 py-1 text-xs font-medium border " +
                   (presetIndex === -1
-                    ? "bg-indigo-600 text-white border-indigo-500"
-                    : "bg-white/5 text-gray-300 border-white/10 hover:bg-white/10")
+                    ? "bg-tavern-gold text-tavern-black border-tavern-gold"
+                    : "bg-tavern-ink/40 text-tavern-gold-light border-tavern-divider/40 hover:bg-tavern-ink/70")
                 }
               >
                 Custom
@@ -169,7 +169,7 @@ export function ChatSection({
             </div>
 
             {presetIndex === -1 && (
-              <div className="flex items-center gap-2 text-xs text-gray-300">
+              <div className="flex items-center gap-2 text-xs text-tavern-gold-light">
                 <label className="flex items-center gap-1">
                   <input
                     type="number"
@@ -177,7 +177,7 @@ export function ChatSection({
                     max={60}
                     value={customMinutes}
                     onChange={(e) => setCustomMinutes(Number(e.target.value))}
-                    className="w-14 rounded-md bg-white/5 border border-white/10 px-2 py-1 text-white"
+                    className="w-14 rounded-md bg-tavern-ink/40 border border-tavern-divider/40 px-2 py-1 text-tavern-cream"
                   />
                   min
                 </label>
@@ -189,7 +189,7 @@ export function ChatSection({
                     max={60}
                     value={customIncrement}
                     onChange={(e) => setCustomIncrement(Number(e.target.value))}
-                    className="w-14 rounded-md bg-white/5 border border-white/10 px-2 py-1 text-white"
+                    className="w-14 rounded-md bg-tavern-ink/40 border border-tavern-divider/40 px-2 py-1 text-tavern-cream"
                   />
                   s / move
                 </label>
@@ -204,10 +204,10 @@ export function ChatSection({
               }
               onClick={handleGameButtonClick}
               className={
-                "w-max rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed " +
+                "w-max rounded-md px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed " +
                 (isInvitingSelectedFriend
-                  ? "bg-red-500 hover:bg-red-400 disabled:bg-red-500/40"
-                  : "bg-indigo-500 hover:bg-indigo-400 disabled:bg-indigo-500/40")
+                  ? "bg-tavern-danger text-tavern-cream hover:bg-tavern-danger-light disabled:bg-tavern-danger/40"
+                  : "bg-tavern-gold text-tavern-black hover:brightness-110 disabled:bg-tavern-gold/40")
               }
             >
               {gameActionPending

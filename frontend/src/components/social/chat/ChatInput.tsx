@@ -83,15 +83,15 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
     <div className="mt-4">
       <div className="h-5 mb-1">
         {isFriendTyping && !isBlockedByMe && !amIBlocked && (
-          <p className="text-xs italic text-gray-400">En train d'écrire...</p>
+          <p className="text-xs italic text-tavern-gold-light">Is typing...</p>
         )}
       </div>
 
       <div className="flex gap-2">
         {isBlockedByMe ? (
-          <p className="text-sm text-red-400 w-full text-center p-2 bg-red-900/10 rounded">Vous avez bloqué cet utilisateur.</p>
+          <p className="text-sm text-tavern-danger-light w-full text-center p-2 bg-tavern-danger/10 rounded">You have blocked this user.</p>
         ) : amIBlocked ? (
-          <p className="text-sm text-gray-400 w-full text-center p-2">Vous ne pouvez plus envoyer de message à cet utilisateur.</p>
+          <p className="text-sm text-tavern-gold-light w-full text-center p-2">You can no longer send messages to this user.</p>
         ) : (
           <>
             <input
@@ -101,15 +101,15 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
               onBlur={stopTyping}
               placeholder="Ecris un message..."
-              className="flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm text-white outline-none"
+              className="flex-1 rounded-lg bg-tavern-ink/40 px-3 py-2 text-sm text-tavern-cream outline-none"
             />
             <button
               type="button"
               onClick={handleSend}
               disabled={sending}
-              className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-500/40"
+              className="rounded-lg bg-tavern-gold px-4 py-2 text-sm font-medium text-tavern-black hover:brightness-110 disabled:cursor-not-allowed disabled:bg-tavern-gold/40"
             >
-              {sending ? "Envoi..." : "Envoyer"}
+              {sending ? "Sending..." : "Send"}
             </button>
           </>
         )}
