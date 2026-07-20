@@ -18,7 +18,6 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
-import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { PrivacyPage } from "./pages/legal/PrivacyPage";
 import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
@@ -319,21 +318,6 @@ export function App(): JSX.Element {
                 onLogout={handleLogout}
               >
                 <ProfilePage />
-              </PrivateLayout>
-            </PrivateRoute>
-          }
-        />
-
-        <Route
-          path="/bot-training"
-          element={
-            <PrivateRoute>
-              <PrivateLayout
-                username={user?.username ?? null}
-                userId={user?.id ?? null}
-                onLogout={handleLogout}
-              >
-                <BotTrainingPage />
               </PrivateLayout>
             </PrivateRoute>
           }
