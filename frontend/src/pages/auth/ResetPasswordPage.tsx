@@ -73,7 +73,7 @@ export function ResetPasswordPage({
         />
 
         {error ? (
-          <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+          <p className="rounded-md border border-tavern-danger/40 bg-tavern-danger/10 px-3 py-2 text-sm text-tavern-danger-light">
             {error}
           </p>
         ) : null}

@@ -54,7 +54,7 @@ export function VerifyEmailPage({ token, onGoToLogin }: Props) {
       <AuthLayout title="Erreur de vérification">
         <div className="space-y-4 text-center">
           <p className="text-4xl">❌</p>
-          <p className="text-sm text-secondary-foreground">{message}</p>
+          <p className="text-sm text-tavern-gold-light">{message}</p>
           <AuthButton type="button" variant="secondary" onClick={onGoToLogin}>
             Retour au login
           </AuthButton>
