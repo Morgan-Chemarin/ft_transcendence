@@ -741,8 +741,11 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       const piece = boardRef.current[from];
       if (!piece || gameIdRef.current === null || !socketRef.current) return;
 
+      const fileDelta = Math.abs(from.charCodeAt(0) - to.charCodeAt(0));
       const isPromotion =
-        (piece === "P" && to[1] === "8") || (piece === "p" && to[1] === "1");
+        fileDelta <= 1 &&
+        ((piece === "P" && from[1] === "7" && to[1] === "8") ||
+          (piece === "p" && from[1] === "2" && to[1] === "1"));
       if (isPromotion) {
         pendingPromoRef.current = { from, to };
         chessInitRef.current?.setEnabled(false);
