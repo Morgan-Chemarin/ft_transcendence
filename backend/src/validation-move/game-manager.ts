@@ -33,28 +33,33 @@ function isCurrentKingInCheck(gameState: GameState): boolean {
 		- King vs. King
 		- King + Bishop vs. King
 		- King + Knight vs. King
+		- King + Bishop vs. King + Bishop, both bishops on the same square color
 */
 
 function hasInsufficientMaterial(board: Board): boolean {
-	const pieces: PieceType[] = [];
-	
+	let minorCount = 0;
+	let knightCount = 0;
+	const bishopSquareColors = new Set<number>();
+
 	for (let r = 0; r < 8; r++)
 	{
 		for (let c = 0; c < 8; c++) {
 			const piece = board[r][c];
-			if (piece)
-			{
-				if (piece.type === PieceType.PAWN || piece.type === PieceType.ROOK || piece.type === PieceType.QUEEN)
-					return false;
-				if (piece.type !== PieceType.KING)
-					pieces.push(piece.type);
-			}
+			if (!piece || piece.type === PieceType.KING)
+				continue;
+			if (piece.type === PieceType.PAWN || piece.type === PieceType.ROOK || piece.type === PieceType.QUEEN)
+				return false;
+			minorCount++;
+			if (piece.type === PieceType.KNIGHT)
+				knightCount++;
+			else
+				bishopSquareColors.add((r + c) % 2);
 		}
 	}
 
-	if (pieces.length === 0)
+	if (minorCount <= 1)
 		return true;
-	if (pieces.length === 1 && (pieces[0] === PieceType.BISHOP || pieces[0] === PieceType.KNIGHT))
+	if (knightCount === 0 && bishopSquareColors.size === 1)
 		return true;
 	return false;
 }
