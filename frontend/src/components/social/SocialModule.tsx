@@ -72,6 +72,7 @@ export function SocialModule(): JSX.Element {
     const handleInviteSent = (data: { gameId: number }) => {
       setPendingGameId(data.gameId);
       setGameActionPending(false);
+      showToast("Invitation sent.", "success");
     };
 
     const handleInvitationPending = (data: { gameId: number; opponentId: number }) => {
@@ -140,8 +141,8 @@ export function SocialModule(): JSX.Element {
     };
 
     const handleSocketError = (errorMessage: string) => {
-      showToast(errorMessage); 
-  
+      showToast(errorMessage, "error");
+
       setInvitingFriendId(null);
       setPendingGameId(null);
       setGameActionPending(false);

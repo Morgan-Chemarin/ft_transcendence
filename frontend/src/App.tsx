@@ -154,7 +154,7 @@ export function App(): JSX.Element {
     if (!socket) return;
 
     const handleSocketError = (errorMessage: string) => {
-      showToast(errorMessage);
+      showToast(errorMessage, "error");
     };
 
     socket.on("socket_error", handleSocketError);

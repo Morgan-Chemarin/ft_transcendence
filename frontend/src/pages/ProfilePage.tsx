@@ -188,7 +188,6 @@ function DataView({
   onAvatarUploaded: (avatarUrl: string) => void;
 }): JSX.Element {
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -200,13 +199,10 @@ function DataView({
     const fileSizeInMo = file.size / (1024 * 1024);
 
     if (fileSizeInMo > MAX_SIZE_MO) {
-      const msg = `File is too big (Max ${MAX_SIZE_MO} Mo).`;
-      setUploadError(msg);
-      showToast(msg);
+      showToast(`File is too big (Max ${MAX_SIZE_MO} Mo).`, "error");
       return;
     }
 
-    setUploadError(null);
     setUploading(true);
     try {
       const updatedUser = await uploadAvatar(file, accessToken);
@@ -214,11 +210,10 @@ function DataView({
       if (updatedUser?.avatarUrl) {
         onAvatarUploaded(updatedUser.avatarUrl);
       }
+      showToast("Avatar updated.", "success");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Image upload failed.";
-
-      setUploadError(msg);
-      showToast(msg);
+      showToast(msg, "error");
     } finally {
       setUploading(false);
     }
@@ -290,11 +285,6 @@ function DataView({
               style={{ display: "none" }}
             />
           </label>
-          {uploadError && (
-            <div style={{ color: "#ff6b6b", fontSize: 13, marginTop: 4 }}>
-              {uploadError}
-            </div>
-          )}
         </div>
       </div>
 
@@ -346,19 +336,13 @@ function EditProfile({
 }): JSX.Element {
   const [username, setUsername] = useState(current.username);
   const [email, setEmail] = useState(current.email);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  const { showToast } = useToast();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSaved(false);
 
     if (!accessToken) {
-      setError("Not authenticated");
+      showToast("Not authenticated", "error");
       return;
     }
 
@@ -372,7 +356,7 @@ function EditProfile({
     try {
       const updated = await updateProfile(input, accessToken);
       onSaved(updated);
-      setSaved(true);
+      showToast("Profile updated.", "success");
     } catch (err) {
       const apiMsg = err?.response?.data?.message;
       let msg = "Updating error";
@@ -384,8 +368,7 @@ function EditProfile({
       } else if (err instanceof Error) {
         msg = err.message;
       }
-      setError(msg);
-      showToast(msg);
+      showToast(msg, "error");
     } finally {
       setSaving(false);
     }
@@ -407,8 +390,6 @@ function EditProfile({
         placeholder="Email"
         style={inputStyle}
       />
-      {error && <p style={{ color: "#ff6b6b", margin: 0 }}>{error}</p>}
-      {saved && <p style={{ color: "#5cd67a", margin: 0 }}>Saved.</p>}
       <button type="submit" disabled={saving} style={saveBtnStyle}>
         {saving ? "..." : "Save changes"}
       </button>

@@ -38,12 +38,12 @@ export function useFriend(accessToken: string | null, socket: any) {
       setFriends(friendsData);
       setPending(pendingData);
     } catch (e) {
-      setError(
+      const msg =
         e instanceof Error
           ? e.message
-          : "Erreur lors du chargement des données."
-      );
-      showToast(message);
+          : "Erreur lors du chargement des données.";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -140,10 +140,10 @@ export function useFriend(accessToken: string | null, socket: any) {
         setMessage("Aucun utilisateur trouvé.");
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Erreur lors de la recherche"
-      );
-      showToast(message);
+      const msg =
+        err instanceof Error ? err.message : "Erreur lors de la recherche";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setSearching(false);
     }
@@ -154,11 +154,10 @@ export function useFriend(accessToken: string | null, socket: any) {
     if (!accessToken) return;
 
     try {
-      setMessage(null);
       setError(null);
       await sendFriendRequest(accessToken, userId);
       await refreshAll();
-      setMessage("Demande d'ami envoyée.");
+      showToast("Friend request sent.", "success");
 
       setSearchQuery("");
       setSearchResults([]);
@@ -166,8 +165,7 @@ export function useFriend(accessToken: string | null, socket: any) {
       const msg =
         e instanceof Error ? e.message : "Erreur d'envoi de la demande";
       setError(msg);
-      showToast(msg);
-      setMessage(null);
+      showToast(msg, "error");
     }
   };
 
@@ -175,16 +173,14 @@ export function useFriend(accessToken: string | null, socket: any) {
     if (!accessToken) return;
 
     try {
-      setMessage(null);
       setError(null);
       await acceptFriendRequest(accessToken, requesterId);
       await refreshAll();
-      setMessage("Demande acceptée.");
+      showToast("Friend request accepted.", "success");
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur acceptation";
       setError(msg);
-      showToast(msg);
-      setMessage(null);
+      showToast(msg, "error");
     }
   };
 
@@ -193,16 +189,14 @@ export function useFriend(accessToken: string | null, socket: any) {
     if (!accessToken) return;
 
     try {
-      setMessage(null);
       setError(null);
       await rejectFriendRequest(accessToken, requesterId);
       await refreshAll();
-      setMessage("Demande refusée.");
+      showToast("Friend request declined.", "error");
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur refus demande";
       setError(msg);
-      showToast(msg);
-      setMessage(null);
+      showToast(msg, "error");
     }
   };
 
@@ -211,16 +205,14 @@ export function useFriend(accessToken: string | null, socket: any) {
     if (!accessToken) return;
 
     try {
-      setMessage(null);
       setError(null);
       await removeFriend(accessToken, friendId);
       await refreshAll();
-      setMessage("Ami supprimé.");
+      showToast("Friend removed.", "error");
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erreur suppression ami";
       setError(msg);
-      showToast(msg);
-      setMessage(null);
+      showToast(msg, "error");
     }
   };
 
