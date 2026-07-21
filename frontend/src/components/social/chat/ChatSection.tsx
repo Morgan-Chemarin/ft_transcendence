@@ -123,7 +123,6 @@ export function ChatSection({
       <ChatHeader
         friendProfile={selectedFriend}
         selectedFriendId={selectedFriendId}
-        friendProfile={selectedFriend}
         isBlockedByMe={isBlockedByMe}
         error={error}
         onBlock={handleBlockClick}
