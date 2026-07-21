@@ -111,14 +111,14 @@ export function ProfilePage(): JSX.Element {
   };
 
   return (
-    <div style={pageStyle}>
-      <h1 style={{ margin: 0 }}>Profile</h1>
+    <div className="min-h-full flex flex-col items-center gap-4 px-4 sm:px-6 pt-6 md:pt-12 pb-10">
+      <h1 className="text-3xl md:text-4xl font-bold text-center">Profile</h1>
 
-      <section style={sectionStyle}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Account</h2>
-        <p style={{ color: "#aaa", marginTop: 0 }}>Your account details.</p>
+      <section className="w-full max-w-2xl rounded-xl border border-tavern-divider/40 bg-tavern-ink/40 p-5">
+        <h2 className="mb-1 text-lg font-semibold text-tavern-gold">Account</h2>
+        <p className="mt-0 text-tavern-gold-light">Your account details.</p>
 
-        {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
+        {loading && <p className="text-tavern-gold-light">Loading...</p>}
         {profile && (
           <>
             <DataView
@@ -223,66 +223,59 @@ function DataView({
 
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 16,
-          marginBottom: 12,
-        }}
-      >
+      <div className="mb-3 flex items-center gap-4">
         <img
           src={avatarUrl}
           alt="Profile avatar"
-          style={{
-            width: 72,
-            height: 72,
-            borderRadius: "50%",
-            objectFit: "cover",
-            border: "1px solid #444",
-            background: "#111",
-          }}
+          className="h-[72px] w-[72px] rounded-full border border-tavern-divider/40 bg-tavern-bg object-cover"
         />
         <div>
-          <div style={{ fontWeight: 700 }}>{profile.username}</div>
-          <div style={{ color: "#aaa", fontSize: 13 }}>{profile.email}</div>
-          <label style={uploadLabelStyle}>
+          <div className="font-bold text-tavern-cream">{profile.username}</div>
+          <div className="text-[13px] text-tavern-gold-light">{profile.email}</div>
+          <label className="mt-1.5 inline-block cursor-pointer rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-2.5 py-1 text-xs text-tavern-gold-light hover:bg-tavern-ink/60">
             {uploading ? "Uploading..." : "Change avatar"}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={onFile}
               disabled={uploading}
-              style={{ display: "none" }}
+              className="hidden"
             />
           </label>
         </div>
       </div>
 
-      <h3 style={subTitleStyle}>Identity</h3>
-      <dl style={dlStyle}>
+      <h3 className="mt-4 mb-2 text-[15px] text-tavern-gold-light">Identity</h3>
+      <dl className="m-0 flex flex-col gap-1.5">
         <Row label="Username" value={profile.username} />
         <Row label="Email" value={profile.email} />
         <Row label="Member since" value={fmtDate(profile.createdAt)} />
       </dl>
 
-      <h3 style={subTitleStyle}>Match history ({matches.length})</h3>
+      <h3 className="mt-4 mb-2 text-[15px] text-tavern-gold-light">
+        Match history ({matches.length})
+      </h3>
       {matches.length === 0 ? (
-        <p style={{ color: "#aaa", margin: 0 }}>No games played yet.</p>
+        <p className="m-0 text-tavern-gold-light">No games played yet.</p>
       ) : (
         <>
-          <div style={{ color: "#aaa", fontSize: 13, marginBottom: 8 }}>
+          <div className="mb-2 text-[13px] text-tavern-gold-light">
             {wins}W · {losses}L · {draws}D
           </div>
-          <ul style={listStyle}>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {matches.map((m) => (
-              <li key={m.id} style={matchItemStyle}>
-                <span style={{ color: "#888" }}>{fmtDay(m.createdAt)}</span>
-                <span style={outcomeStyle(m.outcome)}>{m.outcome}</span>
+              <li
+                key={m.id}
+                className="grid grid-cols-[auto_auto_1fr_auto_auto] items-center gap-3 border-b border-tavern-divider/20 py-1.5 text-sm"
+              >
+                <span className="text-tavern-gold-light/70">{fmtDay(m.createdAt)}</span>
+                <span className={outcomeClass(m.outcome)}>{m.outcome}</span>
                 <span>vs {m.opponentName ?? "Unknown"}</span>
-                <span style={{ color: "#888" }}>{Math.ceil(m.moves / 2)} moves</span>
+                <span className="text-tavern-gold-light/70">
+                  {Math.ceil(m.moves / 2)} moves
+                </span>
                 <button
-                  style={replayBtnStyle}
+                  className="rounded-md border border-tavern-divider/40 bg-tavern-ink/60 px-2.5 py-[3px] text-xs text-tavern-gold-light hover:bg-tavern-ink"
                   onClick={() => navigate(`/game/${m.id}/replay`)}
                 >
                   ▶ Replay
@@ -346,22 +339,26 @@ function EditProfile({
   };
 
   return (
-    <form onSubmit={submit} style={formStyle}>
-      <h3 style={subTitleStyle}>Edit profile</h3>
+    <form onSubmit={submit} className="mt-2 flex max-w-xs flex-col gap-2.5">
+      <h3 className="mt-4 mb-2 text-[15px] text-tavern-gold-light">Edit profile</h3>
       <input
         value={username}
         onChange={(e) => setUsername(e.target.value)}
         placeholder="Username"
-        style={inputStyle}
+        className="rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-3 py-2.5 text-tavern-cream outline-none focus:border-tavern-gold"
       />
       <input
         type="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="Email"
-        style={inputStyle}
+        className="rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-3 py-2.5 text-tavern-cream outline-none focus:border-tavern-gold"
       />
-      <button type="submit" disabled={saving} style={saveBtnStyle}>
+      <button
+        type="submit"
+        disabled={saving}
+        className="self-start rounded-md border-2 border-tavern-gold bg-tavern-ink px-3.5 py-2 font-semibold text-tavern-cream transition hover:bg-tavern-gold hover:text-tavern-black disabled:opacity-60"
+      >
         {saving ? "..." : "Save changes"}
       </button>
     </form>
@@ -370,9 +367,9 @@ function EditProfile({
 
 function Row({ label, value }: { label: string; value: string }): JSX.Element {
   return (
-    <div style={rowStyle}>
-      <dt style={{ color: "#888", minWidth: 160 }}>{label}</dt>
-      <dd style={{ margin: 0 }}>{value}</dd>
+    <div className="flex gap-3">
+      <dt className="min-w-[160px] text-tavern-gold-light">{label}</dt>
+      <dd className="m-0">{value}</dd>
     </div>
   );
 }
@@ -385,112 +382,12 @@ function fmtDay(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB");
 }
 
-function outcomeStyle(outcome: string): React.CSSProperties {
+function outcomeClass(outcome: string): string {
   const color =
-    outcome === "Win" ? "#4ade80" : outcome === "Loss" ? "#f87171" : "#9ca3af";
-  return { color, fontWeight: 700, minWidth: 38 };
+    outcome === "Win"
+      ? "text-tavern-success-light"
+      : outcome === "Loss"
+        ? "text-tavern-danger-light"
+        : "text-tavern-gold-light";
+  return `${color} min-w-[38px] font-bold`;
 }
-
-const pageStyle: React.CSSProperties = {
-  minHeight: "100%",
-  background: "#1a1a1a",
-  color: "#fff",
-  display: "flex",
-  flexDirection: "column",
-  gap: 16,
-  padding: 24,
-};
-
-const sectionStyle: React.CSSProperties = {
-  background: "#242424",
-  border: "1px solid #333",
-  borderRadius: 12,
-  padding: 20,
-  maxWidth: 640,
-};
-
-const subTitleStyle: React.CSSProperties = {
-  fontSize: 15,
-  color: "#ccc",
-  margin: "16px 0 8px",
-};
-
-const dlStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 6,
-  margin: 0,
-};
-
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  gap: 12,
-};
-
-const formStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 10,
-  maxWidth: 320,
-  marginTop: 8,
-};
-
-const inputStyle: React.CSSProperties = {
-  padding: "10px 12px",
-  borderRadius: 6,
-  border: "1px solid #555",
-  background: "#1a1a1a",
-  color: "#fff",
-};
-
-const listStyle: React.CSSProperties = {
-  listStyle: "none",
-  margin: 0,
-  padding: 0,
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-};
-
-const matchItemStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "auto auto 1fr auto auto",
-  alignItems: "center",
-  gap: 12,
-  padding: "6px 0",
-  borderBottom: "1px solid #2e2e2e",
-  fontSize: 14,
-};
-
-const replayBtnStyle: React.CSSProperties = {
-  padding: "3px 10px",
-  borderRadius: 6,
-  border: "1px solid #444",
-  background: "#2a2a2a",
-  color: "#888",
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const uploadLabelStyle: React.CSSProperties = {
-  display: "inline-block",
-  marginTop: 6,
-  padding: "4px 10px",
-  borderRadius: 6,
-  border: "1px solid #555",
-  background: "#1a1a1a",
-  color: "#ccc",
-  fontSize: 13,
-  cursor: "pointer",
-};
-
-const saveBtnStyle: React.CSSProperties = {
-  alignSelf: "flex-start",
-  padding: "8px 14px",
-  borderRadius: 6,
-  border: "none",
-  background: "#646cff",
-  color: "#fff",
-  cursor: "pointer",
-  fontWeight: 600,
-};
