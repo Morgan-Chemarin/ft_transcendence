@@ -1,8 +1,8 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { GameResult } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
-import { processMove, evaluateGameStatus } from '../../validation-moove/game-manager';
+import { FENToGameState, UCIToMove } from '../../validation-move/utils';
+import { processMove, evaluateGameStatus } from '../../validation-move/game-manager';
 
 @Injectable()
 export class GameService {
