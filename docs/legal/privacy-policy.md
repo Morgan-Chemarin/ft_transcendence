@@ -46,7 +46,7 @@ That's it. We don't use it for anything else.
 
 ## Cookies and local storage
 
-We use exactly one cookie: `refreshToken`. It's what keeps you logged in between visits. It's marked HttpOnly and SameSite=strict — in plain terms, other sites can't use it and page scripts can't read it. We also keep your access token in your browser's localStorage so the app knows you're signed in.
+We use exactly one cookie: `refreshToken`. It's what keeps you logged in between visits. It's marked HttpOnly and SameSite=strict: in plain terms, other sites can't use it and page scripts can't read it.
 
 No third-party cookies, no ad cookies.
 
