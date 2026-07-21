@@ -6,6 +6,7 @@ import type { User } from "../../context/AuthContext";
 import { AuthLayout } from "../../components/layout/AuthLayout";
 import { AuthButton } from "../../components/auth/AuthButton";
 import { AuthInput } from "../../components/auth/AuthInput";
+import { showToast } from "../../lib/toast";
 
 interface LoginPageProps {
   onLoggedIn: (userData: User, token: string) => void;
@@ -20,18 +21,16 @@ export function LoginPage({
 }: LoginPageProps): JSX.Element {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const data = await login(email, password);
       onLoggedIn({ id: data.id, username: data.username, email }, data.accessToken);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Echec de la connexion");
+      showToast(err instanceof Error ? err.message : "Login failed", "error");
     } finally {
       setLoading(false);
     }
@@ -39,8 +38,8 @@ export function LoginPage({
 
   return (
     <AuthLayout
-      title="Connexion"
-      subtitle="Connecte-toi pour accéder au dashboard."
+      title="Log-in"
+      subtitle="Log-in to access the dashboard."
     >
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -55,7 +54,7 @@ export function LoginPage({
         />
 
         <AuthInput
-          label="Mot de passe"
+          label="Password"
           name="password"
           type="password"
           autoComplete="current-password"
@@ -64,14 +63,8 @@ export function LoginPage({
           required
         />
 
-         {error ? (
-          <p className="rounded-md border border-tavern-danger/40 bg-tavern-danger/10 px-3 py-2 text-sm text-tavern-danger-light">
-            {error}
-          </p>
-        ) : null}
-
         <AuthButton type="submit" disabled={loading}>
-          {loading ? "Connexion..." : "Se connecter"}
+          {loading ? "Connect..." : "Log-in"}
         </AuthButton>
 
         <div className="flex items-center gap-3 text-xs text-tavern-gold-light">
@@ -88,15 +81,15 @@ export function LoginPage({
           className="flex cursor-pointer w-full items-center justify-center gap-2 rounded-md border border-tavern-gold-light/30 bg-parchment-light px-4 py-2 font-semibold text-tavern-black transition hover:opacity-90"
         >
           <FcGoogle size={18} />
-          Se connecter avec Google
+          Log-in with Google
         </button>
 
         <div className="flex flex-wrap justify-center items-center justify-between text-sm">
           <button type="button" onClick={onGoToForgotPassword} className="text-tavern-gold-light hover:text-tavern-cream p-4">
-            Mot de passe oublié ?
+            Forgot password ?
           </button>
           <button type="button" onClick={onGoToRegister} className="text-tavern-gold hover:opacity-90 p-4">
-            Créer un compte
+            Create account
           </button>
         </div>
       </form>
