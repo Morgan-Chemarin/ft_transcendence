@@ -9,25 +9,23 @@ COMPOSE_DEV = docker compose -f docker-compose.dev.yml
 
 all: up
 
-# start the prod stack (build + run in background).
-# Stops the dev stack first: both stacks share container names + host ports and
-# are mutually exclusive, so `make` is a self-contained switch from any state.
+# start the prod stack.
 up: certs
 	-$(COMPOSE_DEV) --profile tools down --remove-orphans
 	$(COMPOSE) up --build -d
 
-# stop the prod stack, keeps volumes (db) intact
+# stop the prod stack: keeps volumes
 down:
 	$(COMPOSE) down
 
-# quick restart — keeps volumes (DB) and images
+# quick restart: keeps volumes (DB) and images
 re: down up
 
-# remove containers + networks + orphans. Volumes and images are KEPT.
+# remove containers + networks + orphans. Volumes and images are not cleaned.
 clean:
 	$(COMPOSE) down -v --remove-orphans
 
-# same as clean, plus removes the images built by this compose file (scoped to this project only)
+# same as clean, plus removes the images built by this compose file
 fclean:
 	$(COMPOSE) down -v --rmi all --remove-orphans
 
@@ -35,32 +33,32 @@ fclean:
 fclean-re: fclean
 	$(MAKE) up
 
-# rebuild prod images without cache (useful after a Dockerfile change or a dependency not updating)
+# rebuild prod images without cache
 build:
 	$(COMPOSE) build --no-cache
 
 # ============================================================
-#  DEV stack  (docker-compose.dev.yml) — Vite hot-reload, wasm prebuilt
+#  DEV stack  (docker-compose.dev.yml) 
 # ============================================================
 
-# start the dev stack (Vite hot-reload + prebuilt wasm) and apply Prisma migrations.
-# Stops the prod stack first (mutually exclusive, see `up`).
+# start the dev stack with Vite + Prisma Studio
 dev:
 	-$(COMPOSE) down --remove-orphans
-	$(COMPOSE_DEV) up --build -d --remove-orphans --wait
+	$(COMPOSE_DEV) --profile tools up --build -d --remove-orphans --wait
+	@echo "Access Prisma Studio on http://localhost:5555"
 
 # stop the dev stack, keeps volumes (db + wasm) intact
 dev-down:
 	$(COMPOSE_DEV) --profile tools down
 
-# rebuild + restart the dev stack without losing data (db/wasm kept)
+# rebuild + restart the dev stack without db and wasm kept
 dev-re: dev-down dev
 
-# stop the dev stack AND remove volumes (db + wasm lost)
+# stop the dev stack AND remove volumes (db and wasm)
 dev-clean:
 	$(COMPOSE_DEV) --profile tools down -v --remove-orphans
 
-# total reset: removes volumes (db + wasm) and dev images, then rebuilds and restarts everything (migrations included)
+# total reset: removes volumes (db + wasm) and dev images, then rebuilds and restarts everything
 dev-fclean:
 	$(COMPOSE_DEV) --profile tools down -v --rmi all --remove-orphans
 
@@ -80,25 +78,21 @@ dev-build:
 #  Cross-stack / misc
 # ============================================================
 
-# generate the self-signed TLS certs used by nginx (idempotent)
+# generate the self-signed TLS certs used by nginx
 certs:
 	./scripts/gen-certs.sh
 
-# stop BOTH stacks (dev + prod), keep volumes + images (quick context switch)
+# stop BOTH stacks (dev + prod), keep volumes + images
 down-all:
 	-$(COMPOSE_DEV) --profile tools down --remove-orphans
 	-$(COMPOSE) down --remove-orphans
 
 # destroy BOTH stacks (dev + prod): containers, volumes, orphans. Images are KEPT
-# so the next `make` rebuilds from cache. Re-ups nothing.
-# Use before switching stacks, e.g. `make nuke && make`.
 nuke:
 	-$(COMPOSE_DEV) --profile tools down -v --remove-orphans
 	-$(COMPOSE) down -v --remove-orphans
 
-# scorched earth: both stacks + their images + the build cache.
-# `docker builder prune` is what clears the Rust/cargo BuildKit cache — the real
-# hard clean, since `--no-cache` alone doesn't touch it.
+# destroy both stacks + their images + the build cache.
 nuke-hard: nuke
 	-$(COMPOSE_DEV) --profile tools down --rmi all
 	-$(COMPOSE) down --rmi all
@@ -122,31 +116,29 @@ shell-dev-%:
 
 # --- Prisma ------
 
-# Regenerate the Prisma client ON THE HOST, for tsc / the IDE outside containers.
-# (Inside containers it is already done at build time via backend/Dockerfile, and
-#  `prisma migrate dev` re-runs it on its own — this target is host-only.)
+# Regenerate the Prisma client ON THE HOST (four our IDEs)
 prisma-generate:
 	cd backend && npx prisma generate
 
 check-db:
-	$(COMPOSE_DEV) --profile tools up studio
+	-$(COMPOSE) down --remove-orphans
+	$(COMPOSE_DEV) --profile tools up -d studio
+	@echo "Access Prisma Studio on http://localhost:5555"
 
-# apply already created Prisma migrations to the PROD db (run in prod after a pull).
-# The dev stack applies pending migrations on its own at `make dev` (backend Dockerfile CMD).
+# apply already created Prisma migrations to the PROD db.
+
 migrate:
 	$(COMPOSE) exec backend npx prisma migrate deploy
 
-# Seeds a verified test user (test@test.com / Test1234!) so you can log in without
-# going through the email-verification flow.
+# create default test users
 seed:
 	$(COMPOSE) exec backend node prisma/seed.js
 
+# create default test users
 seed-dev:
 	$(COMPOSE_DEV) exec backend node prisma/seed.js
 
 # run when prisma/schema.prisma is modified: creates a new migration.
-# Requires the DEV stack running (`make dev`): only dev bind-mounts ./backend/prisma,
-# so the generated migration is written back to the repo. Errors out if dev is down.
 migrate-dev:
 	$(COMPOSE_DEV) exec backend npx prisma migrate dev
 
