@@ -44,7 +44,8 @@ export class GameService {
     let newWhiteTime = game.whiteTimeMs;
     let newBlackTime = game.blackTimeMs;
 
-    if (isWhiteTurn) newWhiteTime -= elapsedMs;
+    if (isWhiteTurn)
+      newWhiteTime -= elapsedMs;
     else newBlackTime -= elapsedMs;
 
     if (isWhiteTurn && newWhiteTime <= 0) {
@@ -57,7 +58,8 @@ export class GameService {
         data: { activity: 'AVAILABLE' },
       });
       return { status: 'timeout', winnerId: game.blackId };
-    } else if (!isWhiteTurn && newBlackTime <= 0) {
+    }
+    else if (!isWhiteTurn && newBlackTime <= 0) {
       await this.prisma.game.updateMany({
         where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
         data: { result: 'WHITE_WIN', blackTimeMs: 0 },
@@ -74,9 +76,8 @@ export class GameService {
     const moveAction = UCIToMove(uciMove);
     const response = processMove(gameState, moveAction, game.fen);
 
-    if (response.status === 'invalid') {
+    if (response.status === 'invalid')
       throw new BadRequestException('ilegal move');
-    }
 
     const incrementMS = game.incrementMs;
     if (game.moves.length >= 2)
@@ -109,7 +110,8 @@ export class GameService {
     if (updated.count === 0)
       throw new BadRequestException('Move rejected: game state changed');
 
-    if (newResult !== 'ONGOING') {
+    if (newResult !== 'ONGOING')
+    {
       await this.prisma.user.updateMany({
         where: { id: { in: [game.whiteId, game.blackId] } },
         data: { activity: 'AVAILABLE' },
@@ -124,7 +126,8 @@ export class GameService {
 
   async claimTimeout(gameId: number, claimerId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
-    if (!game) throw new BadRequestException('Game not found');
+    if (!game)
+      throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
     if (claimerId !== game.whiteId && claimerId !== game.blackId)
@@ -165,7 +168,8 @@ export class GameService {
   async resignGame(gameId: number, resigningUserId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
 
-    if (!game) throw new BadRequestException('Game not found');
+    if (!game)
+      throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is already over');
 
@@ -193,7 +197,8 @@ export class GameService {
   async acceptDraw(gameId: number, acceptingUserId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
 
-    if (!game) throw new BadRequestException('Game not found');
+    if (!game)
+      throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is already over');
 
@@ -209,6 +214,16 @@ export class GameService {
     });
     this.logger.log(`[WS] Players agreed to a draw for gameId=${gameId}`);
     return { success: true };
+  }
+
+  async assertPlayerInOngoingGame(gameId: number, userId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    if (!game)
+      throw new BadRequestException('Game not found');
+    if (game.result !== 'ONGOING')
+      throw new BadRequestException('Game is already over');
+    if (userId !== game.whiteId && userId !== game.blackId)
+      throw new BadRequestException('You are not a player in this game');
   }
 
   // Takeback (bot games only): pop the last (player, bot) pair of plies and
