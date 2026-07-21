@@ -4,9 +4,9 @@ async function extractError(res: Response): Promise<string> {
     if (Array.isArray(body.message)) return body.message.join(", ");
     if (body.message) return body.message;
   } catch {
-    // corps non-JSON, on ignore
+    // non-JSON body, ignore
   }
-  return `Erreur ${res.status}`;
+  return `Error ${res.status}`;
 }
 
 export type UserStatus = "ONLINE" | "OFFLINE";

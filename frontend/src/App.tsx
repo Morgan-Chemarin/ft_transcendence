@@ -84,7 +84,7 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
   if (checking || !checkedOnce) {
     return (
       <div className="flex h-screen items-center justify-center bg-tavern-bg text-tavern-cream">
-        Chargement...
+        Loading...
       </div>
     );
   }
