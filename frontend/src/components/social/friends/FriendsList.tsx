@@ -3,7 +3,6 @@ import type { Friend } from "../../../api/friends";
 type FriendsListProps = {
   friends: Friend[];
   loading?: boolean;
-  error?: string | null;
 
   onOpenChat?: (friend: { id: number; username: string; avatarUrl: string | null; status: "ONLINE" | "OFFLINE" }) => void;
   onRemove?: (friendId: number) => void;
@@ -12,16 +11,11 @@ type FriendsListProps = {
 export function FriendsList({
   friends,
   loading = false,
-  error = null,
   onOpenChat,
   onRemove,
 }: FriendsListProps): JSX.Element {
   if (loading) {
     return <p className="text-tavern-gold-light">Loading...</p>;
-  }
-
-  if (error) {
-    return <p className="text-tavern-danger-light">{error}</p>;
   }
 
   if (friends.length === 0) {

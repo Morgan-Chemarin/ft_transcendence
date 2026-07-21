@@ -22,13 +22,11 @@ export function useFriend(accessToken: string | null, socket: any) {
   const [searchResults, setSearchResults] = useState<SearchedUser[]>([]);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const refreshAll = async () => {
     if (!accessToken) return;
     setLoading(true);
-    setError(null);
 
     try {
       const [friendsData, pendingData] = await Promise.all([
@@ -41,8 +39,7 @@ export function useFriend(accessToken: string | null, socket: any) {
       const msg =
         e instanceof Error
           ? e.message
-          : "Erreur lors du chargement des données.";
-      setError(msg);
+          : "Error loading data.";
       showToast(msg, "error");
     } finally {
       setLoading(false);
@@ -130,19 +127,14 @@ export function useFriend(accessToken: string | null, socket: any) {
     if (!accessToken || !searchQuery.trim()) return;
 
     setSearching(true);
-    setError(null);
 
     try {
       const results = await searchUsersByUsername(accessToken, searchQuery);
       setSearchResults(results);
-      if (results.length === 0) {
-        //?
-        setMessage("Aucun utilisateur trouvé.");
-      }
+      setMessage(results.length === 0 ? "No user found." : null);
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Erreur lors de la recherche";
-      setError(msg);
+        err instanceof Error ? err.message : "Error during search";
       showToast(msg, "error");
     } finally {
       setSearching(false);
@@ -154,7 +146,6 @@ export function useFriend(accessToken: string | null, socket: any) {
     if (!accessToken) return;
 
     try {
-      setError(null);
       await sendFriendRequest(accessToken, userId);
       await refreshAll();
       showToast("Friend request sent.", "success");
@@ -163,8 +154,7 @@ export function useFriend(accessToken: string | null, socket: any) {
       setSearchResults([]);
     } catch (e) {
       const msg =
-        e instanceof Error ? e.message : "Erreur d'envoi de la demande";
-      setError(msg);
+        e instanceof Error ? e.message : "Error friend pending request";
       showToast(msg, "error");
     }
   };
@@ -173,13 +163,11 @@ export function useFriend(accessToken: string | null, socket: any) {
     if (!accessToken) return;
 
     try {
-      setError(null);
       await acceptFriendRequest(accessToken, requesterId);
       await refreshAll();
       showToast("Friend request accepted.", "success");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Erreur acceptation";
-      setError(msg);
+      const msg = e instanceof Error ? e.message : "Error accept friend request";
       showToast(msg, "error");
     }
   };
@@ -189,13 +177,11 @@ export function useFriend(accessToken: string | null, socket: any) {
     if (!accessToken) return;
 
     try {
-      setError(null);
       await rejectFriendRequest(accessToken, requesterId);
       await refreshAll();
-      showToast("Friend request declined.", "error");
+      showToast("Friend request declined.", "success");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Erreur refus demande";
-      setError(msg);
+      const msg = e instanceof Error ? e.message : "Error reject request";
       showToast(msg, "error");
     }
   };
@@ -205,13 +191,11 @@ export function useFriend(accessToken: string | null, socket: any) {
     if (!accessToken) return;
 
     try {
-      setError(null);
       await removeFriend(accessToken, friendId);
       await refreshAll();
-      showToast("Friend removed.", "error");
+      showToast("Friend removed.", "success");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Erreur suppression ami";
-      setError(msg);
+      const msg = e instanceof Error ? e.message : "Error remove friend";
       showToast(msg, "error");
     }
   };
@@ -224,7 +208,6 @@ export function useFriend(accessToken: string | null, socket: any) {
     searchResults,
     searching,
     loading,
-    error,
     message,
     onSearchUsername,
     onAddFriendById,
