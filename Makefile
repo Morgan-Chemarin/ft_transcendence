@@ -38,7 +38,7 @@ build:
 	$(COMPOSE) build --no-cache
 
 # ============================================================
-#  DEV stack  (docker-compose.dev.yml) 
+#  DEV stack  (docker-compose.dev.yml)
 # ============================================================
 
 # start the dev stack with Vite + Prisma Studio
@@ -47,18 +47,18 @@ dev:
 	$(COMPOSE_DEV) --profile tools up --build -d --remove-orphans --wait
 	@echo "Access Prisma Studio on http://localhost:5555"
 
-# stop the dev stack, keeps volumes (db + wasm) intact
+# stop the dev stack, keeps volumes intact
 dev-down:
 	$(COMPOSE_DEV) --profile tools down
 
-# rebuild + restart the dev stack without db and wasm kept
+# rebuild + restart the dev stack without losing data
 dev-re: dev-down dev
 
-# stop the dev stack AND remove volumes (db and wasm)
+# stop the dev stack AND remove volumes
 dev-clean:
 	$(COMPOSE_DEV) --profile tools down -v --remove-orphans
 
-# total reset: removes volumes (db + wasm) and dev images, then rebuilds and restarts everything
+# total reset: removes volumes and dev images, then rebuilds and restarts everything
 dev-fclean:
 	$(COMPOSE_DEV) --profile tools down -v --rmi all --remove-orphans
 
@@ -82,12 +82,12 @@ dev-build:
 certs:
 	./scripts/gen-certs.sh
 
-# stop BOTH stacks (dev + prod), keep volumes + images
+# stop both stacks, keep volumes + images
 down-all:
 	-$(COMPOSE_DEV) --profile tools down --remove-orphans
 	-$(COMPOSE) down --remove-orphans
 
-# destroy BOTH stacks (dev + prod): containers, volumes, orphans. Images are KEPT
+# destroy dev and prod stacks, containers, volumes, orphans. Images are not destroyed
 nuke:
 	-$(COMPOSE_DEV) --profile tools down -v --remove-orphans
 	-$(COMPOSE) down -v --remove-orphans
@@ -116,7 +116,7 @@ shell-dev-%:
 
 # --- Prisma ------
 
-# Regenerate the Prisma client ON THE HOST (four our IDEs)
+# Regenerate the Prisma client ON THE HOST, for tsc / the IDE outside containers.
 prisma-generate:
 	cd backend && npx prisma generate
 
@@ -126,17 +126,8 @@ check-db:
 	@echo "Access Prisma Studio on http://localhost:5555"
 
 # apply already created Prisma migrations to the PROD db.
-
 migrate:
 	$(COMPOSE) exec backend npx prisma migrate deploy
-
-# create default test users
-seed:
-	$(COMPOSE) exec backend node prisma/seed.js
-
-# create default test users
-seed-dev:
-	$(COMPOSE_DEV) exec backend node prisma/seed.js
 
 # run when prisma/schema.prisma is modified: creates a new migration.
 migrate-dev:
@@ -145,10 +136,6 @@ migrate-dev:
 # open an interactive psql session on the dev db
 db-shell:
 	$(COMPOSE_DEV) exec postgres psql -U user -d transcendence_db
-# In psql:
-# \dt             # -> tables User, Game, RefreshToken, Friendship, Message, Block
-# \dT             # -> enum type "GameStatus"
-# \q              # quit
 
 # full reset of the dev db (drop + remigrate via Prisma): data lost
 db-reset:

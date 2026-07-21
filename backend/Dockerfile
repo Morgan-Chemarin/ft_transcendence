@@ -1,8 +1,10 @@
 FROM node:26-alpine AS dev
+RUN mkdir -p /app && chown node:node /app
+USER node
 WORKDIR /app
-COPY package*.json ./
+COPY --chown=node:node package*.json ./
 RUN npm install
-COPY . .
+COPY --chown=node:node . .
 RUN npx prisma generate
 EXPOSE 3000
 CMD ["sh", "-c", "npx prisma migrate deploy && npm run start:dev"]
