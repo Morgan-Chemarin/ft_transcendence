@@ -210,13 +210,15 @@ export class GameService {
 
   // Takeback (bot games only): pop the last (player, bot) pair of plies and
   // rewind the board to the previous position. The backend stays the arbiter.
-  async undoMove(gameId: number) {
+  async undoMove(gameId: number, playerId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
 
     if (!game) throw new BadRequestException('Game not found');
     // Takeback is a single-player convenience: only for bot games.
     if (game.whiteId !== game.blackId)
       throw new BadRequestException('Takeback is only available against the bot');
+    if (playerId !== game.whiteId)
+      throw new BadRequestException('You are not a player in this game');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
     // Need the initial FEN + at least 2 plies to take back a (player, bot) pair.

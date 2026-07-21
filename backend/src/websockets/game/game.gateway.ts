@@ -81,7 +81,10 @@ export class GameGateway {
           ? parseInt(data.gameId, 10)
           : data.gameId;
 
-      const response = await this.gameService.undoMove(gameId);
+      const response = await this.gameService.undoMove(
+        gameId,
+        client.data.user.id,
+      );
 
       this.server.to(`game_${gameId}`).emit('board_rewind', response);
     } catch (error) {
