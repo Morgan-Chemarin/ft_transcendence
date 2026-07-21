@@ -19,7 +19,6 @@ export function ProfilePage(): JSX.Element {
   const { socket } = useSocket();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [friends, setFriends] = useState<Friend[]>([]);
   // Cache-busting: changing this value forces the browser to reload the avatar
@@ -30,13 +29,12 @@ export function ProfilePage(): JSX.Element {
     let cancelled = false;
 
     if (!accessToken) {
-      setError("Not authenticated");
+      showToast("Not authenticated", "error");
       setLoading(false);
       return;
     }
 
     setLoading(true);
-    setError(null);
 
     // On lance les deux requêtes
     const p1 = getMyProfile(accessToken)
@@ -44,17 +42,15 @@ export function ProfilePage(): JSX.Element {
         if (!cancelled) setProfile(d);
       })
       .catch((e) => {
-        if (!cancelled) setError("Err Profile: " + e.message);
+        if (!cancelled) showToast("Err Profile: " + e.message, "error");
       });
 
     const p2 = getFriends(accessToken)
       .then((f) => {
-        console.log("✅ MISE A JOUR DU STATE FRIENDS AVEC :", f);
         if (!cancelled) setFriends(f);
       })
       .catch((e) => {
-        console.error("❌ ERREUR GETFRIENDS :", e);
-        if (!cancelled) setError("Err Friends: " + e.message);
+        if (!cancelled) showToast("Err Friends: " + e.message, "error");
       });
 
     // On attend que les deux soient finies (bien ou mal)
@@ -66,30 +62,6 @@ export function ProfilePage(): JSX.Element {
       cancelled = true;
     };
   }, [accessToken]);
-
-  // useEffect(() => {
-  //   let cancelled = false;
-
-  //   if (!data?.user?.id) {
-  //     setAvatarUrl(null);
-  //     return;
-  //   }
-
-  //   fetchAvatar(data.user.id)
-  //     .then((res) => {
-  //       if (cancelled) return;
-  //       setAvatarUrl(
-  //         res.avatarUrl ? `/uploads/avatars/${res.avatarUrl}` : null,
-  //       );
-  //     })
-  //     .catch(() => {
-  //       if (!cancelled) setAvatarUrl(null);
-  //     });
-
-  //   return () => {
-  //     cancelled = true;
-  //   };
-  // }, [data?.user?.id]);
 
   useEffect(() => {
     if (!socket) return;
@@ -147,7 +119,6 @@ export function ProfilePage(): JSX.Element {
         <p style={{ color: "#aaa", marginTop: 0 }}>Your account details.</p>
 
         {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
-        {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
         {profile && (
           <>
             <DataView

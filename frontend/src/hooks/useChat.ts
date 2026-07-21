@@ -8,6 +8,7 @@ import {
   markAsRead,
 } from "../api/chat";
 import type { ChatMessage, UIChatMessage } from "../components/social/social.types";
+import { showToast } from "../lib/toast";
 
 export const TIME_PRESETS = [
   { label: "Blitz 3+2", initialTimeSecs: 180, incrementMs: 2000 },
@@ -24,7 +25,6 @@ export function useChat(
   onCancelInvite?: () => void,
 ) {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // afficher les messages de la discussion
   const [messages, setMessages] = useState<UIChatMessage[]>([]);
@@ -56,7 +56,6 @@ export function useChat(
 	// pour afficher les conversations
     async function loadConversation() {
       setLoading(true);
-      setError(null);
       try {
         const data = await getConversation(accessToken as string, selectedFriendId as number);
         const blockStatus = await getBlockStatus(accessToken as string, selectedFriendId as number);
@@ -80,7 +79,7 @@ export function useChat(
         }
       } catch (e) {
         if (!cancelled)
-          setError(e instanceof Error ? e.message : "Erreur chargement chat");
+          showToast(e instanceof Error ? e.message : "Error loading chat", "error");
       } finally {
         if (!cancelled)
           setLoading(false);
@@ -222,8 +221,6 @@ export function useChat(
 
   return {
     loading,
-    error,
-    setError,
     messages,
     isBlockedByMe,
     amIBlocked,

@@ -1,6 +1,7 @@
 import { useAuth } from "../../../context/AuthContext";
 import { useSocket } from "../../../context/SocketContext";
 import { useChat } from "../../../hooks/useChat";
+import { showToast } from "../../../lib/toast";
 
 import { ChatHeader } from "./ChatHeader";
 import { ChatMessageList } from "./ChatMessageList";
@@ -41,8 +42,6 @@ export function ChatSection({
 
   const {
     loading,
-    error,
-    setError,
     messages,
     isBlockedByMe,
     amIBlocked,
@@ -65,9 +64,10 @@ export function ChatSection({
   const handleBlockClick = async () => {
     try {
       await onBlockClick();
+      showToast("User blocked.", "success");
     }
     catch (e) {
-      setError(e instanceof Error ? e.message : "Erreur blocage");
+      showToast(e instanceof Error ? e.message : "Error block", "error");
     }
   };
 
@@ -75,9 +75,10 @@ export function ChatSection({
   const handleUnblockClick = async () => {
     try {
       await onUnblockClick();
+      showToast("User unblocked.", "success");
     }
     catch (e) {
-      setError(e instanceof Error ? e.message : "Erreur déblocage");
+      showToast(e instanceof Error ? e.message : "Error unblock", "error");
     }
   };
 
@@ -91,7 +92,6 @@ export function ChatSection({
         friendProfile={selectedFriend}
         selectedFriendId={selectedFriendId}
         isBlockedByMe={isBlockedByMe}
-        error={error}
         onBlock={handleBlockClick}
         onUnblock={handleUnblockClick}
       />
@@ -142,7 +142,7 @@ export function ChatSection({
             amIBlocked={amIBlocked}
             isFriendTyping={isFriendTyping}
             onSendMessage={onSendMessage}
-            onError={setError}
+            onError={(msg) => showToast(msg, "error")}
           />
 
         </>
