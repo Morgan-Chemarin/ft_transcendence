@@ -9,7 +9,20 @@ import {
 } from "../api/chat";
 import type { ChatMessage, UIChatMessage } from "../components/social/social.types";
 
-export function useChat(selectedFriendId: number | null, accessToken: string | null, socket: any) {
+export const TIME_PRESETS = [
+  { label: "Blitz 3+2", initialTimeSecs: 180, incrementMs: 2000 },
+  { label: "Rapide 5+0", initialTimeSecs: 300, incrementMs: 0 },
+  { label: "Classique 10+0", initialTimeSecs: 600, incrementMs: 0 },
+];
+
+export function useChat(
+  selectedFriendId: number | null,
+  accessToken: string | null,
+  socket: any,
+  invitingFriendId: number | null = null,
+  onInviteGame?: (friendId: number, initialTimeSecs: number, incrementMs: number) => void,
+  onCancelInvite?: () => void,
+) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,6 +33,12 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
   const [amIBlocked, setAmIBlocked] = useState(false);
 
   const [isFriendTyping, setIsFriendTyping] = useState(false);
+
+  
+  // Time control picker: preset index, or -1 pour une valeur custom
+  const [presetIndex, setPresetIndex] = useState(0);
+  const [customMinutes, setCustomMinutes] = useState(5);
+  const [customIncrement, setCustomIncrement] = useState(0);
 
   const toUIChatMessage = (dto: ChatMessage): UIChatMessage => ({
     ...dto,
@@ -174,6 +193,33 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
     setIsBlockedByMe(false);
   };
 
+  // proposition de partie : cadence choisie (preset ou custom)
+  const timeControl =
+    presetIndex >= 0
+      ? { initialTimeSecs: TIME_PRESETS[presetIndex].initialTimeSecs, incrementMs: TIME_PRESETS[presetIndex].incrementMs }
+      : { initialTimeSecs: customMinutes * 60, incrementMs: customIncrement * 1000 };
+
+  const isTimeControlValid =
+    Number.isInteger(timeControl.initialTimeSecs) &&
+    timeControl.initialTimeSecs >= 60 &&
+    timeControl.initialTimeSecs <= 3600 &&
+    Number.isInteger(timeControl.incrementMs) &&
+    timeControl.incrementMs >= 0 &&
+    timeControl.incrementMs <= 60000;
+  
+  const isInvitingSelectedFriend =
+    invitingFriendId !== null && invitingFriendId === selectedFriendId;
+
+  const handleGameButtonClick = () => {
+    if (!selectedFriendId) return;
+
+    if (isInvitingSelectedFriend) {
+      onCancelInvite?.();
+    } else {
+      onInviteGame?.(selectedFriendId, timeControl.initialTimeSecs, timeControl.incrementMs);
+    }
+  };
+
   return {
     loading,
     error,
@@ -184,6 +230,15 @@ export function useChat(selectedFriendId: number | null, accessToken: string | n
     isFriendTyping,
     onSendMessage,
     onBlockClick,
-    onUnblockClick
+    onUnblockClick,
+    presetIndex,
+    setPresetIndex,
+    customMinutes,
+    setCustomMinutes,
+    customIncrement,
+    setCustomIncrement,
+    isTimeControlValid,
+    isInvitingSelectedFriend,
+    handleGameButtonClick,
   };
 }
