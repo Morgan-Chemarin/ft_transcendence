@@ -48,8 +48,8 @@ export class GameService {
     else newBlackTime -= elapsedMs;
 
     if (isWhiteTurn && newWhiteTime <= 0) {
-      await this.prisma.game.update({
-        where: { id: gameId },
+      await this.prisma.game.updateMany({
+        where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
         data: { result: 'BLACK_WIN', whiteTimeMs: 0 },
       });
       await this.prisma.user.updateMany({
@@ -58,8 +58,8 @@ export class GameService {
       });
       return { status: 'timeout', winnerId: game.blackId };
     } else if (!isWhiteTurn && newBlackTime <= 0) {
-      await this.prisma.game.update({
-        where: { id: gameId },
+      await this.prisma.game.updateMany({
+        where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
         data: { result: 'WHITE_WIN', blackTimeMs: 0 },
       });
       await this.prisma.user.updateMany({
@@ -93,8 +93,8 @@ export class GameService {
     else if (response.status === 'stalemate' || response.status === 'draw')
       newResult = 'DRAW';
 
-    await this.prisma.game.update({
-      where: { id: gameId },
+    const updated = await this.prisma.game.updateMany({
+      where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
       data: {
         fen: { push: response.fen },
         moves: { push: response.uci },
@@ -105,6 +105,9 @@ export class GameService {
         activeColor: isWhiteTurn ? 'BLACK' : 'WHITE',
       },
     });
+
+    if (updated.count === 0)
+      throw new BadRequestException('Move rejected: game state changed');
 
     if (newResult !== 'ONGOING') {
       await this.prisma.user.updateMany({
