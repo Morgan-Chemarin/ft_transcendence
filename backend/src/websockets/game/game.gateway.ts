@@ -81,7 +81,10 @@ export class GameGateway {
           ? parseInt(data.gameId, 10)
           : data.gameId;
 
-      const response = await this.gameService.undoMove(gameId);
+      const response = await this.gameService.undoMove(
+        gameId,
+        client.data.user.id,
+      );
 
       this.server.to(`game_${gameId}`).emit('board_rewind', response);
     } catch (error) {
@@ -189,11 +192,24 @@ export class GameGateway {
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { gameId: number },
   ) {
-    const gameIdNum =
-      typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
-    const roomId = `game_${gameIdNum}`;
+    try {
+      const gameIdNum =
+        typeof data.gameId === 'string'
+          ? parseInt(data.gameId, 10)
+          : data.gameId;
+      await this.gameService.assertPlayerInOngoingGame(
+        gameIdNum,
+        client.data.user.id,
+      );
+      const roomId = `game_${gameIdNum}`;
 
-    client.to(roomId).emit('draw_offered', { fromUserId: client.data.user.id });
+      client
+        .to(roomId)
+        .emit('draw_offered', { fromUserId: client.data.user.id });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      client.emit('socket_error', message);
+    }
   }
 
   @SubscribeMessage('decline_draw')
@@ -201,10 +217,23 @@ export class GameGateway {
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { gameId: number },
   ) {
-    const gameIdNum =
-      typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
-    const roomId = `game_${gameIdNum}`;
+    try {
+      const gameIdNum =
+        typeof data.gameId === 'string'
+          ? parseInt(data.gameId, 10)
+          : data.gameId;
+      await this.gameService.assertPlayerInOngoingGame(
+        gameIdNum,
+        client.data.user.id,
+      );
+      const roomId = `game_${gameIdNum}`;
 
-    client.to(roomId).emit('draw_declined', { byUserId: client.data.user.id });
+      client
+        .to(roomId)
+        .emit('draw_declined', { byUserId: client.data.user.id });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      client.emit('socket_error', message);
+    }
   }
 }

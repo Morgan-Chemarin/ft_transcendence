@@ -1,9 +1,5 @@
 import { Logger } from '@nestjs/common';
-import {
-  WebSocketGateway,
-  WebSocketServer,
-  SubscribeMessage,
-} from '@nestjs/websockets';
+import { WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server } from 'socket.io';
 
 @WebSocketGateway({
@@ -22,7 +18,6 @@ export class FriendshipGateway {
 
   constructor() {}
 
-  @SubscribeMessage('friend_request:new')
   emitNewRequest(
     receiverId: number,
     payload: {
@@ -35,7 +30,6 @@ export class FriendshipGateway {
     this.server.to(`user_${receiverId}`).emit('friend_request:new', payload);
   }
 
-  @SubscribeMessage('friend_request:accepted')
   emitRequestAccepted(
     requesterId: number,
     payload: {
@@ -50,7 +44,6 @@ export class FriendshipGateway {
       .emit('friend_request:accepted', payload);
   }
 
-  @SubscribeMessage('friend_request:rejected')
   emitRequestRejected(
     requesterId: number,
     payload: {
@@ -65,7 +58,6 @@ export class FriendshipGateway {
       .emit('friend_request:rejected', payload);
   }
 
-  @SubscribeMessage('friend:removed')
   emitFriendRemoved(
     friendId: number,
     payload: {

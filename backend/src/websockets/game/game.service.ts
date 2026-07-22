@@ -1,8 +1,8 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { GameResult } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { FENToGameState, UCIToMove } from '../../validation-moove/utils';
-import { processMove, evaluateGameStatus } from '../../validation-moove/game-manager';
+import { FENToGameState, UCIToMove } from '../../validation-move/utils';
+import { processMove, evaluateGameStatus } from '../../validation-move/game-manager';
 
 @Injectable()
 export class GameService {
@@ -44,12 +44,13 @@ export class GameService {
     let newWhiteTime = game.whiteTimeMs;
     let newBlackTime = game.blackTimeMs;
 
-    if (isWhiteTurn) newWhiteTime -= elapsedMs;
+    if (isWhiteTurn)
+      newWhiteTime -= elapsedMs;
     else newBlackTime -= elapsedMs;
 
     if (isWhiteTurn && newWhiteTime <= 0) {
-      await this.prisma.game.update({
-        where: { id: gameId },
+      await this.prisma.game.updateMany({
+        where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
         data: { result: 'BLACK_WIN', whiteTimeMs: 0 },
       });
       await this.prisma.user.updateMany({
@@ -57,9 +58,10 @@ export class GameService {
         data: { activity: 'AVAILABLE' },
       });
       return { status: 'timeout', winnerId: game.blackId };
-    } else if (!isWhiteTurn && newBlackTime <= 0) {
-      await this.prisma.game.update({
-        where: { id: gameId },
+    }
+    else if (!isWhiteTurn && newBlackTime <= 0) {
+      await this.prisma.game.updateMany({
+        where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
         data: { result: 'WHITE_WIN', blackTimeMs: 0 },
       });
       await this.prisma.user.updateMany({
@@ -74,9 +76,8 @@ export class GameService {
     const moveAction = UCIToMove(uciMove);
     const response = processMove(gameState, moveAction, game.fen);
 
-    if (response.status === 'invalid') {
+    if (response.status === 'invalid')
       throw new BadRequestException('ilegal move');
-    }
 
     const incrementMS = game.incrementMs;
     if (game.moves.length >= 2)
@@ -93,8 +94,8 @@ export class GameService {
     else if (response.status === 'stalemate' || response.status === 'draw')
       newResult = 'DRAW';
 
-    await this.prisma.game.update({
-      where: { id: gameId },
+    const updated = await this.prisma.game.updateMany({
+      where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
       data: {
         fen: { push: response.fen },
         moves: { push: response.uci },
@@ -106,7 +107,11 @@ export class GameService {
       },
     });
 
-    if (newResult !== 'ONGOING') {
+    if (updated.count === 0)
+      throw new BadRequestException('Move rejected: game state changed');
+
+    if (newResult !== 'ONGOING')
+    {
       await this.prisma.user.updateMany({
         where: { id: { in: [game.whiteId, game.blackId] } },
         data: { activity: 'AVAILABLE' },
@@ -121,7 +126,8 @@ export class GameService {
 
   async claimTimeout(gameId: number, claimerId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
-    if (!game) throw new BadRequestException('Game not found');
+    if (!game)
+      throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
     if (claimerId !== game.whiteId && claimerId !== game.blackId)
@@ -162,7 +168,8 @@ export class GameService {
   async resignGame(gameId: number, resigningUserId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
 
-    if (!game) throw new BadRequestException('Game not found');
+    if (!game)
+      throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is already over');
 
@@ -190,7 +197,8 @@ export class GameService {
   async acceptDraw(gameId: number, acceptingUserId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
 
-    if (!game) throw new BadRequestException('Game not found');
+    if (!game)
+      throw new BadRequestException('Game not found');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is already over');
 
@@ -208,15 +216,27 @@ export class GameService {
     return { success: true };
   }
 
+  async assertPlayerInOngoingGame(gameId: number, userId: number) {
+    const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+    if (!game)
+      throw new BadRequestException('Game not found');
+    if (game.result !== 'ONGOING')
+      throw new BadRequestException('Game is already over');
+    if (userId !== game.whiteId && userId !== game.blackId)
+      throw new BadRequestException('You are not a player in this game');
+  }
+
   // Takeback (bot games only): pop the last (player, bot) pair of plies and
   // rewind the board to the previous position. The backend stays the arbiter.
-  async undoMove(gameId: number) {
+  async undoMove(gameId: number, playerId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
 
     if (!game) throw new BadRequestException('Game not found');
     // Takeback is a single-player convenience: only for bot games.
     if (game.whiteId !== game.blackId)
       throw new BadRequestException('Takeback is only available against the bot');
+    if (playerId !== game.whiteId)
+      throw new BadRequestException('You are not a player in this game');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
     // Need the initial FEN + at least 2 plies to take back a (player, bot) pair.
