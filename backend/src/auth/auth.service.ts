@@ -161,7 +161,11 @@ export class AuthService {
       throw new UnauthorizedException('Invalid ids');
     }
 
-    const tokens = await this.generateTokens(user.id, user.email || '', user.username);
+    const tokens = await this.generateTokens(
+      user.id,
+      user.email || '',
+      user.username,
+    );
 
     /* Save the hashed refresh token. This allows us to revoke individual sessions. */
     await this.saveRefreshToken(user.id, tokens.refreshToken);
@@ -180,6 +184,12 @@ export class AuthService {
   // -- REQUEST PASSWORD RESET --
   async requestPasswordReset(email: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
+
+    if (!user?.passwordHash) {
+      throw new UnauthorizedException(
+        'Password reset is not available for OAuth accounts.',
+      );
+    }
 
     if (user && user.email) {
       // Delete all old tokens to be sure the used one is the latest
@@ -305,7 +315,11 @@ export class AuthService {
 
       if (!user) throw new UnauthorizedException('User not found');
 
-      const tokens = await this.generateTokens(user.id, user.email || '', user.username);
+      const tokens = await this.generateTokens(
+        user.id,
+        user.email || '',
+        user.username,
+      );
       await this.saveRefreshToken(user.id, tokens.refreshToken);
 
       this.logger.log(
@@ -413,7 +427,11 @@ export class AuthService {
   // -- GENERATE TOKENS --
   /* 'private' - This method can only be called from within this class.
   It's an internal helper, not part of the public API. */
-  private async generateTokens(userId: number, email: string, username: string) {
+  private async generateTokens(
+    userId: number,
+    email: string,
+    username: string,
+  ) {
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
         { sub: userId, email, username },
