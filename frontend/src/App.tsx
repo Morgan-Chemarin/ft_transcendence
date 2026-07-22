@@ -23,7 +23,7 @@ import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
 import { Footer } from "./components/Footer";
 import { SocialModule } from "./components/social/SocialModule";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ReplayPage } from "./pages/ReplayPage";
 import { useSocket } from "./context/SocketContext";
 import { showToast } from "./lib/toast";
@@ -45,51 +45,12 @@ function KeyedGamePage({ onBack }: { onBack: () => void }) {
   return <GamePage key={gameId ?? "bot"} onBack={onBack} />;
 }
 
+// The app-level bootstrap in AuthProvider (gated on `initializing` in App)
+// already resolves `authed` before any route renders, so this only needs to
+// read the result — re-checking here would fire a second, redundant
+// /auth/refresh call (and a second 401 in the console) for logged-out users.
 function PrivateRoute({ children }: { children: React.ReactNode }) {
-  const { authed, refreshSession } = useAuth();
-  const [checking, setChecking] = useState(!authed);
-  const [checkedOnce, setCheckedOnce] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (authed) {
-      setChecking(false);
-      setCheckedOnce(true);
-      return;
-    }
-
-    if (checkedOnce) {
-      setChecking(false);
-      return;
-    }
-
-    (async () => {
-      setChecking(true);
-      try {
-        await refreshSession();
-      } catch {
-      } finally {
-        if (!cancelled) {
-          setChecking(false);
-          setCheckedOnce(true);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authed, checkedOnce, refreshSession]);
-
-  if (checking || !checkedOnce) {
-    return (
-      <div className="flex flex-1 items-center justify-center bg-tavern-bg text-tavern-cream">
-        Loading...
-      </div>
-    );
-  }
-
+  const { authed } = useAuth();
   return authed ? <>{children}</> : <Navigate to="/" replace />;
 }
 
@@ -124,6 +85,7 @@ export function App(): JSX.Element {
     logout,
     login: setAuthUser,
     refreshSession,
+    initializing,
   } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -183,6 +145,14 @@ export function App(): JSX.Element {
       navigate("/", { replace: true });
     }
   };
+
+  if (initializing) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-900 text-white">
+        Loading...
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen flex flex-col">
