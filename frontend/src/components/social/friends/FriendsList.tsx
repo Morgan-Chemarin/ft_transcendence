@@ -3,7 +3,6 @@ import type { Friend } from "../../../api/friends";
 type FriendsListProps = {
   friends: Friend[];
   loading?: boolean;
-  error?: string | null;
 
   onOpenChat?: (friend: { id: number; username: string; avatarUrl: string | null; status: "ONLINE" | "OFFLINE" }) => void;
   onRemove?: (friendId: number) => void;
@@ -12,20 +11,15 @@ type FriendsListProps = {
 export function FriendsList({
   friends,
   loading = false,
-  error = null,
   onOpenChat,
   onRemove,
 }: FriendsListProps): JSX.Element {
   if (loading) {
-    return <p className="text-gray-400">Chargement...</p>;
-  }
-
-  if (error) {
-    return <p className="text-red-400">{error}</p>;
+    return <p className="text-tavern-gold-light">Loading...</p>;
   }
 
   if (friends.length === 0) {
-    return <p className="text-gray-400">Aucun ami pour le moment.</p>;
+    return <p className="text-tavern-gold-light">No friends for the moment.</p>;
   }
 
   return (
@@ -36,11 +30,11 @@ export function FriendsList({
           return (
             <li
               key={friend.id}
-              className="flex items-center justify-between rounded-lg bg-white/5 px-4 py-3"
+              className="flex items-center justify-between rounded-lg bg-tavern-ink/40 px-4 py-3"
             >
               <div className="flex flex-col">
                 <span>{friend.username}</span>
-                <span className="text-sm text-gray-400">
+                <span className="text-sm text-tavern-gold-light">
                   {friend.status ?? "OFFLINE"}
                 </span>
               </div>
@@ -49,13 +43,13 @@ export function FriendsList({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => onOpenChat?.({ 
-                    id: friend.id, 
-                    username: friend.username, 
+                  onClick={() => onOpenChat?.({
+                    id: friend.id,
+                    username: friend.username,
                     avatarUrl: friend.avatarUrl,
                     status: friend.status
                   })}
-                  className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+                  className="rounded-md bg-tavern-ink/60 px-3 py-1.5 text-sm font-medium text-tavern-cream hover:bg-tavern-ink"
                 >
                   Chat
                 </button>
@@ -65,9 +59,9 @@ export function FriendsList({
                   type="button"
                   disabled={loading}
                   onClick={() => onRemove?.(friend.id)}
-                  className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400"
+                  className="rounded-md bg-tavern-danger px-3 py-1.5 text-sm font-medium text-tavern-cream hover:bg-tavern-danger-light"
                 >
-                  Supprimer
+                  Delete
                 </button>
               </div>
             </li>
