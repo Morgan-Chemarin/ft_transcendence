@@ -24,10 +24,44 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @Controller('auth')
 export class AuthController {
+  /* Non-httpOnly companion cookie: lets the frontend know a session *might*
+     exist (same lifetime as the refresh token) without ever exposing the
+     refresh token itself, so it can skip calling /auth/refresh when there is
+     clearly nothing to refresh (never logged in, or past the 7-day expiry). */
+  private static readonly SESSION_HINT_COOKIE = 'hasSession';
+
   constructor(
     private authService: AuthService,
     private configService: ConfigService,
   ) {}
+
+  private setSessionCookies(
+    res: Response,
+    refreshToken: string,
+    sameSite: 'strict' | 'lax' = 'strict',
+  ) {
+    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
+    const maxAge = (duration as number) * 24 * 60 * 60 * 1000;
+    const secure = process.env.NODE_ENV === 'production';
+
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      sameSite,
+      secure,
+      maxAge,
+    });
+    res.cookie(AuthController.SESSION_HINT_COOKIE, '1', {
+      httpOnly: false,
+      sameSite,
+      secure,
+      maxAge,
+    });
+  }
+
+  private clearSessionCookies(res: Response) {
+    res.clearCookie('refreshToken');
+    res.clearCookie(AuthController.SESSION_HINT_COOKIE);
+  }
 
   @Get('me')
   async me(@Req() req: Request) {
@@ -73,16 +107,7 @@ export class AuthController {
     /* Authenticate and get both tokens (Access for Auth, Refresh for persistence) */
     const result = await this.authService.login(dto);
 
-    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
-    /* The refresh token is stored in a cookie. */
-    /* httpOnly: true -> Prevents JS from reading this cookie, blocking XSS based attacks. */
-    /* sameSite: 'strict' -> Ensures the cookie is only sent for requests to our domain, blocking CSRF. */
-    res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      sameSite: 'strict',
-      secure: process.env.NODE_ENV === 'production', // HTTPS only in prod
-      maxAge: (duration as number) * 24 * 60 * 60 * 1000,
-    });
+    this.setSessionCookies(res, result.refreshToken);
 
     /* Extract refreshToken from datas to keep client-side unaware */
     const { refreshToken, ...publicData } = result;
@@ -107,18 +132,12 @@ export class AuthController {
     /* The service verifies the token, rotates it for security, abd returns new tokens */
     try {
       const tokens = await this.authService.refreshToken(refreshToken);
-      const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
 
-      /* Update cookie with the new refresh token */
-      res.cookie('refreshToken', tokens.refreshToken, {
-        httpOnly: true,
-        sameSite: 'strict',
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: (duration as number) * 24 * 60 * 60 * 1000,
-      });
+      /* Update cookies with the new refresh token */
+      this.setSessionCookies(res, tokens.refreshToken);
       return { accessToken: tokens.accessToken };
     } catch (error) {
-      res.clearCookie('refreshToken');
+      this.clearSessionCookies(res);
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
   }
@@ -140,13 +159,7 @@ export class AuthController {
       user.username,
     );
 
-    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: (duration as number) * 24 * 60 * 60 * 1000,
-    });
+    this.setSessionCookies(res, tokens.refreshToken, 'lax');
 
     const rawUrl =
       this.configService.get<string>('FRONTEND_URL') || 'localhost:5173';
@@ -164,7 +177,7 @@ export class AuthController {
       await this.authService.logoutDevice(refreshToken);
     }
 
-    res.clearCookie('refreshToken');
+    this.clearSessionCookies(res);
     return { message: `See you soon !` };
   }
 
@@ -180,7 +193,7 @@ export class AuthController {
 
     await this.authService.logoutAll(req.user.id);
 
-    res.clearCookie('refreshToken');
+    this.clearSessionCookies(res);
     return { message: `Logged out from all devices, ${req.user.username}!` };
   }
 }

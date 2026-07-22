@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConnectionGateway } from './connection/connection.gateway';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PresenceService } from './connection/presence.service';
+import { ConnectionService } from './connection/connection.service';
 import { GameGateway } from './game/game.gateway';
 import { GameService } from './game/game.service';
 import { FriendshipGateway } from './friendship/friendship.gateway';
@@ -19,7 +20,7 @@ import { UserGateway } from './user/user.gateway';
 @Module({
   imports: [PrismaModule, JwtModule.register({})],
   controllers: [ReplayController],
-  providers: [ConnectionGateway, PresenceService, GameGateway, GameService, FriendshipGateway, InvitationGateway, InvitationService, ReplayService, UtilsGateway, UtilsService, BotGateway, BotService, UserGateway],
+  providers: [ConnectionGateway, ConnectionService, PresenceService, GameGateway, GameService, FriendshipGateway, InvitationGateway, InvitationService, ReplayService, UtilsGateway, UtilsService, BotGateway, BotService, UserGateway],
   exports: [PresenceService, GameService, InvitationService, ReplayService, UtilsService, BotService, FriendshipGateway, UserGateway],
 })
 export class WebsocketsModule {}
