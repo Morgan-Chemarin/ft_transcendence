@@ -35,13 +35,13 @@ export class BotService {
 	}
 
 	// A bot game is identified by both sides being the same user.
-	async deleteBotGame(gameId: number) {
+	async deleteBotGame(gameId: number, userId: number) {
 		const game = await this.prisma.game.findUnique({
 			where: { id: gameId },
 			select: { whiteId: true, blackId: true },
 		});
 
-		if (!game || game.whiteId !== game.blackId) {
+		if (!game || game.whiteId !== game.blackId || game.whiteId !== userId) {
 			return false;
 		}
 

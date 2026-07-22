@@ -50,7 +50,7 @@ export class BotGateway {
 	) {
 		const gameId =
 			typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
-		await this.botService.deleteBotGame(gameId);
+		await this.botService.deleteBotGame(gameId, Number(client.data.user.id));
 		client.leave(`game_${gameId}`);
 	}
 }

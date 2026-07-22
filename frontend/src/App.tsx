@@ -8,25 +8,25 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
-import { useToast } from "./lib/toast";
 import { HomePage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/auth/LoginPage";
 import { RegisterPage } from "./pages/auth/RegisterPage";
 import { GamePage } from "./pages/GamePage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { UserProfilePage } from "./pages/UserProfilePage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
-import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { PrivacyPage } from "./pages/legal/PrivacyPage";
 import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
 import { Footer } from "./components/Footer";
 import { SocialModule } from "./components/social/SocialModule";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ReplayPage } from "./pages/ReplayPage";
 import { useSocket } from "./context/SocketContext";
+import { showToast } from "./lib/toast";
 
 function PublicRoute({
   authed,
@@ -45,51 +45,12 @@ function KeyedGamePage({ onBack }: { onBack: () => void }) {
   return <GamePage key={gameId ?? "bot"} onBack={onBack} />;
 }
 
+// The app-level bootstrap in AuthProvider (gated on `initializing` in App)
+// already resolves `authed` before any route renders, so this only needs to
+// read the result — re-checking here would fire a second, redundant
+// /auth/refresh call (and a second 401 in the console) for logged-out users.
 function PrivateRoute({ children }: { children: React.ReactNode }) {
-  const { authed, refreshSession } = useAuth();
-  const [checking, setChecking] = useState(!authed);
-  const [checkedOnce, setCheckedOnce] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (authed) {
-      setChecking(false);
-      setCheckedOnce(true);
-      return;
-    }
-
-    if (checkedOnce) {
-      setChecking(false);
-      return;
-    }
-
-    (async () => {
-      setChecking(true);
-      try {
-        await refreshSession();
-      } catch {
-      } finally {
-        if (!cancelled) {
-          setChecking(false);
-          setCheckedOnce(true);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authed, checkedOnce, refreshSession]);
-
-  if (checking || !checkedOnce) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-slate-900 text-white">
-        Chargement...
-      </div>
-    );
-  }
-
+  const { authed } = useAuth();
   return authed ? <>{children}</> : <Navigate to="/" replace />;
 }
 
@@ -100,16 +61,16 @@ function PrivateLayout({
   children,
 }: {
   username: string | null;
-  userId: string | null;
+  userId: number | null;
   onLogout: () => Promise<void> | void;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen flex-col text-white">
+    <div className="flex flex-1 flex-col text-tavern-cream">
       <NavBar username={username} userId={userId} onLogout={onLogout} />
 
-      <div className="relative flex flex-1 overflow-hidden">
-        <main className="flex-1 overflow-auto p-4">{children}</main>
+      <div className="relative flex flex-1">
+        <main className="flex-1 p-4">{children}</main>
 
         <SocialModule />
       </div>
@@ -124,6 +85,7 @@ export function App(): JSX.Element {
     logout,
     login: setAuthUser,
     refreshSession,
+    initializing,
   } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -131,8 +93,6 @@ export function App(): JSX.Element {
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
   const { socket } = useSocket();
-
-  const { showToast } = useToast();
 
   /*
     A player who dropped out of an ongoing game is sent back to its board on
@@ -157,7 +117,7 @@ export function App(): JSX.Element {
     if (!socket) return;
 
     const handleSocketError = (errorMessage: string) => {
-      showToast(errorMessage);
+      showToast(errorMessage, "error");
     };
 
     socket.on("socket_error", handleSocketError);
@@ -186,9 +146,17 @@ export function App(): JSX.Element {
     }
   };
 
+  if (initializing) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-900 text-white">
+        Loading...
+      </div>
+    );
+  }
+
   return (
-    <div className="relative min-h-screen">
-      <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-primary">
+    <div className="relative min-h-screen flex flex-col">
+      <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-tavern-bg">
         <img
           src="/PAWN.png"
           alt=""
@@ -325,7 +293,7 @@ export function App(): JSX.Element {
         />
 
         <Route
-          path="/bot-training"
+          path="/profile/:username"
           element={
             <PrivateRoute>
               <PrivateLayout
@@ -333,12 +301,12 @@ export function App(): JSX.Element {
                 userId={user?.id ?? null}
                 onLogout={handleLogout}
               >
-                <BotTrainingPage />
+                <UserProfilePage />
               </PrivateLayout>
             </PrivateRoute>
           }
         />
-
+        
         <Route
           path="/game/:gameId/replay"
           element={
@@ -353,6 +321,9 @@ export function App(): JSX.Element {
             </PrivateRoute>
           }
         />
+
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

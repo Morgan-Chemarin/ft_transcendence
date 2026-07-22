@@ -283,7 +283,10 @@ function isPromotionValid(gameState: GameState, move: MoveAction): boolean {
 	const piece = gameState.board[move.from.row][move.from.col]!;
 	const isPawn = piece.type === PieceType.PAWN;
 	const isPromotionRank = (piece.color === Color.WHITE && move.to.row === 0) || (piece.color === Color.BLACK && move.to.row === 7);
+	const allowedPromotions = [PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT];
 
+	if (move.promotion && !allowedPromotions.includes(move.promotion))
+		return false;
 	if (isPawn && isPromotionRank && !move.promotion)
 		return false;
 	if ((!isPawn || !isPromotionRank) && move.promotion)

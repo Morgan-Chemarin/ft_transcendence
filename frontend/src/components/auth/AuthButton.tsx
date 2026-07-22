@@ -13,8 +13,8 @@ export function AuthButton({
   const base = "w-full rounded-md px-4 py-2 font-semibold transition disabled:opacity-60";
   const styles =
     variant === "primary"
-      ? "border-2 border-primary-foreground bg-secondary text-white hover:bg-primary-foreground hover:text-primary"
-      : "bg-transparent text-primary-foreground";
+      ? "border-2 border-tavern-gold bg-tavern-ink text-tavern-cream hover:bg-tavern-gold hover:text-tavern-black"
+      : "bg-transparent text-tavern-gold";
 
   return <button className={cn(base, styles, className)} {...props} />;
 }

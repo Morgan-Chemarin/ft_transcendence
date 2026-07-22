@@ -4,6 +4,7 @@ import { register } from "../../api/auth";
 import { AuthLayout } from "../../components/layout/AuthLayout";
 import { AuthButton } from "../../components/auth/AuthButton";
 import { AuthInput } from "../../components/auth/AuthInput";
+import { showToast } from "../../lib/toast";
 
 interface RegisterPageProps {
   onRegistered: () => void;
@@ -17,18 +18,17 @@ export function RegisterPage({
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       await register(username, email, password);
+      showToast("Account created. Please verify your email.", "success");
       onRegistered();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Echec de l'inscription");
+      showToast(err instanceof Error ? err.message : "Registration failed", "error");
     } finally {
       setLoading(false);
     }
@@ -36,8 +36,8 @@ export function RegisterPage({
 
   return (
     <AuthLayout
-      title="Inscription"
-      subtitle="inscrit-toi pour pouvoir jouer."
+      title="Sign-up"
+      subtitle="Sign-up to play."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <AuthInput
@@ -70,19 +70,13 @@ export function RegisterPage({
           required
         />
 
-      {error ? (
-          <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-            {error}
-          </p>
-        ) : null}
-
         <AuthButton type="submit" disabled={loading}>
-          {loading ? "Inscription..." : "S'inscrire"}
+          {loading ? "Registration..." : "Sign-up"}
         </AuthButton>
 
         <div className="flex flex-wrap justify-center items-center justify-between text-sm">
-          <button type="button" onClick={onGoToLogin} className="text-secondary-foreground hover:text-white p-4">
-            Déjà un compte ? Se connecter
+          <button type="button" onClick={onGoToLogin} className="text-tavern-gold-light hover:text-tavern-cream p-4">
+            Already have an account ? Log-in
           </button>
         </div>
       </form>
