@@ -14,7 +14,7 @@ function TavernButton({
   return (
     <button
       {...rest}
-      className={`cursor-pointer rounded-md border border-[#2a1a0c] text-[#f4e7c9] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed ${className ?? ""}`}
+      className={`cursor-pointer rounded-md border border-tavern-edge text-tavern-cream transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed ${className ?? ""}`}
       style={{
         fontFamily: "'Grenze Gotisch', serif",
         fontWeight: 600,
@@ -137,7 +137,7 @@ export const ReplayPage = () => {
   const lastMove = () => setCurrentMoveIndex(maxIndex);
 
   return (
-    <div className="h-screen bg-[#1a1a1a] text-white flex flex-col items-center p-5">
+    <div className="h-screen bg-tavern-bg text-tavern-cream flex flex-col items-center p-5">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600&family=Grenze+Gotisch:wght@400;600;700&family=Roboto:wght@400;500&display=swap');
         @keyframes cm-rise {
@@ -150,10 +150,10 @@ export const ReplayPage = () => {
           ← Back
         </TavernButton>
         <div className="text-center" style={{ fontFamily: "'Grenze Gotisch', serif" }}>
-          <h2 className="text-lg sm:text-2xl font-bold text-[#e2d0a4]" style={{ letterSpacing: "0.03em" }}>
+          <h2 className="text-lg sm:text-2xl font-bold text-parchment" style={{ letterSpacing: "0.03em" }}>
             {replayData ? `${replayData.whiteUsername} vs ${replayData.blackUsername}` : "Replay"}
           </h2>
-          <span className="text-xs sm:text-sm text-[#c9a84c]/70">
+          <span className="text-xs sm:text-sm text-tavern-gold/70">
             {replayData ? `Result: ${replayData.result}` : "Loading…"}
           </span>
         </div>
@@ -164,7 +164,7 @@ export const ReplayPage = () => {
         <canvas ref={canvasRef} className="w-full h-full block touch-none" />
         {!replayData && !replayError && (
           <div
-            className="absolute inset-0 flex items-center justify-center bg-black/60 text-[#d4b483]"
+            className="absolute inset-0 flex items-center justify-center bg-tavern-black/60 text-tavern-gold-light"
             style={{ fontFamily: "'Grenze Gotisch', serif", fontWeight: 600 }}
           >
             Loading archive...
@@ -180,7 +180,7 @@ export const ReplayPage = () => {
             }}
           >
             <div
-              className="flex flex-col items-center gap-5 max-w-md rounded-xl border-4 border-[#3d2b18] px-10 py-8"
+              className="flex flex-col items-center gap-5 max-w-md rounded-xl border-4 border-tavern-ink px-10 py-8"
               style={{
                 fontFamily: "'Grenze Gotisch', serif",
                 background:
@@ -191,18 +191,18 @@ export const ReplayPage = () => {
               }}
             >
               <div className="flex items-center gap-3">
-                <span className="text-[22px] text-[#c9a84c]">⚜</span>
+                <span className="text-[22px] text-tavern-gold">⚜</span>
                 <h3
-                  className="text-[28px] leading-none text-[#d4b483]"
+                  className="text-[28px] leading-none text-tavern-gold-light"
                   style={{ fontWeight: 700, textShadow: "0 1px 0 rgba(0,0,0,0.5)" }}
                 >
                   Replay unavailable
                 </h3>
-                <span className="text-[22px] text-[#c9a84c]">⚜</span>
+                <span className="text-[22px] text-tavern-gold">⚜</span>
               </div>
-              <div className="h-px w-40 bg-[#c9a84c]/30" />
+              <div className="h-px w-40 bg-tavern-gold/30" />
               <p
-                className="text-[15px] text-[#d4b483]/70"
+                className="text-[15px] text-tavern-gold-light/70"
                 style={{ fontFamily: "'Exo 2', sans-serif" }}
               >
                 {replayError}
@@ -227,7 +227,7 @@ export const ReplayPage = () => {
         </TavernButton>
 
         <div
-          className={`absolute bottom-1 sm:bottom-2 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center rounded-lg border-2 border-[#3d2b18] ${fade}`}
+          className={`absolute bottom-1 sm:bottom-2 left-1/2 -translate-x-1/2 z-30 flex items-center justify-center rounded-lg border-2 border-tavern-ink ${fade}`}
           style={{
             background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
             boxShadow:
@@ -244,7 +244,7 @@ export const ReplayPage = () => {
           </TavernButton>
 
           <span
-            className="text-center text-[#e2d0a4] tabular-nums"
+            className="text-center text-parchment tabular-nums"
             style={{ fontFamily: "'Grenze Gotisch', serif", fontWeight: 700,
               fontSize: "clamp(11px, 3vmin, 17px)", minWidth: "clamp(40px, 11vmin, 64px)",
             }}

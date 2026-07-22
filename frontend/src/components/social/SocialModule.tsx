@@ -5,12 +5,11 @@ import { ChatSection } from "./chat/ChatSection";
 import { FriendSection } from "./friends/FriendSection";
 
 import type { GameInvitation, SocialTab } from "./social.types";
-import { useToast } from "../../lib/toast";
+import { showToast } from "../../lib/toast";
 
 export function SocialModule(): JSX.Element {
   const { socket } = useSocket();
   const navigate = useNavigate();
-  const { showToast } = useToast();
 
   const [incomingGameInvite, setIncomingGameInvite] = useState<GameInvitation | null>(null);
   const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
@@ -73,6 +72,7 @@ export function SocialModule(): JSX.Element {
     const handleInviteSent = (data: { gameId: number }) => {
       setPendingGameId(data.gameId);
       setGameActionPending(false);
+      showToast("Invitation sent.", "success");
     };
 
     const handleInvitationPending = (data: { gameId: number; opponentId: number }) => {
@@ -140,9 +140,7 @@ export function SocialModule(): JSX.Element {
       );
     };
 
-    const handleSocketError = (errorMessage: string) => {
-      showToast(errorMessage); 
-  
+    const handleSocketError = () => {
       setInvitingFriendId(null);
       setPendingGameId(null);
       setGameActionPending(false);
@@ -187,8 +185,8 @@ export function SocialModule(): JSX.Element {
   const tabClass = (tab: SocialTab) =>
     "px-3 py-1.5 rounded-lg text-sm font-medium border " +
     (activeTab === tab
-      ? "bg-indigo-600 text-white border-indigo-500"
-      : "bg-white/5 text-gray-300 border-white/10 hover:bg-white/10");
+      ? "bg-tavern-gold text-tavern-black border-tavern-gold"
+      : "bg-tavern-ink/40 text-tavern-gold-light border-tavern-divider/40 hover:bg-tavern-ink/70");
 
   return (
     <>
@@ -197,7 +195,7 @@ export function SocialModule(): JSX.Element {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={
-          "fixed z-[600] bg-slate-800 border border-white/20 text-sm font-semibold text-white shadow-lg hover:bg-indigo-600 " +
+          "fixed z-[600] bg-tavern-ink border border-tavern-gold/40 text-sm font-semibold text-tavern-cream shadow-lg hover:bg-tavern-brown " +
           "bottom-4 right-4 rounded-xl px-4 py-3 " +
           "md:bottom-auto md:top-1/2 md:right-0 md:-translate-y-1/2 md:rounded-l-xl md:rounded-r-none md:border-r-0 md:px-3 md:py-4 "
         }
@@ -207,9 +205,9 @@ export function SocialModule(): JSX.Element {
 
       <aside
         className={
-          "bg-primary shadow-2xl transition-transform duration-300 " +
-          "fixed z-[60] inset-0 h-dvh w-screen border-0 " +
-          "md:absolute md:z-[40] md:inset-y-0 md:left-auto md:right-0 md:w-96 md:h-full md:border-l md:border-slate-800 " +
+          "bg-tavern-bg shadow-2xl transition-transform duration-300 " +
+          "fixed z-[60000] inset-0 h-dvh w-screen border-0 " +
+          "md:z-[40] md:inset-y-0 md:left-auto md:right-0 md:w-96 md:h-dvh md:border-l md:border-tavern-divider/40 " +
           (isOpen ? "translate-x-0" : "translate-x-full")
         }
       >
@@ -220,7 +218,7 @@ export function SocialModule(): JSX.Element {
           {/* pour changer d'onglet */}
           <div className="flex gap-2 justify-center mb-4">
             <button type="button" className={tabClass("friends")} onClick={() => setActiveTab("friends")}>
-              Amis
+              Friends
             </button>
             <button type="button" className={tabClass("chats")} onClick={() => setActiveTab("chats")}>
               Chats

@@ -13,8 +13,8 @@ export function Button({
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
   const base = "rounded-xl px-6 py-3 font-semibold transition";
   const variants: Record<ButtonVariant, string> = {
-    primary: "border-2 border-primary-foreground bg-secondary text-white hover:bg-primary-foreground hover:text-primary",
-    ghost: "bg-transparent text-primary-foreground",
+    primary: "border-2 border-tavern-gold bg-tavern-ink text-tavern-cream hover:bg-tavern-gold hover:text-tavern-black",
+    ghost: "bg-transparent text-tavern-gold",
   };
   return (
     <button className={cn(base, variants[variant], className)} {...rest}>

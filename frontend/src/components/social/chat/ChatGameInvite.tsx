@@ -16,8 +16,8 @@ export function ChatGameInvite({ invitation, gameActionPending, onAccept, onDecl
       : null;
 
   return (
-    <div className="mt-4 rounded-lg border border-emerald-400/40 bg-emerald-500/10 p-3">
-      <p className="text-sm text-emerald-100">
+    <div className="mt-4 rounded-lg border border-tavern-success/40 bg-tavern-success/10 p-3">
+      <p className="text-sm text-tavern-success-light">
         <span className="font-semibold">{invitation.fromUsername}</span> invites you to a game
         {timeControl ? ` (${timeControl})` : ""}.
       </p>
@@ -26,7 +26,7 @@ export function ChatGameInvite({ invitation, gameActionPending, onAccept, onDecl
           type="button"
           disabled={gameActionPending}
           onClick={onAccept}
-          className="rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-emerald-500/40"
+          className="rounded-md bg-tavern-success px-3 py-1.5 text-sm font-medium text-tavern-cream hover:brightness-110 disabled:cursor-not-allowed disabled:bg-tavern-success/40"
         >
           {gameActionPending ? "Connecting..." : "Accept"}
         </button>
@@ -34,7 +34,7 @@ export function ChatGameInvite({ invitation, gameActionPending, onAccept, onDecl
           type="button"
           disabled={gameActionPending}
           onClick={onDecline}
-          className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-400 disabled:cursor-not-allowed disabled:bg-red-500/40"
+          className="rounded-md bg-tavern-danger px-3 py-1.5 text-sm font-medium text-tavern-cream hover:bg-tavern-danger-light disabled:cursor-not-allowed disabled:bg-tavern-danger/40"
         >
           Decline
         </button>
