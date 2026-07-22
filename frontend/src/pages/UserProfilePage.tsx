@@ -3,15 +3,8 @@ import { useParams } from "react-router-dom";
 import { getUserProfile } from "../api/profile";
 import type { PublicProfile } from "../api/profile";
 import { useAuth } from "../context/AuthContext";
-import {
-  MatchHistory,
-  Row,
-  dlStyle,
-  fmtDate,
-  pageStyle,
-  sectionStyle,
-  subTitleStyle,
-} from "./ProfilePage";
+import { MatchHistory } from "../components/profil/MatchHistory";
+import { Row } from "../components/profil/DataView";
 
 // Public profile page — read-only view of another user's account (avatar,
 // username, member since, match history). No email, no editing.
@@ -51,39 +44,25 @@ export function UserProfilePage(): JSX.Element {
   }, [username, accessToken]);
 
   return (
-    <div style={pageStyle}>
-      <h1 style={{ margin: 0 }}>Profile</h1>
+    <div className="min-h-full flex flex-col items-center gap-4 px-4 sm:px-6 pt-6 md:pt-12 pb-10">
+      <h1 className="text-3xl md:text-4xl font-bold text-center">Profile</h1>
 
-      <section style={sectionStyle}>
-        {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
-        {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
+      <section className="w-full max-w-2xl rounded-xl border border-tavern-divider/40 bg-tavern-ink/40 p-5">
+        {loading && <p className="text-tavern-gold-light">Loading...</p>}
+        {error && <p className="text-tavern-danger-light">{error}</p>}
         {profile && (
           <>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 16,
-                marginBottom: 12,
-              }}
-            >
+            <div className="mb-3 flex items-center gap-4">
               <img
                 src={`/users/${profile.id}/avatar`}
                 alt="Profile avatar"
-                style={{
-                  width: 72,
-                  height: 72,
-                  borderRadius: "50%",
-                  objectFit: "cover",
-                  border: "1px solid #444",
-                  background: "#111",
-                }}
+                className="h-[72px] w-[72px] rounded-full border border-tavern-divider/40 bg-tavern-bg object-cover"
               />
-              <div style={{ fontWeight: 700 }}>{profile.username}</div>
+              <div className="font-bold text-tavern-cream">{profile.username}</div>
             </div>
 
-            <h3 style={subTitleStyle}>Identity</h3>
-            <dl style={dlStyle}>
+            <h3 className="mt-4 mb-2 text-[15px] text-tavern-gold-light">Identity</h3>
+            <dl className="m-0 flex flex-col gap-1.5">
               <Row label="Username" value={profile.username} />
               <Row label="Member since" value={fmtDate(profile.createdAt)} />
             </dl>

@@ -336,22 +336,7 @@ export function App(): JSX.Element {
             </PrivateRoute>
           }
         />
-
-        <Route
-          path="/bot-training"
-          element={
-            <PrivateRoute>
-              <PrivateLayout
-                username={user?.username ?? null}
-                userId={user?.id ?? null}
-                onLogout={handleLogout}
-              >
-                <BotTrainingPage />
-              </PrivateLayout>
-            </PrivateRoute>
-          }
-        />
-
+        
         <Route
           path="/game/:gameId/replay"
           element={
