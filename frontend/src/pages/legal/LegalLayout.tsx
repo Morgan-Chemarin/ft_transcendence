@@ -25,7 +25,7 @@ export function LegalLayout({
     }
   };
   return (
-    <div className="flex min-h-screen flex-col text-tavern-gold-light">
+    <div className="flex flex-1 flex-col text-tavern-gold-light">
 
       {authed ? (
         <NavBar

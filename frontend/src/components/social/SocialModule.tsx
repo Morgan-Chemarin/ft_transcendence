@@ -206,8 +206,8 @@ export function SocialModule(): JSX.Element {
       <aside
         className={
           "bg-tavern-bg shadow-2xl transition-transform duration-300 " +
-          "fixed z-[60] inset-0 h-dvh w-screen border-0 " +
-          "md:absolute md:z-[40] md:inset-y-0 md:left-auto md:right-0 md:w-96 md:h-full md:border-l md:border-tavern-divider/40 " +
+          "fixed z-[60000] inset-0 h-dvh w-screen border-0 " +
+          "md:z-[40] md:inset-y-0 md:left-auto md:right-0 md:w-96 md:h-dvh md:border-l md:border-tavern-divider/40 " +
           (isOpen ? "translate-x-0" : "translate-x-full")
         }
       >
