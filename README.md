@@ -55,7 +55,7 @@ Build and start the whole stack (database, backend, and Nginx serving the fronte
 make
 ```
 
-The application is then available at **https://localhost**.
+The application is then available at **https://localhost:8443**.
 
 > **First build is slow.** The very first `make` compiles the Rust chess engine to WebAssembly from scratch, which can take around **10 minutes** depending on your machine. Subsequent builds are cached and much faster.
 
@@ -95,6 +95,8 @@ Useful commands:
 - [`wasm-bindgen` guide](https://rustwasm.github.io/docs/wasm-bindgen/)
 - [Chess Programming Wiki](https://www.chessprogramming.org/) — reference for the engine's algorithmics (Minimax, alpha-beta pruning, transposition tables, board representation)
 - [Algorithms Explained – Minimax and alpha-beta pruning (video)](https://www.youtube.com/watch?v=l-hh51ncgDI)
+
+**Chess game**
 - [Official rules of chess — Fédération Française des Échecs (PDF)](http://www.echecs.asso.fr/reglements/presentationregles.pdf)
 - [FEN](https://www.chessprogramming.org/Forsyth-Edwards_Notation) & [UCI](https://www.chessprogramming.org/UCI) notations
 
@@ -111,7 +113,7 @@ We used AI as a **technical partner** throughout the project. Concretely, it hel
 - **Generate boilerplate** — scaffolding DTOs, configuration, tests and CI workflows, which we then reviewed and adapted.
 - **Write documentation** — supporting the drafting of our technical docs, meeting reports and this README.
 
-Throughout, we kept the **intellectual lead** on the project: AI improved our efficiency and the quality of our work, but every design decision was made and defended by the team, and each of us is able to deep-dive any part of the codebase without it. AI is a partner, never the one in charge.
+Throughout, we kept the **intellectual lead** on the project: AI improved our efficiency and the quality of our work, but every design decision was made and defended by the team, and each of us is able to deep-dive any part of the project without it.
 
 ## Team Information
 
@@ -127,14 +129,20 @@ All five members are **Developers** on the project. So that no one was *only* a 
 
 ## Project Management
 
-**How we organised the work.** The project was split by modules, each member owning one or more modules end to end, while the core, cross-cutting modules (the game, user management, WebSockets, user interaction) were co-owned. We held a **weekly sync meeting** (Wednesdays), complemented by full-day working sessions on campus, to align on progress and unblock each other.
+**How we organised the work.** We started by dividing the project into modules, each member taking one or more modules in ownership and building them end to end. From there the collaboration grew organically: wherever modules overlapped or shared a boundary (the game, user management, WebSockets, user interaction), we progressively worked together on those seams rather than in isolation. We held a **weekly sync meeting** (Wednesdays), complemented by full-day working sessions on campus, to align on progress and unblock each other.
 
 **Tools.**
-- **Jira** — task tracking and module breakdown.
-- **GitHub** — Issues and Pull Requests, with code review before merging.
+- **Jira** — overall project progress and module breakdown.
+- **GitHub Issues** — finer-grained, micro-level tasks, used on their own or to complement Jira.
+- **GitHub Pull Requests** — code review before merging (see below).
 - **Meeting reports** — written up and versioned in `docs/Meetings report/`.
 
-**Communication.** Day-to-day coordination and voice sync happened on **Discord**.
+**Code review.** Our pull-request workflow matured alongside the project:
+- **Early on** — PRs merged the `dev-back` and `dev-front` integration branches into `dev`.
+- **As the team ramped up** — we adopted the workflow recommended by the subject: **Product Owner** and **Architect** reviewed every PR toward dev-front and dev-back.
+- **Final stretch** — with changes increasingly spanning several members' work, we opened approvals to the whole team to avoid a review bottleneck; by then everyone was used to reviewing thoughtfully, keeping merges fast and safe.
+
+**Communication.** **Discord** was a central resource for the team: sharing documents, working remotely, and organising our discussions and team sessions.
 
 ## Technical Stack
 
@@ -269,55 +277,45 @@ erDiagram
 
 ## Modules
 
-We claim **19 points** in total: **14 mandatory points** and **5 bonus points**. This split is deliberate. Bonus modules are only evaluated once all 14 mandatory points are validated, so we placed the modules most central to the online-game experience in the mandatory tier, and the more self-contained, supplementary ones (the AI opponent, extra chat features, OAuth sign-in, the ORM) in the bonus tier — this way, the mandatory 14 hold even if a bonus module falls short on evaluation day.
-
-### Mandatory modules (14 pts)
-
-| # | Module | Type | Pts | Owner(s) |
+| # | Module | Type | Pts | Contributor(s) |
 | --- | --- | --- | --- | --- |
-| 1 | Web-based game | Major | 2 | Whole team |
+| 1 | ORM (Prisma) | Minor | 1 | oelleaum |
 | 2 | Standard user management & authentication | Major | 2 | jmagand, oelleaum |
-| 3 | Real-time features (WebSockets) | Major | 2 | pibreiss, jmagand |
-| 4 | User interaction (chat, profile, friends) | Major | 2 | mchemari, jmagand |
-| 5 | Remote players | Major | 2 | pibreiss |
-| 6 | 3D graphics (Babylon.js) | Major | 2 | mvachon |
-| 7 | Frontend framework | Minor | 1 | mchemari |
-| 8 | Backend framework | Minor | 1 | jmagand |
-| | **Subtotal** | | **14** | |
+| 3 | Web-based game | Major | 2 | Whole team |
+| 4 | Real-time features (WebSockets) | Major | 2 | pibreiss, jmagand |
+| 5 | User interaction (chat, profile, friends) | Major | 2 | mchemari, jmagand |
+| 6 | Advanced chat features | Minor | 1 | mchemari, jmagand |
+| 7 | Remote players | Major | 2 | pibreiss |
+| 8 | 3D graphics (Babylon.js) | Major | 2 | mvachon |
+| 9 | AI opponent | Major | 2 | oelleaum |
+| 10 | Remote authentication (OAuth 2.0) | Minor | 1 | mvachon |
+| 11 | Frontend framework | Minor | 1 | mchemari |
+| 12 | Backend framework | Minor | 1 | jmagand |
+| | **Subtotal** | | **19** | |
 
-1. **Web-based game** — The core of the project: a complete, playable game of chess with full rules, legal-move validation, check/checkmate/draw detection and win/loss conditions. Move legality is enforced by the Rust/WASM engine on the client and validated by the backend. *Implemented by the whole team.*
+1. **ORM (Prisma)** — All database access goes through Prisma, giving us type-safe queries and schema-driven migrations. *Implemented by oelleaum.*
 
 2. **Standard user management & authentication** — Sign-up and login with email/password (hashed and salted with bcrypt) and email verification, editable profiles, avatar upload with a default avatar, a friends system with online status, and per-user profile pages. *Implemented by jmagand and oelleaum.*
 
-3. **Real-time features (WebSockets)** — Live gameplay, presence and matchmaking over Socket.IO: moves and clocks are broadcast in real time, and connection/disconnection is handled gracefully (grace period, reconnection). *Implemented by pibreiss and jmagand.*
+3. **Web-based game** — The core of the project: a complete, playable game of chess with full rules, legal-move validation, check/checkmate/draw detection and win/loss conditions. Move legality is enforced by the Rust/WASM engine on the client and validated by the backend. *Implemented by the whole team.*
 
-4. **User interaction** — A direct-message chat between users, user profiles, and a friends system (add/remove, friends list). *Implemented by mchemari and jmagand.*
+4. **Real-time features (WebSockets)** — Live gameplay, presence and matchmaking over Socket.IO: moves and clocks are broadcast in real time, and connection/disconnection is handled gracefully (grace period, reconnection). *Implemented by pibreiss and jmagand.*
 
-5. **Remote players** — Two players on separate machines play the same game in real time, with latency handling, disconnection management and reconnection logic. *Implemented by pibreiss.*
+5. **User interaction** — A direct-message chat between users, user profiles, and a friends system (add/remove, friends list). *Implemented by mchemari and jmagand.*
 
-6. **3D graphics (Babylon.js)** — The board and pieces are rendered as an interactive 3D scene with animated moves, using the Babylon.js engine. *Implemented by mvachon.*
+6. **Advanced chat features** — Extends the basic chat with the ability to block users, and access to user profiles from the chat interface. *Implemented by mchemari and jmagand.*
 
-7. **Frontend framework** — The frontend is built with React (a framework in the sense of this subject). *Implemented by mchemari.*
+7. **Remote players** — Two players on separate machines play the same game in real time, with latency handling, disconnection management and reconnection logic. *Implemented by pibreiss.*
 
-8. **Backend framework** — The backend is built with NestJS. *Implemented by jmagand.*
-
-### Bonus modules (5 pts)
-
-| # | Module | Type | Pts | Owner(s) |
-| --- | --- | --- | --- | --- |
-| 9 | AI opponent | Major | 2 | oelleaum |
-| 10 | Advanced chat features | Minor | 1 | mchemari, jmagand |
-| 11 | Remote authentication (OAuth 2.0) | Minor | 1 | mvachon |
-| 12 | ORM (Prisma) | Minor | 1 | oelleaum |
-| | **Subtotal** | | **5** | |
+8. **3D graphics (Babylon.js)** — The board and pieces are rendered as an interactive 3D scene with animated moves, using the Babylon.js engine. *Implemented by mvachon.*
 
 9. **AI opponent** — A challenging computer opponent built on a custom Minimax engine (Rust/WASM). It plays legal, competent chess and can win, without relying on the game logic being trivialised. *Implemented by oelleaum.*
 
-10. **Advanced chat features** — Extends the basic chat with the ability to block users, and access to user profiles from the chat interface. *Implemented by mchemari and jmagand.*
+10. **Remote authentication (OAuth 2.0)** — Sign-in with Google via OAuth 2.0 (Passport strategy). *Implemented by mvachon.*
 
-11. **Remote authentication (OAuth 2.0)** — Sign-in with Google via OAuth 2.0 (Passport strategy). *Implemented by mvachon.*
+11. **Frontend framework** — The frontend is built with React (a framework in the sense of this subject). *Implemented by mchemari.*
 
-12. **ORM (Prisma)** — All database access goes through Prisma, giving us type-safe queries and schema-driven migrations. *Implemented by oelleaum.*
+12. **Backend framework** — The backend is built with NestJS. *Implemented by jmagand.*
 
 > **Module dependencies.** All gaming modules (AI opponent, remote players) and the 3D module build on the web-based game, and the advanced chat features build on the basic chat from the user-interaction module — all dependencies are satisfied.
 
@@ -347,8 +345,6 @@ We claim **19 points** in total: **14 mandatory points** and **5 bonus points**.
 
 ## Individual Contributions
 
-<!-- TODO: for each member, add 1–2 concrete challenges faced and how they were overcome. -->
-
 ### oelleaum — Product Owner
 As **Product Owner**, oelleaum owned the product backlog and priorities and, together with the Technical Lead, acted as a central support point for the team — onboarding members and helping them move the project forward as a whole. He laid the foundations of the stack (**Docker**) and of the database (**Prisma**), and remained the go-to reference for every member whenever they needed the database.
 
@@ -361,14 +357,14 @@ On the engineering side, he designed and implemented the **Minimax AI engine** (
 - **Product ownership.** Estimating the effort of each module to balance the team's workload, spotting overlaps between modules, and coordinating with the PM to clear blockers and keep everyone moving smoothly — including prioritising, and sometimes dropping or reworking, features and modules.
 
 ### jmagand — Project Manager / Scrum Master
-Coordinated the team and the planning. 
+Coordinated the team and the planning.
 
 Built the **NestJS backend** foundations, the **authentication** system (JWT, sessions), and contributed to the **WebSocket** layer, **user interaction** (invite, chat, friends) and **advanced chat**, and finally, **real-time WebSocket**.
 
 **Challenges:**
 - **Agile coordination and API contract management**. As PM/Scrum Master, he defined API contracts early to unblock frontend development, managed the team's velocity, and resolved cross-module dependencies. He had to constantly balance shipping advanced features (like the advanced chat system) with the necessity of maintaining a stable, bug-free core backend, ensuring the team moved smoothly toward the final release.
 
-- **Designing secure, frictionless authentication**. Implementing JWT access tokens paired with HttpOnly refresh cookies to mitigate XSS and CSRF risks while maintaining smooth user sessions. 
+- **Designing secure, frictionless authentication**. Implementing JWT access tokens paired with HttpOnly refresh cookies to mitigate XSS and CSRF risks while maintaining smooth user sessions.
 He set up refresh token rotation and database revocation to handle device logouts securely, balancing strict security constraints with a seamless login flow.
 
 - **Orchestrating complex user interactions**. Building the social ecosystem (friends, invites, chat, blocking) meant handling race conditions—such as mutual invites, cancelling pending games, or deleting a friend mid-conversation—and synchronizing state across multiple clients.

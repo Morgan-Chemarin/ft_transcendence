@@ -4,7 +4,7 @@ RUN apk add --no-cache musl-dev
 RUN rustup target add wasm32-unknown-unknown
 RUN cargo install wasm-bindgen-cli --version 0.2.122
 WORKDIR /app
-COPY chess-bot/ .
+COPY chess-engine/ .
 # WASM_CARGO_FLAGS selects the build variant:
 #   ""                     -> default features -> `debug-stats` ON  (make dev)
 #   "--no-default-features" -> `debug-stats` OFF, move-only, max perf (make / prod)
@@ -16,8 +16,8 @@ ARG WASM_CARGO_FLAGS=""
 RUN --mount=type=cache,target=/app/target \
     --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --target wasm32-unknown-unknown ${WASM_CARGO_FLAGS} \
-    && cp target/wasm32-unknown-unknown/release/chess_bot.wasm .
-RUN wasm-bindgen chess_bot.wasm --out-dir pkg --target web
+    && cp target/wasm32-unknown-unknown/release/chess_engine.wasm .
+RUN wasm-bindgen chess_engine.wasm --out-dir pkg --target web
 
 # Node base (shared by dev and prod)
 FROM node:26-alpine AS node-base

@@ -7,8 +7,8 @@ set -euo pipefail
 GAIN_PCT="${GAIN_PCT:-5}"
 REGR_PCT="${REGR_PCT:-5}"
 
-baseline="${1:-chess-bot/baseline/bench.txt}"
-new="${2:-$(ls -t chess-bot/bench-results/[0-9]*.txt 2>/dev/null | head -1)}"
+baseline="${1:-chess-engine/baseline/bench.txt}"
+new="${2:-$(ls -t chess-engine/bench-results/[0-9]*.txt 2>/dev/null | head -1)}"
 
 if [[ ! -f "$baseline" ]]; then
     echo "baseline not found: $baseline"
