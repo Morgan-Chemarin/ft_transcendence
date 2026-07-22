@@ -1,4 +1,10 @@
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { fetchMyProfile, refresh } from "../api/auth";
 
 export interface User {
@@ -12,6 +18,7 @@ interface AuthContextType {
   user: User | null;
   authed: boolean;
   loading: boolean;
+  initializing: boolean;
   accessToken: string | null;
   login: (userData: User, token?: string) => void;
   logout: () => Promise<void>;
@@ -25,6 +32,16 @@ type SessionSnapshot = {
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
+
+/* Non-httpOnly cookie set by the backend alongside the real (httpOnly)
+   refresh token, with the same lifetime. Its presence just hints that a
+   session might exist, so we can skip a doomed /auth/refresh call (and the
+   401 it would log to the console) when it's absent. */
+function hasSessionHint(): boolean {
+  return document.cookie
+    .split("; ")
+    .some((cookie) => cookie.startsWith("hasSession="));
+}
 
 let bootstrapSessionPromise: Promise<SessionSnapshot> | null = null;
 
@@ -50,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authed, setAuthed] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const [initializing, setInitializing] = useState<boolean>(true);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
   const clearSession = useCallback(() => {
@@ -76,6 +94,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     }
   }, [applySession, clearSession]);
+
+  useEffect(() => {
+    if (!hasSessionHint()) {
+      setInitializing(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        await refreshSession();
+      } catch {
+      } finally {
+        if (!cancelled) setInitializing(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshSession]);
 
   const login = useCallback((userData: User, token?: string) => {
     setUser(userData);
@@ -111,6 +149,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         authed,
         loading,
+        initializing,
         accessToken,
         login,
         logout,
