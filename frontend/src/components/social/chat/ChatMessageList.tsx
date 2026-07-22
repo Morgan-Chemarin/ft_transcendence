@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { UIChatMessage } from "../social.types";
 
 type ChatMessageListProps = {
@@ -11,13 +12,29 @@ type ChatMessageListProps = {
 };
 
 export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friendAvatarUrl, myUsername, friendUsername }: ChatMessageListProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const bot = containerRef.current;
+    if (bot) bot.scrollTop = bot.scrollHeight;
+  }, [messages]);
+
   if (loading)
     return <p className="text-tavern-gold-light">Loading messages...</p>;
   if (messages.length === 0)
     return <p className="text-tavern-gold-light">No messages yet.</p>;
 
   return (
-    <div className="rounded-lg p-4 mt-4 h-full overflow-y-auto">
+    <div 
+      ref={containerRef} 
+      className="rounded-lg p-4 mt-4 h-full overflow-y-auto
+        [scrollbar-width:thin] [scrollbar-color:#c9a84c_transparent]
+        [&::-webkit-scrollbar]:w-1.5
+        [&::-webkit-scrollbar-track]:bg-transparent
+        [&::-webkit-scrollbar-thumb]:bg-tavern-gold/40
+        [&::-webkit-scrollbar-thumb]:rounded-full
+        hover:[&::-webkit-scrollbar-thumb]:bg-tavern-gold/70"
+    >
       <div className="flex flex-col gap-4">
         {messages.map((message) => {
           

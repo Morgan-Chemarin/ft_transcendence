@@ -4,7 +4,7 @@ import { useGame } from "../context/GameContext";
 
 interface NavBarProps {
   username: string | null;
-  userId: string | null;
+  userId: number | null;
   onLogout: () => void;
 }
 
@@ -38,7 +38,7 @@ export const NavBar: React.FC<NavBarProps> = ({ username, userId, onLogout }: Na
   }`;
   
   return (
-    <nav className="bg-tavern-bg text-tavern-gold border-b border-tavern-divider px-4 sm:px-6 lg:px-10 py-3 shadow-md z-50 relative">
+    <nav className="bg-tavern-bg text-tavern-gold border-b border-tavern-divider px-4 sm:px-6 lg:px-10 py-3 shadow-md z-50 sticky top-0">
       <div className="relative grid grid-cols-3 items-center w-full mx-auto">
 
         {/* gauche bouton burger ( mobile ) / logo ( desktop ) */}

@@ -5,7 +5,7 @@ export function HomePage(): JSX.Element {
   const navigate = useNavigate();
 
   return (
-    <div className="flex flex-col h-screen items-center justify-center px-4">
+    <div className="flex flex-1 flex-col items-center justify-center px-4">
         <h1 className="font-bold text-2xl text-tavern-gold ">
           TRANSCENDENCE
         </h1>

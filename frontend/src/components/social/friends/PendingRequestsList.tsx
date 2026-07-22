@@ -39,14 +39,14 @@ export function PendingRequestsList({
             onClick={() => onAccept(req.requesterId)}
             className="px-3 py-1 rounded bg-tavern-success hover:bg-tavern-success-light text-tavern-cream"
           >
-            Accepter
+            Accept
           </button>
 
           <button
             onClick={() => onReject(req.requesterId)}
             className="px-3 py-1 rounded bg-tavern-danger hover:bg-tavern-danger-light text-tavern-cream"
           >
-            Refuser
+            Decline
           </button>
         </li>
       ))}

@@ -1,16 +1,13 @@
-import React, { useEffect, useState } from "react";
-import { getMyProfile, updateProfile, uploadAvatar } from "../api/profile";
-import type {
-  MyProfile,
-  ProfileFields,
-  UpdateProfileInput,
-} from "../api/profile";
+import { useEffect, useState } from "react";
+import { getMyProfile } from "../api/profile";
+import type { MyProfile, ProfileFields } from "../api/profile";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { getFriends, type Friend } from "../api/friends";
-import { useNavigate } from "react-router-dom";
-import { useToast } from "../lib/toast";
+import { showToast } from "../lib/toast";
+import { DataView } from "../components/profil/DataView";
+import { EditProfile } from "../components/profil/EditProfile";
 
 // Profile page — a read-only view of the authenticated user's account details
 // plus an edit form (PATCH /users/me).
@@ -19,7 +16,6 @@ export function ProfilePage(): JSX.Element {
   const { socket } = useSocket();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [friends, setFriends] = useState<Friend[]>([]);
   // Cache-busting: changing this value forces the browser to reload the avatar
@@ -30,13 +26,12 @@ export function ProfilePage(): JSX.Element {
     let cancelled = false;
 
     if (!accessToken) {
-      setError("Not authenticated");
+      showToast("Not authenticated", "error");
       setLoading(false);
       return;
     }
 
     setLoading(true);
-    setError(null);
 
     // On lance les deux requêtes
     const p1 = getMyProfile(accessToken)
@@ -44,17 +39,15 @@ export function ProfilePage(): JSX.Element {
         if (!cancelled) setProfile(d);
       })
       .catch((e) => {
-        if (!cancelled) setError("Err Profile: " + e.message);
+        if (!cancelled) showToast("Err Profile: " + e.message, "error");
       });
 
     const p2 = getFriends(accessToken)
       .then((f) => {
-        console.log("✅ MISE A JOUR DU STATE FRIENDS AVEC :", f);
         if (!cancelled) setFriends(f);
       })
       .catch((e) => {
-        console.error("❌ ERREUR GETFRIENDS :", e);
-        if (!cancelled) setError("Err Friends: " + e.message);
+        if (!cancelled) showToast("Err Friends: " + e.message, "error");
       });
 
     // On attend que les deux soient finies (bien ou mal)
@@ -66,30 +59,6 @@ export function ProfilePage(): JSX.Element {
       cancelled = true;
     };
   }, [accessToken]);
-
-  // useEffect(() => {
-  //   let cancelled = false;
-
-  //   if (!data?.user?.id) {
-  //     setAvatarUrl(null);
-  //     return;
-  //   }
-
-  //   fetchAvatar(data.user.id)
-  //     .then((res) => {
-  //       if (cancelled) return;
-  //       setAvatarUrl(
-  //         res.avatarUrl ? `/uploads/avatars/${res.avatarUrl}` : null,
-  //       );
-  //     })
-  //     .catch(() => {
-  //       if (!cancelled) setAvatarUrl(null);
-  //     });
-
-  //   return () => {
-  //     cancelled = true;
-  //   };
-  // }, [data?.user?.id]);
 
   useEffect(() => {
     if (!socket) return;
@@ -139,15 +108,14 @@ export function ProfilePage(): JSX.Element {
   };
 
   return (
-    <div style={pageStyle}>
-      <h1 style={{ margin: 0 }}>Profile</h1>
+    <div className="min-h-full flex flex-col items-center gap-4 px-4 sm:px-6 pt-6 md:pt-12 pb-10">
+      <h1 className="text-3xl md:text-4xl font-bold text-center">Profile</h1>
 
-      <section style={sectionStyle}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Account</h2>
-        <p style={{ color: "#aaa", marginTop: 0 }}>Your account details.</p>
+      <section className="w-full max-w-2xl rounded-xl border border-tavern-divider/40 bg-tavern-ink/40 p-5">
+        <h2 className="mb-1 text-lg font-semibold text-tavern-gold">Account</h2>
+        <p className="mt-0 text-tavern-gold-light">Your account details.</p>
 
-        {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
-        {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
+        {loading && <p className="text-tavern-gold-light">Loading...</p>}
         {profile && (
           <>
             <DataView
@@ -171,375 +139,3 @@ export function ProfilePage(): JSX.Element {
     </div>
   );
 }
-
-function DataView({
-  profile,
-  avatarUrl,
-  friends,
-  accessToken,
-  onAvatarChange,
-  onAvatarUploaded,
-}: {
-  profile: MyProfile;
-  avatarUrl: string | null;
-  friends: Friend[];
-  accessToken: string | null;
-  onAvatarChange: () => void;
-  onAvatarUploaded: (avatarUrl: string) => void;
-}): JSX.Element {
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const navigate = useNavigate();
-  const { showToast } = useToast();
-
-  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // Reset so selecting the same file again re-triggers.
-    if (!file || !accessToken) return;
-
-    const MAX_SIZE_MO = 1;
-    const fileSizeInMo = file.size / (1024 * 1024);
-
-    if (fileSizeInMo > MAX_SIZE_MO) {
-      const msg = `File is too big (Max ${MAX_SIZE_MO} Mo).`;
-      setUploadError(msg);
-      showToast(msg);
-      return;
-    }
-
-    setUploadError(null);
-    setUploading(true);
-    try {
-      const updatedUser = await uploadAvatar(file, accessToken);
-      onAvatarChange();
-      if (updatedUser?.avatarUrl) {
-        onAvatarUploaded(updatedUser.avatarUrl);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Image upload failed.";
-
-      setUploadError(msg);
-      showToast(msg);
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  // Match history: finished PvP games only (bot games — where the opponent is
-  // ourselves — are excluded).
-  const matches = [
-    ...profile.gamesAsWhite.map((g) => ({
-      id: g.id,
-      createdAt: g.createdAt,
-      moves: g.moves.length,
-      opponentId: g.blackId ?? null,
-      opponentName: g.black?.username ?? null,
-      outcome:
-        g.result === "DRAW" ? "Draw" : g.result === "WHITE_WIN" ? "Win" : "Loss",
-      finished: g.result !== "ONGOING",
-    })),
-    ...profile.gamesAsBlack.map((g) => ({
-      id: g.id,
-      createdAt: g.createdAt,
-      moves: g.moves.length,
-      opponentId: g.whiteId ?? null,
-      opponentName: g.white?.username ?? null,
-      outcome:
-        g.result === "DRAW" ? "Draw" : g.result === "BLACK_WIN" ? "Win" : "Loss",
-      finished: g.result !== "ONGOING",
-    })),
-  ]
-    .filter((m) => m.finished && m.opponentId !== null && m.opponentId !== profile.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-  const wins = matches.filter((m) => m.outcome === "Win").length;
-  const losses = matches.filter((m) => m.outcome === "Loss").length;
-  const draws = matches.filter((m) => m.outcome === "Draw").length;
-
-  return (
-    <>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 16,
-          marginBottom: 12,
-        }}
-      >
-        <img
-          src={avatarUrl}
-          alt="Profile avatar"
-          style={{
-            width: 72,
-            height: 72,
-            borderRadius: "50%",
-            objectFit: "cover",
-            border: "1px solid #444",
-            background: "#111",
-          }}
-        />
-        <div>
-          <div style={{ fontWeight: 700 }}>{profile.username}</div>
-          <div style={{ color: "#aaa", fontSize: 13 }}>{profile.email}</div>
-          <label style={uploadLabelStyle}>
-            {uploading ? "Uploading..." : "Change avatar"}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={onFile}
-              disabled={uploading}
-              style={{ display: "none" }}
-            />
-          </label>
-          {uploadError && (
-            <div style={{ color: "#ff6b6b", fontSize: 13, marginTop: 4 }}>
-              {uploadError}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <h3 style={subTitleStyle}>Identity</h3>
-      <dl style={dlStyle}>
-        <Row label="Username" value={profile.username} />
-        <Row label="Email" value={profile.email} />
-        <Row label="Member since" value={fmtDate(profile.createdAt)} />
-      </dl>
-
-      <h3 style={subTitleStyle}>Match history ({matches.length})</h3>
-      {matches.length === 0 ? (
-        <p style={{ color: "#aaa", margin: 0 }}>No games played yet.</p>
-      ) : (
-        <>
-          <div style={{ color: "#aaa", fontSize: 13, marginBottom: 8 }}>
-            {wins}W · {losses}L · {draws}D
-          </div>
-          <ul style={listStyle}>
-            {matches.map((m) => (
-              <li key={m.id} style={matchItemStyle}>
-                <span style={{ color: "#888" }}>{fmtDay(m.createdAt)}</span>
-                <span style={outcomeStyle(m.outcome)}>{m.outcome}</span>
-                <span>vs {m.opponentName ?? "Unknown"}</span>
-                <span style={{ color: "#888" }}>{Math.ceil(m.moves / 2)} moves</span>
-                <button
-                  style={replayBtnStyle}
-                  onClick={() => navigate(`/game/${m.id}/replay`)}
-                >
-                  ▶ Replay
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </>
-  );
-}
-
-function EditProfile({
-  current,
-  onSaved,
-  accessToken,
-}: {
-  current: { username: string; email: string };
-  onSaved: (p: ProfileFields) => void;
-  accessToken: string | null;
-}): JSX.Element {
-  const [username, setUsername] = useState(current.username);
-  const [email, setEmail] = useState(current.email);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const { showToast } = useToast();
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSaved(false);
-
-    if (!accessToken) {
-      setError("Not authenticated");
-      return;
-    }
-
-    // Send only the fields that actually changed.
-    const input: UpdateProfileInput = {};
-    if (username !== current.username) input.username = username;
-    if (email !== current.email) input.email = email;
-    if (Object.keys(input).length === 0) return;
-
-    setSaving(true);
-    try {
-      const updated = await updateProfile(input, accessToken);
-      onSaved(updated);
-      setSaved(true);
-    } catch (err) {
-      const apiMsg = err?.response?.data?.message;
-      let msg = "Updating error";
-
-      if (Array.isArray(apiMsg) && apiMsg.length > 0) {
-        msg = apiMsg.join("\n");
-      } else if (typeof apiMsg === "string") {
-        msg = apiMsg;
-      } else if (err instanceof Error) {
-        msg = err.message;
-      }
-      setError(msg);
-      showToast(msg);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit} style={formStyle}>
-      <h3 style={subTitleStyle}>Edit profile</h3>
-      <input
-        value={username}
-        onChange={(e) => setUsername(e.target.value)}
-        placeholder="Username"
-        style={inputStyle}
-      />
-      <input
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="Email"
-        style={inputStyle}
-      />
-      {error && <p style={{ color: "#ff6b6b", margin: 0 }}>{error}</p>}
-      {saved && <p style={{ color: "#5cd67a", margin: 0 }}>Saved.</p>}
-      <button type="submit" disabled={saving} style={saveBtnStyle}>
-        {saving ? "..." : "Save changes"}
-      </button>
-    </form>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }): JSX.Element {
-  return (
-    <div style={rowStyle}>
-      <dt style={{ color: "#888", minWidth: 160 }}>{label}</dt>
-      <dd style={{ margin: 0 }}>{value}</dd>
-    </div>
-  );
-}
-
-function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB");
-}
-
-function fmtDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB");
-}
-
-function outcomeStyle(outcome: string): React.CSSProperties {
-  const color =
-    outcome === "Win" ? "#4ade80" : outcome === "Loss" ? "#f87171" : "#9ca3af";
-  return { color, fontWeight: 700, minWidth: 38 };
-}
-
-const pageStyle: React.CSSProperties = {
-  minHeight: "100%",
-  background: "#1a1a1a",
-  color: "#fff",
-  display: "flex",
-  flexDirection: "column",
-  gap: 16,
-  padding: 24,
-};
-
-const sectionStyle: React.CSSProperties = {
-  background: "#242424",
-  border: "1px solid #333",
-  borderRadius: 12,
-  padding: 20,
-  maxWidth: 640,
-};
-
-const subTitleStyle: React.CSSProperties = {
-  fontSize: 15,
-  color: "#ccc",
-  margin: "16px 0 8px",
-};
-
-const dlStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 6,
-  margin: 0,
-};
-
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  gap: 12,
-};
-
-const formStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 10,
-  maxWidth: 320,
-  marginTop: 8,
-};
-
-const inputStyle: React.CSSProperties = {
-  padding: "10px 12px",
-  borderRadius: 6,
-  border: "1px solid #555",
-  background: "#1a1a1a",
-  color: "#fff",
-};
-
-const listStyle: React.CSSProperties = {
-  listStyle: "none",
-  margin: 0,
-  padding: 0,
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-};
-
-const matchItemStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "auto auto 1fr auto auto",
-  alignItems: "center",
-  gap: 12,
-  padding: "6px 0",
-  borderBottom: "1px solid #2e2e2e",
-  fontSize: 14,
-};
-
-const replayBtnStyle: React.CSSProperties = {
-  padding: "3px 10px",
-  borderRadius: 6,
-  border: "1px solid #444",
-  background: "#2a2a2a",
-  color: "#888",
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const uploadLabelStyle: React.CSSProperties = {
-  display: "inline-block",
-  marginTop: 6,
-  padding: "4px 10px",
-  borderRadius: 6,
-  border: "1px solid #555",
-  background: "#1a1a1a",
-  color: "#ccc",
-  fontSize: 13,
-  cursor: "pointer",
-};
-
-const saveBtnStyle: React.CSSProperties = {
-  alignSelf: "flex-start",
-  padding: "8px 14px",
-  borderRadius: 6,
-  border: "none",
-  background: "#646cff",
-  color: "#fff",
-  cursor: "pointer",
-  fontWeight: 600,
-};

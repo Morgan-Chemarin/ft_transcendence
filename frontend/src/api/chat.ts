@@ -8,7 +8,7 @@ async function extractError(res: Response): Promise<string> {
   } catch {
     // non-JSON
   }
-  return `Erreur ${res.status}`;
+  return `Error ${res.status}`;
 }
 
 function getAuthHeaders(token: string): HeadersInit {

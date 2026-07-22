@@ -29,7 +29,7 @@ export function AddFriendForm({
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
-          placeholder="Rechercher par pseudo..."
+          placeholder="Search by username..."
           disabled={disabled}
           className="flex-1 rounded-lg bg-tavern-ink/40 px-3 py-2 text-sm text-tavern-cream outline-none focus:ring-2 focus:ring-tavern-gold"
         />
@@ -38,7 +38,7 @@ export function AddFriendForm({
           disabled={disabled || searching || !searchQuery.trim()}
           className="rounded-lg bg-tavern-gold px-4 py-2 text-sm font-medium text-tavern-black hover:brightness-110 disabled:cursor-not-allowed disabled:bg-tavern-gold/40"
         >
-          {searching ? "Recherche..." : "Rechercher"}
+          {searching ? "Searching..." : "Search"}
         </button>
       </form>
 

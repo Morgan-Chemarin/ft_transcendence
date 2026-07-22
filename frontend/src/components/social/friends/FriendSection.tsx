@@ -23,7 +23,6 @@ export function FriendSection({
     searchResults,
     searching,
     loading,
-    error,
     message,
     onSearchUsername,
     onAddFriendById,
@@ -59,7 +58,6 @@ export function FriendSection({
       <FriendsList
         friends={friends}
         loading={loading}
-        error={error}
         onOpenChat={onOpenChat}
         onRemove={onRemoveFriend}
       />

@@ -5,12 +5,11 @@ import { ChatSection } from "./chat/ChatSection";
 import { FriendSection } from "./friends/FriendSection";
 
 import type { GameInvitation, SocialTab } from "./social.types";
-import { useToast } from "../../lib/toast";
+import { showToast } from "../../lib/toast";
 
 export function SocialModule(): JSX.Element {
   const { socket } = useSocket();
   const navigate = useNavigate();
-  const { showToast } = useToast();
 
   const [incomingGameInvite, setIncomingGameInvite] = useState<GameInvitation | null>(null);
   const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
@@ -73,6 +72,7 @@ export function SocialModule(): JSX.Element {
     const handleInviteSent = (data: { gameId: number }) => {
       setPendingGameId(data.gameId);
       setGameActionPending(false);
+      showToast("Invitation sent.", "success");
     };
 
     const handleInvitationPending = (data: { gameId: number; opponentId: number }) => {
@@ -140,9 +140,7 @@ export function SocialModule(): JSX.Element {
       );
     };
 
-    const handleSocketError = (errorMessage: string) => {
-      showToast(errorMessage); 
-  
+    const handleSocketError = () => {
       setInvitingFriendId(null);
       setPendingGameId(null);
       setGameActionPending(false);
@@ -208,8 +206,8 @@ export function SocialModule(): JSX.Element {
       <aside
         className={
           "bg-tavern-bg shadow-2xl transition-transform duration-300 " +
-          "fixed z-[60] inset-0 h-dvh w-screen border-0 " +
-          "md:absolute md:z-[40] md:inset-y-0 md:left-auto md:right-0 md:w-96 md:h-full md:border-l md:border-tavern-divider/40 " +
+          "fixed z-[60000] inset-0 h-dvh w-screen border-0 " +
+          "md:z-[40] md:inset-y-0 md:left-auto md:right-0 md:w-96 md:h-dvh md:border-l md:border-tavern-divider/40 " +
           (isOpen ? "translate-x-0" : "translate-x-full")
         }
       >

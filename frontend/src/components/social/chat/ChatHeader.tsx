@@ -4,13 +4,11 @@ type ChatHeaderProps = {
   isBlockedByMe: boolean;
   onBlock: () => void;
   onUnblock: () => void;
-  error: string | null;
 };
 
-export function ChatHeader({ selectedFriendId, friendProfile, isBlockedByMe, onBlock, onUnblock, error }: ChatHeaderProps) {
+export function ChatHeader({ selectedFriendId, friendProfile, isBlockedByMe, onBlock, onUnblock }: ChatHeaderProps) {
   return (
-    <>
-      <div className="flex justify-between items-center mb-3 border-b border-tavern-divider/40 pb-3">
+    <div className="flex justify-between items-center mb-3 border-b border-tavern-divider/40 pb-3">
         
         <div className="flex items-center gap-3">
           {friendProfile && selectedFriendId ? (
@@ -49,8 +47,6 @@ export function ChatHeader({ selectedFriendId, friendProfile, isBlockedByMe, onB
           )
         )}
 
-      </div>
-      {error && <p className="text-tavern-danger-light mb-2">{error}</p>}
-    </>
+    </div>
   );
 }

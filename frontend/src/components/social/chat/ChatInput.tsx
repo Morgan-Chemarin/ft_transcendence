@@ -73,7 +73,7 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
       setText("");
       stopTyping();
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Erreur envoi message");
+      onError(e instanceof Error ? e.message : "Error sending message");
     } finally {
       setSending(false);
     }
@@ -100,7 +100,7 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
               onChange={(e) => handleTextChange(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
               onBlur={stopTyping}
-              placeholder="Ecris un message..."
+              placeholder="Write a message..."
               className="flex-1 rounded-lg bg-tavern-ink/40 px-3 py-2 text-sm text-tavern-cream outline-none"
             />
             <button
