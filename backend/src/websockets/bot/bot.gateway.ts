@@ -9,10 +9,13 @@ import { Socket } from 'socket.io';
 import { BotService } from './bot.service';
 
 @WebSocketGateway({
-	cors: {
-		origin: 'http://localhost:5173',
-		credentials: true,
-	},
+  cors: {
+    origin: process.env.CORS_ORIGIN?.split(',') ?? [
+      'http://localhost:5173',
+      'https://localhost:8443',
+    ],
+    credentials: true,
+  },
 })
 export class BotGateway {
 	private readonly logger = new Logger(BotGateway.name);
@@ -47,7 +50,7 @@ export class BotGateway {
 	) {
 		const gameId =
 			typeof data.gameId === 'string' ? parseInt(data.gameId, 10) : data.gameId;
-		await this.botService.deleteBotGame(gameId);
+		await this.botService.deleteBotGame(gameId, Number(client.data.user.id));
 		client.leave(`game_${gameId}`);
 	}
 }

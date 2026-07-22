@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
-import { getMyProfile } from "../api/profile";
-import type { MyProfile, ProfileFields } from "../api/profile";
+import React, { useEffect, useState } from "react";
+import { getMyProfile, updateProfile, uploadAvatar } from "../api/profile";
+import type {
+  GameRecord,
+  MyProfile,
+  ProfileFields,
+  UpdateProfileInput,
+} from "../api/profile";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";

@@ -10,7 +10,7 @@ import { Color3, StandardMaterial } from "@babylonjs/core";
 
 // Below this width the game runs in the flat 2D view
 // at or above it, the 3D view
-const IN_2D = () => window.innerWidth < 1900;
+const IN_2D = () => window.innerWidth < 1400;
 
 const DEBUG = import.meta.env.DEV;
 const stamp = () => {
@@ -741,8 +741,11 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
       const piece = boardRef.current[from];
       if (!piece || gameIdRef.current === null || !socketRef.current) return;
 
+      const fileDelta = Math.abs(from.charCodeAt(0) - to.charCodeAt(0));
       const isPromotion =
-        (piece === "P" && to[1] === "8") || (piece === "p" && to[1] === "1");
+        fileDelta <= 1 &&
+        ((piece === "P" && from[1] === "7" && to[1] === "8") ||
+          (piece === "p" && from[1] === "2" && to[1] === "1"));
       if (isPromotion) {
         pendingPromoRef.current = { from, to };
         chessInitRef.current?.setEnabled(false);
@@ -921,8 +924,8 @@ export function useChessGame(config: GameConfig = { mode: "bot" }) {
     const onDown = () => {
       dragging = true;
     };
-    // The 2D view (< 1900px) locks the camera, so never offer "Recenter" there.
-    const cameraIsFree = () => window.innerWidth >= 1900;
+    // The 2D view (< 1400px) locks the camera, so never offer "Recenter" there.
+    const cameraIsFree = () => window.innerWidth >= 1400;
     const onMove = () => {
       if (dragging && cameraIsFree()) setCameraMoved(true);
     };

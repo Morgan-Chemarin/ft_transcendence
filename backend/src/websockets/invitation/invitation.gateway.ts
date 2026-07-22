@@ -14,7 +14,10 @@ import { PrismaService } from 'src/prisma/prisma.service';
 
 @WebSocketGateway({
   cors: {
-    origin: 'http://localhost:5173',
+    origin: process.env.CORS_ORIGIN?.split(',') ?? [
+      'http://localhost:5173',
+      'https://localhost:8443',
+    ],
     credentials: true,
   },
 })
@@ -246,6 +249,9 @@ export class InvitationGateway {
 
       if (!game || game.status !== 'PENDING') {
         return;
+      }
+      if (game.whiteId !== declinerId && game.blackId !== declinerId) {
+        return client.emit('socket_error', 'You are not part of this invitation');
       }
 
       await this.invitationService.cancelMatch(gameId);
