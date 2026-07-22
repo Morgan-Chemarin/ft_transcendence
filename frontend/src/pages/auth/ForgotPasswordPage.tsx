@@ -4,6 +4,7 @@ import { requestPasswordReset } from "../../api/auth";
 import { AuthLayout } from "../../components/layout/AuthLayout";
 import { AuthButton } from "../../components/auth/AuthButton";
 import { AuthInput } from "../../components/auth/AuthInput";
+import { showToast } from "../../lib/toast";
 
 interface ForgotPasswordPageProps {
   onBackToLogin: () => void;
@@ -13,19 +14,17 @@ export function ForgotPasswordPage({
   onBackToLogin,
 }: ForgotPasswordPageProps): JSX.Element {
   const [email, setEmail] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       await requestPasswordReset(email);
       setSent(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de l'envoi");
+      showToast(err instanceof Error ? err.message : "Error sending", "error");
     } finally {
       setLoading(false);
     }
@@ -34,19 +33,19 @@ export function ForgotPasswordPage({
   return (
 
     <AuthLayout
-          title="Mot de passe oublié"
-          subtitle="Entrez votre email, nous vous enverrons un lien de réinitialisation."
+          title="Forgot password"
+          subtitle="Enter your email, and we will send you a reset link.."
     >
         
         {sent ? (
           <div className="space-y-4 text-center">
-            <p className="text-sm text-secondary-foreground">
-              Si un compte existe avec{" "}
-              <span className="font-semibold text-white">{email}</span>,
-              vous recevrez un email avec le lien.
+            <p className="text-sm text-tavern-gold-light">
+              If an account exists with{" "}
+              <span className="font-semibold text-tavern-cream">{email}</span>,
+              you will receive an email with the link.
             </p>
             <AuthButton type="button" variant="secondary" onClick={onBackToLogin}>
-              Retour à la connexion
+              Back to log-in
             </AuthButton>
           </div>
         ) : (
@@ -61,18 +60,12 @@ export function ForgotPasswordPage({
             required
           />
 
-          {error ? (
-            <p className="rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-              {error}
-            </p>
-          ) : null}
-
           <AuthButton type="submit" disabled={loading}>
-            {loading ? "Envoi..." : "Envoyer le lien"}
+            {loading ? "Sending..." : "Send link"}
           </AuthButton>
 
           <AuthButton type="button" variant="secondary" onClick={onBackToLogin}>
-            Retour à la connexion
+            Back to log-in
           </AuthButton>
         </form>
       )}

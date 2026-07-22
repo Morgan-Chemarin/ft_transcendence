@@ -6,7 +6,6 @@ import { AuthProvider } from "./context/AuthContext";
 import { BrowserRouter } from "react-router-dom";
 import { SocketProvider } from "./context/SocketContext";
 import { GameProvider } from "./context/GameContext";
-import { ToastProvider } from "./lib/toast";
 
 createRoot(document.getElementById("root")! as HTMLElement).render(
   <React.StrictMode>
@@ -14,9 +13,7 @@ createRoot(document.getElementById("root")! as HTMLElement).render(
       <BrowserRouter>
         <SocketProvider>
           <GameProvider>
-            <ToastProvider>
               <App />
-            </ToastProvider>
           </GameProvider>
         </SocketProvider>
       </BrowserRouter>

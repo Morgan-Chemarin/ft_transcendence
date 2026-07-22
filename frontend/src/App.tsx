@@ -8,7 +8,6 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
-import { useToast } from "./lib/toast";
 import { HomePage } from "./pages/HomePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/auth/LoginPage";
@@ -19,7 +18,6 @@ import { UserProfilePage } from "./pages/UserProfilePage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
-import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { PrivacyPage } from "./pages/legal/PrivacyPage";
 import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
@@ -28,6 +26,7 @@ import { SocialModule } from "./components/social/SocialModule";
 import { useEffect, useRef } from "react";
 import { ReplayPage } from "./pages/ReplayPage";
 import { useSocket } from "./context/SocketContext";
+import { showToast } from "./lib/toast";
 
 function PublicRoute({
   authed,
@@ -62,16 +61,16 @@ function PrivateLayout({
   children,
 }: {
   username: string | null;
-  userId: string | null;
+  userId: number | null;
   onLogout: () => Promise<void> | void;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen flex-col text-white">
+    <div className="flex flex-1 flex-col text-tavern-cream">
       <NavBar username={username} userId={userId} onLogout={onLogout} />
 
-      <div className="relative flex flex-1 overflow-hidden">
-        <main className="flex-1 overflow-auto p-4">{children}</main>
+      <div className="relative flex flex-1">
+        <main className="flex-1 p-4">{children}</main>
 
         <SocialModule />
       </div>
@@ -94,8 +93,6 @@ export function App(): JSX.Element {
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
   const { socket } = useSocket();
-
-  const { showToast } = useToast();
 
   /*
     A player who dropped out of an ongoing game is sent back to its board on
@@ -120,7 +117,7 @@ export function App(): JSX.Element {
     if (!socket) return;
 
     const handleSocketError = (errorMessage: string) => {
-      showToast(errorMessage);
+      showToast(errorMessage, "error");
     };
 
     socket.on("socket_error", handleSocketError);
@@ -158,8 +155,8 @@ export function App(): JSX.Element {
   }
 
   return (
-    <div className="relative min-h-screen">
-      <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-primary">
+    <div className="relative min-h-screen flex flex-col">
+      <div className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center bg-tavern-bg">
         <img
           src="/PAWN.png"
           alt=""
@@ -339,6 +336,9 @@ export function App(): JSX.Element {
             </PrivateRoute>
           }
         />
+
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
