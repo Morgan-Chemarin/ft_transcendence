@@ -54,6 +54,22 @@ export class MailService {
     this.logger.debug(token); // TODO: del debug
   }
 
+  async sendEmailChangeConfirmation(to: string, token: string) {
+    const confirmUrl = `${this.configService.get('FRONTEND_URL')}/confirm-email-change?token=${token}`;
+    await this.send(
+      to,
+      'Confirm Your New Email Address',
+      `<h2>Confirm your new email address</h2>
+		  <p>To finish moving your account to this address, click the link below:</p>
+		  <a href="${confirmUrl}" style="background: #000; color: #fff; padding: 10px 20px; text-decoration: none; border-radius: 5px;">
+			Confirm My New Email
+		  </a>
+		  <p>This link will expire in 1 hour. Until you click it, your account keeps its current address.</p>
+		  <p>If you did not request this change, please ignore this email.</p>`,
+    );
+    this.logger.debug(token); // TODO: del debug
+  }
+
   async sendPasswordResetEmail(to: string, token: string) {
     const resetUrl = `${this.configService.get('FRONTEND_URL')}/reset-password?token=${token}`;
     await this.send(
@@ -67,5 +83,6 @@ export class MailService {
 		  <p>This link will expire in 1 hour.</p>
 		  <p>If you did not request a password reset, please ignore this email.</p>`,
     );
+    this.logger.debug(token); // TODO: del debug
   }
 }
