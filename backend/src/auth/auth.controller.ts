@@ -21,6 +21,8 @@ import { Public } from '../common/decorators/public-decorator';
 import './interfaces/auth-request.interface';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { RequestEmailChangeDto } from './dto/email-change-req.dto';
+import { ConfirmEmailChangeDto } from './dto/confirm-email-change.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -60,6 +62,26 @@ export class AuthController {
   @HttpCode(200)
   async resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto.token, dto.password);
+  }
+
+  @Post('email-change')
+  @HttpCode(200)
+  async requestEmailChange(
+    @Req() req: any,
+    @Body() dto: RequestEmailChangeDto,
+  ) {
+    return this.authService.requestEmailChange(
+      req.user!.id,
+      dto.newEmail,
+      dto.currentPassword,
+    );
+  }
+
+  @Public()
+  @Post('email-change/confirm')
+  @HttpCode(200)
+  async confirmEmailChange(@Body() dto: ConfirmEmailChangeDto) {
+    return this.authService.confirmEmailChange(dto.token);
   }
 
   @Public()

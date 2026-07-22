@@ -5,6 +5,7 @@ import type {
   ProfileFields,
   UpdateProfileInput,
 } from "../api/profile";
+import { requestEmailChange } from "../api/auth";
 // import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
@@ -161,9 +162,20 @@ export function ProfilePage(): JSX.Element {
               }}
             />
             <EditProfile
-              current={{ username: profile.username, email: profile.email }}
+              current={{ username: profile.username }}
               onSaved={handleSaved}
               accessToken={accessToken}
+            />
+            <ChangeEmail
+              currentEmail={profile.email}
+              pendingEmail={profile.pendingEmail}
+              hasPassword={profile.hasPassword}
+              accessToken={accessToken}
+              onRequested={(pending) =>
+                setProfile((prev) =>
+                  prev ? { ...prev, pendingEmail: pending } : prev,
+                )
+              }
             />
           </>
         )}
@@ -303,6 +315,9 @@ function DataView({
       <dl style={dlStyle}>
         <Row label="Username" value={profile.username} />
         <Row label="Email" value={profile.email} />
+        {profile.pendingEmail && (
+          <Row label="Pending email" value={profile.pendingEmail} />
+        )}
         <Row label="Member since" value={fmtDate(profile.createdAt)} />
       </dl>
 
@@ -341,12 +356,11 @@ function EditProfile({
   onSaved,
   accessToken,
 }: {
-  current: { username: string; email: string };
+  current: { username: string };
   onSaved: (p: ProfileFields) => void;
   accessToken: string | null;
 }): JSX.Element {
   const [username, setUsername] = useState(current.username);
-  const [email, setEmail] = useState(current.email);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -366,7 +380,6 @@ function EditProfile({
     // Send only the fields that actually changed.
     const input: UpdateProfileInput = {};
     if (username !== current.username) input.username = username;
-    if (email !== current.email) input.email = email;
     if (Object.keys(input).length === 0) return;
 
     setSaving(true);
@@ -401,17 +414,114 @@ function EditProfile({
         placeholder="Username"
         style={inputStyle}
       />
-      <input
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="Email"
-        style={inputStyle}
-      />
       {error && <p style={{ color: "#ff6b6b", margin: 0 }}>{error}</p>}
       {saved && <p style={{ color: "#5cd67a", margin: 0 }}>Saved.</p>}
       <button type="submit" disabled={saving} style={saveBtnStyle}>
         {saving ? "..." : "Save changes"}
+      </button>
+    </form>
+  );
+}
+
+function ChangeEmail({
+  currentEmail,
+  pendingEmail,
+  hasPassword,
+  accessToken,
+  onRequested,
+}: {
+  currentEmail: string;
+  pendingEmail: string | null;
+  hasPassword: boolean;
+  accessToken: string | null;
+  onRequested: (pendingEmail: string) => void;
+}): JSX.Element {
+  const [newEmail, setNewEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+
+  const { showToast } = useToast();
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+
+    if (!accessToken) {
+      setError("Not authenticated");
+      return;
+    }
+
+    const target = newEmail.trim().toLowerCase();
+    if (target === currentEmail.toLowerCase()) {
+      setError("This is already your email address.");
+      return;
+    }
+
+    setSending(true);
+    try {
+      const { message } = await requestEmailChange(
+        target,
+        password,
+        accessToken,
+      );
+      setInfo(message);
+      setNewEmail("");
+      setPassword("");
+      onRequested(target);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Email change failed";
+      setError(msg);
+      showToast(msg);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (!hasPassword) {
+    return (
+      <>
+        <h3 style={subTitleStyle}>Change email</h3>
+        <p style={{ color: "#aaa", margin: 0, fontSize: 13 }}>
+          Not available for accounts signed in with Google.
+        </p>
+      </>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} style={formStyle}>
+      <h3 style={subTitleStyle}>Change email</h3>
+      {pendingEmail && (
+        <p style={{ color: "#e0b64a", margin: 0, fontSize: 13 }}>
+          Waiting for confirmation at {pendingEmail}. Your account still uses{" "}
+          {currentEmail} until that link is opened.
+        </p>
+      )}
+      <input
+        type="email"
+        value={newEmail}
+        onChange={(e) => setNewEmail(e.target.value)}
+        placeholder="New email"
+        autoComplete="email"
+        required
+        style={inputStyle}
+      />
+      <input
+        type="password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        placeholder="Current password"
+        autoComplete="current-password"
+        required
+        style={inputStyle}
+      />
+      {error && <p style={{ color: "#ff6b6b", margin: 0 }}>{error}</p>}
+      {info && <p style={{ color: "#5cd67a", margin: 0 }}>{info}</p>}
+      <button type="submit" disabled={sending} style={saveBtnStyle}>
+        {sending ? "..." : "Send confirmation link"}
       </button>
     </form>
   );

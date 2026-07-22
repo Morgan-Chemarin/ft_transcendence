@@ -107,6 +107,40 @@ export async function resetPassword(token: string, newPassword: string): Promise
   }
 }
 
+export async function requestEmailChange(
+  newEmail: string,
+  currentPassword: string,
+  accessToken: string,
+): Promise<{ message: string }> {
+  const res = await fetch("/auth/email-change", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + accessToken,
+    },
+    credentials: "include",
+    body: JSON.stringify({ newEmail, currentPassword }),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+
+  return (await res.json()) as { message: string };
+}
+
+export async function confirmEmailChange(
+  token: string,
+): Promise<{ message: string }> {
+  const res = await fetch("/auth/email-change/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+
+  if (!res.ok) throw new Error(await extractError(res));
+
+  return (await res.json()) as { message: string };
+}
+
 // Recuperer le profil du joueur connecte pour en faire un context
 export async function fetchMyProfile(
   accessToken: string,

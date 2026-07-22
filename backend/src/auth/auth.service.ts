@@ -272,6 +272,141 @@ export class AuthService {
     };
   }
 
+  // -- REQUEST EMAIL CHANGE --
+  async requestEmailChange(
+    userId: number,
+    newEmail: string,
+    currentPassword: string,
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (!user.passwordHash) {
+      throw new BadRequestException(
+        'Email change is not available for OAuth accounts.',
+      );
+    }
+
+    const isPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.passwordHash,
+    );
+
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Invalid password');
+    }
+
+    const email = newEmail.trim().toLowerCase();
+
+    if (email === user.email?.toLowerCase()) {
+      throw new BadRequestException('This is already your email address.');
+    }
+
+    const taken = await this.prisma.user.findUnique({ where: { email } });
+
+    if (taken) {
+      throw new ConflictException('Email already in use');
+    }
+
+    const changeToken = crypto.randomBytes(32).toString('hex');
+    const hashedChangeToken = this.hashToken(changeToken);
+
+    await this.prisma.$transaction([
+      this.prisma.verificationToken.deleteMany({
+        where: { userId: user.id, type: 'EMAIL_CHANGE' },
+      }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { pendingEmail: email },
+      }),
+      this.prisma.verificationToken.create({
+        data: {
+          tokenHash: hashedChangeToken,
+          type: 'EMAIL_CHANGE',
+          expiresAt: new Date(Date.now() + 3600000), // 1h
+          userId: user.id,
+        },
+      }),
+    ]);
+
+    await this.mailService.sendEmailChangeConfirmation(email, changeToken);
+
+    this.logger.log(
+      `[${getRequestId()}] Email change requested userId=${user.id}`,
+    );
+
+    return {
+      message:
+        'A confirmation link has been sent to your new address. The change takes effect once you click it.',
+    };
+  }
+
+  // -- CONFIRM EMAIL CHANGE --
+  async confirmEmailChange(token: string) {
+    const tokenHash = this.hashToken(token);
+
+    const tokenRecord = await this.prisma.verificationToken.findFirst({
+      where: {
+        tokenHash: tokenHash,
+        type: 'EMAIL_CHANGE',
+        expiresAt: { gt: new Date() },
+      },
+      include: { user: true },
+    });
+
+    if (!tokenRecord) {
+      throw new BadRequestException('Invalid or expired token.');
+    }
+
+    const pendingEmail = tokenRecord.user.pendingEmail;
+
+    if (!pendingEmail) {
+      throw new BadRequestException('No pending email change.');
+    }
+
+    try {
+      await this.prisma.$transaction([
+        this.prisma.user.update({
+          where: { id: tokenRecord.userId },
+          data: {
+            email: pendingEmail,
+            pendingEmail: null,
+            emailVerified: true,
+          },
+        }),
+        this.prisma.verificationToken.deleteMany({
+          where: { userId: tokenRecord.userId, type: 'EMAIL_CHANGE' },
+        }),
+        this.prisma.refreshToken.deleteMany({
+          where: { userId: tokenRecord.userId },
+        }),
+      ]);
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ConflictException('Email already in use');
+      }
+      this.logger.error(
+        `[${getRequestId()}] Transaction failed during email change userId=${tokenRecord.userId}`,
+        e instanceof Error ? e.stack : String(e),
+      );
+      throw new InternalServerErrorException('Email change failed');
+    }
+
+    this.logger.log(
+      `[${getRequestId()}] Email changed successfully userId=${tokenRecord.userId}`,
+    );
+
+    return {
+      message: 'Your email has been updated. Please log in again.',
+    };
+  }
+
   async refreshToken(
     refreshToken: string,
   ): Promise<{ accessToken: string; refreshToken: string }> {

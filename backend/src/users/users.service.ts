@@ -26,10 +26,7 @@ export class UsersService {
       select: {
         id: true,
         email: true,
-        // Set while an email change is waiting for the confirmation link.
         pendingEmail: true,
-        // Never returned as-is: mapped to a hasPassword boolean below, so the
-        // front can hide password-gated forms on OAuth accounts.
         passwordHash: true,
         username: true,
         avatarUrl: true,
