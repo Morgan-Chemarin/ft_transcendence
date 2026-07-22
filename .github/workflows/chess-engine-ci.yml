@@ -1,14 +1,14 @@
-name: chess-bot CI
+name: chess-engine CI
 
 on:
   workflow_dispatch:
   push:
     branches: [main, dev, feat/bot-tests-bench]
     paths:
-      - "chess-bot/**"
+      - "chess-engine/**"
   pull_request:
     paths:
-      - "chess-bot/**"
+      - "chess-engine/**"
 
 jobs:
   test:
@@ -29,13 +29,13 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            chess-bot/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('chess-bot/Cargo.lock') }}
+            chess-engine/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('chess-engine/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
 
       - name: Install wasm-pack
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
       - name: Run tests
-        working-directory: chess-bot
+        working-directory: chess-engine
         run: wasm-pack test --headless --chrome

@@ -9,12 +9,12 @@ on:
       - 'dev-front'
     paths:
       - 'frontend/**'
-      - 'chess-bot/**'
+      - 'chess-engine/**'
       - '.github/workflows/frontend_ci.yml'
   pull_request:
     paths:
       - 'frontend/**'
-      - 'chess-bot/**'
+      - 'chess-engine/**'
       - '.github/workflows/frontend_ci.yml'
 
 concurrency:
@@ -41,8 +41,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            chess-bot/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('chess-bot/Cargo.lock') }}
+            chess-engine/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('chess-engine/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
 
       - name: Install cargo-audit
@@ -51,19 +51,19 @@ jobs:
           tool: cargo-audit
 
       - name: Dependency security audit (cargo audit)
-        working-directory: ./chess-bot
+        working-directory: ./chess-engine
         run: cargo audit
         continue-on-error: true
 
       - name: Install wasm-pack
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
-      - name: Run chess-bot unit tests (Rust)
-        working-directory: ./chess-bot
+      - name: Run chess-engine unit tests (Rust)
+        working-directory: ./chess-engine
         run: wasm-pack test --node
 
       - name: Build WASM Bot
-        working-directory: ./chess-bot
+        working-directory: ./chess-engine
         run: wasm-pack build --target web --out-dir ../frontend/src/wasm
 
       - name: Setup Node.js

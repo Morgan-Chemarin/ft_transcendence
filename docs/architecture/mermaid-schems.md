@@ -11,7 +11,7 @@ graph TB
             SocketClient["Socket.io Client"]
             Worker["Web Worker"]
             subgraph Worker
-                WASM["chess-bot\n(Rust/Minimax)"]
+                WASM["chess-engine\n(Rust/Minimax)"]
             end
         end
         subgraph Canvas["Canvas 3D"]
@@ -86,7 +86,7 @@ sequenceDiagram
     participant NestWS as NestJS Gateway
     participant React as React (GameCtx)
     participant Worker as Web Worker
-    participant WASM as chess-bot (Rust)
+    participant WASM as chess-engine (Rust)
 
     NestWS-->>React: board_update(fen)\nc'est le tour du bot
     React->>Worker: postMessage({ fen, budgetMs, maxDepth })
@@ -174,7 +174,7 @@ graph LR
     end
 
     subgraph WorkerThread["Web Worker Thread"]
-        WASM["chess-bot\n(Rust Minimax)"]
+        WASM["chess-engine\n(Rust Minimax)"]
     end
 
     Bab -->|"click event\n(from, to)"| State
