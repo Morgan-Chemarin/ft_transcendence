@@ -132,10 +132,6 @@ export class ConnectionGateway
             .emit('game_cancelled', { reason: 'opponent_left' });
           this.server.in(roomId).socketsLeave(roomId);
 
-          await this.prisma.user.update({
-            where: { id: userId },
-            data: { status: 'OFFLINE' },
-          });
           await this.connectionService.setOffline(userId);
 
           this.server.emit('user_status_changed', {

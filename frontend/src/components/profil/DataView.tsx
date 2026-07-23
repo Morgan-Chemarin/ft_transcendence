@@ -97,6 +97,9 @@ export function DataView({
       <dl className="m-0 flex flex-col gap-1.5">
         <Row label="Username" value={profile.username} />
         <Row label="Email" value={profile.email} />
+        {profile.pendingEmail && (
+          <Row label="Pending email" value={profile.pendingEmail} />
+        )}
         <Row label="Member since" value={fmtDate(profile.createdAt)} />
       </dl>
 
