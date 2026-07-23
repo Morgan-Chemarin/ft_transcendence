@@ -1,6 +1,4 @@
 
-TERM = terminator
-
 # ============================================================
 #  PROD stack  (docker-compose.yml)
 # ============================================================
@@ -106,6 +104,8 @@ status:
 logs:
 	$(COMPOSE) logs -f
 
+TERM = terminator
+
 # open an interactive shell in a PROD container <name>, e.g. make shell-backend
 shell-%:
 	$(TERM) -e "bash -c '$(COMPOSE) exec -it $* sh; exec bash'"
@@ -116,9 +116,13 @@ shell-dev-%:
 
 # --- Chess bot (Rust engine, native) ------
 
+BENCH_MAX_DEPTH ?= 12
+BENCH_PERFT_DEPTH ?= 5
+
 # run the engine's native benchmarks
 bot-bench:
-	cd chess-engine && cargo test bench_ --profile bench-native --target x86_64-unknown-linux-gnu -- --ignored --nocapture --test-threads=1
+	cd chess-engine && BENCH_MAX_DEPTH=$(BENCH_MAX_DEPTH) BENCH_PERFT_DEPTH=$(BENCH_PERFT_DEPTH) \
+		cargo test bench_ --profile bench-native --target x86_64-unknown-linux-gnu -- --ignored --nocapture --test-threads=1
 
 # profile the engine and write chess-engine/flamegraph.svg
 bot-flamegraph:
