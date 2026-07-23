@@ -8,8 +8,8 @@
 //docs :
 // https://developer.mozilla.org/fr/docs/Web/API/Window/postMessage
 
-import init, { ChessEngine } from "../wasm/chess_bot.js";
-import wasmUrl from "../wasm/chess_bot_bg.wasm?url";
+import init, { ChessEngine } from "../wasm/chess_engine.js";
+import wasmUrl from "../wasm/chess_engine_bg.wasm?url";
 import type { WorkerRequest, WorkerResponse } from "./types.js";
 
 let engine: ChessEngine | null = null;

@@ -8,9 +8,9 @@ async function extractError(res: Response): Promise<string> {
     if (Array.isArray(body.message)) return body.message.join(", ");
     if (body.message) return body.message;
   } catch {
-    // corps non-JSON, on ignore
+    // non-JSON body, ignore
   }
-  return `Erreur ${res.status}`;
+  return `Error ${res.status}`;
 }
 
 export interface LoginResponse {
@@ -89,7 +89,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
 
   if (!res.ok) {
     const data = await res.json();
-    throw new Error(data.message || "Erreur");
+    throw new Error(data.message || "Error");
   }
 }
 
@@ -103,7 +103,7 @@ export async function resetPassword(token: string, newPassword: string): Promise
 
   if (!res.ok) {
     const data = await res.json();
-    throw new Error(data.message || "Erreur");
+    throw new Error(data.message || "Error");
   }
 }
 
@@ -155,7 +155,7 @@ export async function fetchMyProfile(
   });
 
   if (!res.ok) {
-    throw new Error("Impossible de récupérer le profil");
+    throw new Error("Unable to fetch profile");
   }
 
   return (await res.json()) as ProfileResponse;

@@ -13,7 +13,7 @@ log) is covered in **§6 “Tests, Benchmarks & Profiling”** at the bottom of 
 ## 1. The big picture
 
 The bot is a **Rust chess engine** compiled to **WebAssembly**. It lives in
-`chess-bot/` and exposes a tiny API through `#[wasm_bindgen]`. The frontend calls
+`chess-engine/` and exposes a tiny API through `#[wasm_bindgen]`. The frontend calls
 it like a normal JS module, but the heavy thinking happens in compiled Rust
 running off the main thread.
 
@@ -333,7 +333,7 @@ data across a narrow boundary.
 ### The engine's public API
 
 ```rust
-// chess-bot/src/lib.rs
+// chess-engine/src/lib.rs
 #[wasm_bindgen]
 pub struct ChessEngine { ... }
 
@@ -373,21 +373,21 @@ That's the whole reason the contract is "FEN in, UCI out".
 
 ### Building it
 
-`wasm-pack build --target web` (run in `chess-bot/`, orchestrated by the
+`wasm-pack build --target web` (run in `chess-engine/`, orchestrated by the
 Makefile) produces:
 
 ```
 pkg/
-├── chess_bot_bg.wasm   # the binary
-├── chess_bot.js        # generated JS glue (loads the wasm, encodes/decodes strings)
-└── chess_bot.d.ts      # TS types
+├── chess_engine_bg.wasm   # the binary
+├── chess_engine.js        # generated JS glue (loads the wasm, encodes/decodes strings)
+└── chess_engine.d.ts      # TS types
 ```
 
 The binary is static — compiled once, not rebuilt on each start. On the frontend:
 
 ```js
-import init, { ChessEngine } from "./wasm/chess_bot.js";
-import wasmUrl from "./wasm/chess_bot_bg.wasm?url"; // ?url → Vite returns the URL, doesn't bundle it
+import init, { ChessEngine } from "./wasm/chess_engine.js";
+import wasmUrl from "./wasm/chess_engine_bg.wasm?url"; // ?url → Vite returns the URL, doesn't bundle it
 
 await init(wasmUrl);     // load + initialise the module
 const engine = new ChessEngine();
@@ -495,7 +495,7 @@ native `cargo test` won't work without an explicit override. The chosen path is
 CI than headless Chrome, and enough here since the tests use no browser APIs.
 
 ```bash
-cd chess-bot
+cd chess-engine
 wasm-pack test --node                        # the normal run
 wasm-pack test --node -- --include-ignored   # include the slow/ignored ones
 cargo test --target x86_64-unknown-linux-gnu # fast native loop while developing
@@ -533,7 +533,7 @@ a change on the same machine.
 
 `src/engine/bench.rs` (gated behind `#[cfg(test)]`) times `find_best_move` on a few
 representative positions (quiet `start`, a `middlegame`, an `endgame`) and a `perft`
-sweep. Run it manually from `chess-bot/`:
+sweep. Run it manually from `chess-engine/`:
 
 ```bash
 # 1. Save a baseline before any change
@@ -548,8 +548,8 @@ cargo test bench_find_best_move --profile bench-native \
   | tee bench-results/$(date +%s).txt
 
 # 3. Compare (run from ft_transcendence/)
-./chess-bot/scripts/bench_compare.sh                       # baseline/bench.txt vs latest bench-results/
-./chess-bot/scripts/bench_compare.sh old.txt new.txt       # or two explicit files
+./chess-engine/scripts/bench_compare.sh                       # baseline/bench.txt vs latest bench-results/
+./chess-engine/scripts/bench_compare.sh old.txt new.txt       # or two explicit files
 ```
 
 Sample output:
@@ -561,8 +561,8 @@ Sample output:
 [bench] perft d4     :  31ms | 197281 nodes | 6363903 nps
 ```
 
-`bench_compare.sh` defaults to `chess-bot/baseline/bench.txt` and the most recent
-`chess-bot/bench-results/[0-9]*.txt`; pass two explicit paths to compare any two
+`bench_compare.sh` defaults to `chess-engine/baseline/bench.txt` and the most recent
+`chess-engine/bench-results/[0-9]*.txt`; pass two explicit paths to compare any two
 results. Gains/regressions past the threshold (env `GAIN_PCT`/`REGR_PCT`, default 5 %)
 are highlighted green / red.
 

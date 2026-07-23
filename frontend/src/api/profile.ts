@@ -55,6 +55,35 @@ export interface ProfileFields {
   status: string;
 }
 
+// Public profile of another user (GET /users/:username) — no email.
+export interface PublicProfile {
+  id: number;
+  username: string;
+  avatarUrl: string;
+  status: string;
+  createdAt: string;
+  gamesAsWhite: GameRecord[];
+  gamesAsBlack: GameRecord[];
+}
+
+export async function getUserProfile(
+  username: string,
+  token: string,
+): Promise<PublicProfile> {
+  const res = await fetch(`/users/${encodeURIComponent(username)}`, {
+    headers: { Authorization: "Bearer " + token },
+  });
+
+  if (!res.ok) {
+    if (res.status === 401)
+      throw new Error("Session expired, please log in again");
+    if (res.status === 404) throw new Error("User not found");
+    throw new Error("Error " + res.status);
+  }
+
+  return (await res.json()) as PublicProfile;
+}
+
 export async function updateProfile(
   input: UpdateProfileInput,
   token: string,

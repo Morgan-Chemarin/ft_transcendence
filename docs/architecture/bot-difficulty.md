@@ -1,7 +1,7 @@
 # Bot Difficulty — Root Softmax Sampling
 
 How the four difficulty levels of the AI opponent are implemented. This is a
-companion to [`chess-bot.md`](./chess-bot.md) (the engine end to end); read that
+companion to [`chess-engine.md`](./chess-engine.md) (the engine end to end); read that
 first for minimax, alpha-beta, the transposition table (TT), iterative deepening
 and the WASM/Web-Worker boundary.
 
@@ -163,9 +163,9 @@ makes that second pass fast.
 
 Engine (Rust — needs a wasm rebuild):
 
-- `chess-bot/src/engine/minimax.rs` — new `find_move_weighted` (root scoring +
+- `chess-engine/src/engine/minimax.rs` — new `find_move_weighted` (root scoring +
   softmax sampling).
-- `chess-bot/src/lib.rs` — new `#[wasm_bindgen]` method `find_best_move_weighted`.
+- `chess-engine/src/lib.rs` — new `#[wasm_bindgen]` method `find_best_move_weighted`.
 
 Frontend (TypeScript):
 

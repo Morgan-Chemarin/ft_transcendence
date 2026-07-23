@@ -16,14 +16,14 @@ export function AuthInput({
 
   return (
     <div>
-      <label htmlFor={inputId} className="mb-1 block text-sm text-secondary-foreground">
+      <label htmlFor={inputId} className="mb-1 block text-sm text-tavern-gold-light">
         {label}
       </label>
       <input
         id={inputId}
         name={name}
         className={cn(
-			`w-full rounded-md border border-secondary-foreground/30 bg-primary px-3 py-2 text-white outline-none focus:border-primary-foreground`,
+			`w-full rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-3 py-2 text-tavern-cream outline-none focus:border-tavern-gold`,
 			className)
 		}
         {...props}

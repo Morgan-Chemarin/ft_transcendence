@@ -5,10 +5,10 @@ fn main() {}
 fn main() {
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
-    use chess_bot::board::Board;
-    use chess_bot::board::fen::FenInfo;
-    use chess_bot::engine::minimax::find_best_move;
-    use chess_bot::engine::search_context::{SearchContext, SearchParams};
+    use chess_engine::board::Board;
+    use chess_engine::board::fen::FenInfo;
+    use chess_engine::engine::minimax::find_best_move;
+    use chess_engine::engine::search_context::{SearchContext, SearchParams};
 
     let fen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
     let depth: u8 = std::env::var("FLAMEGRAPH_DEPTH")

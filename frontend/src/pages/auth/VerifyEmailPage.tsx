@@ -25,24 +25,24 @@ export function VerifyEmailPage({ token, onGoToLogin }: Props) {
 
       if (res.ok) {
         setStatus("success");
-        setMessage(data.message || "Email vérifié !");
+        setMessage(data.message || "Email verified!");
       } else {
         setStatus("error");
-        setMessage(data.message || "Token invalide ou expiré.");
+        setMessage(data.message || "Invalid or expired token.");
       }
     } catch {
       setStatus("error");
-      setMessage("Erreur réseau.");
+      setMessage("Network error.");
     }
   };
 
   if (status === "success") {
     return (
-      <AuthLayout title="Email vérifié !" subtitle={message}>
+      <AuthLayout title="Email verified!" subtitle={message}>
         <div className="space-y-4 text-center">
           <p className="text-4xl">✅</p>
           <AuthButton type="button" onClick={onGoToLogin}>
-            Se connecter
+            Log in
           </AuthButton>
         </div>
       </AuthLayout>
@@ -51,12 +51,12 @@ export function VerifyEmailPage({ token, onGoToLogin }: Props) {
 
   if (status === "error") {
     return (
-      <AuthLayout title="Erreur de vérification">
+      <AuthLayout title="Verification error">
         <div className="space-y-4 text-center">
           <p className="text-4xl">❌</p>
-          <p className="text-sm text-secondary-foreground">{message}</p>
+          <p className="text-sm text-tavern-gold-light">{message}</p>
           <AuthButton type="button" variant="secondary" onClick={onGoToLogin}>
-            Retour au login
+            Back to log-in
           </AuthButton>
         </div>
       </AuthLayout>
@@ -65,15 +65,15 @@ export function VerifyEmailPage({ token, onGoToLogin }: Props) {
 
   return (
     <AuthLayout
-      title="Vérification de l'email"
-      subtitle="Cliquez sur le bouton pour activer votre compte."
+      title="Email verification"
+      subtitle="Click the button to activate your account."
     >
       <div className="space-y-4 text-center">
-        
+
         <AuthButton type="button" disabled={status === "loading"} onClick={handleVerify}>
-          {status === "loading" ? "Vérification..." : "Vérifier mon email"}
+          {status === "loading" ? "Verifying..." : "Verify my email"}
         </AuthButton>
-        
+
       </div>
     </AuthLayout>
   );

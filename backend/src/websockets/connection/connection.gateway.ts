@@ -5,12 +5,8 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { JwtService } from '@nestjs/jwt';
-import { PrismaService } from '../../prisma/prisma.service';
-import { PresenceService } from './presence.service';
-import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
-import { InvitationService } from '../invitation/invitation.service';
+import { ConnectionService } from './connection.service';
 import { UtilsService } from '../utils/utils.service';
 import { BotService } from '../bot/bot.service';
 
@@ -33,90 +29,51 @@ export class ConnectionGateway
   private readonly logger = new Logger(ConnectionGateway.name);
 
   constructor(
-    private prisma: PrismaService,
-    private jwtService: JwtService,
-    private presenceService: PresenceService,
-    private configService: ConfigService,
-    private invitationService: InvitationService,
+    private connectionService: ConnectionService,
     private utilsService: UtilsService,
     private botService: BotService,
   ) {}
 
   // When a client connect (automatically)
   async handleConnection(client: Socket) {
+    // Client send a token (handshake)
+    const user = this.connectionService.verifyToken(client.handshake.auth?.token);
+
+    if (!user) {
+      this.logger.warn(
+        `[WS] Connection rejected: missing or invalid token (socketId=${client.id})`,
+      );
+      return client.disconnect();
+    }
+
     try {
-      // Client send a token (handshake)
-      const token = client.handshake.auth?.token;
+      client.data.user = user;
+      client.join(`user_${user.id}`);
 
-      if (!token) {
-        this.logger.warn(
-          `[WS] Connection rejected: No token provided (socketId=${client.id})`,
-        );
-        return client.disconnect();
-      }
-
-      const payload = this.jwtService.verify(token, {
-        secret: this.configService.get('JWT_SECRET'),
-      });
-
-      client.data.user = {
-        id: payload.sub,
-        username: payload.username,
-      };
-
-      client.join(`user_${client.data.user.id}`);
-
-      this.presenceService.addUser(payload.sub, client.id); // Add user to the map (userID - WebSocket ID)
-
-      await this.prisma.user.update({
-        where: { id: payload.sub },
-        data: { status: 'ONLINE' },
-      });
+      await this.connectionService.registerConnection(user.id, client.id);
 
       this.server.emit('user_status_changed', {
-        userId: payload.sub,
+        userId: user.id,
         status: 'ONLINE',
       });
 
-      const activeGame = await this.prisma.game.findFirst({
-        where: {
-          OR: [
-            { whiteId: client.data.user.id },
-            { blackId: client.data.user.id },
-          ],
-          result: 'ONGOING',
-          status: 'ACTIVE',
-        },
-      });
-      if (activeGame && activeGame.whiteId !== activeGame.blackId) {
-        this.utilsService.cancelDisconnectTimer(client.data.user.id);
-        const roomId = `game_${activeGame.id}`;
+      const reconnect = await this.connectionService.findReconnectableGame(
+        user.id,
+      );
+      if (reconnect) {
+        const roomId = `game_${reconnect.gameId}`;
         client.join(roomId);
-        const currentFEN = activeGame.fen[activeGame.fen.length - 1];
-        client.emit('game_reconnected', {
-          gameId: activeGame.id,
-          fen: currentFEN,
-          moves: activeGame.moves,
-          whiteId: activeGame.whiteId,
-          blackId: activeGame.blackId,
-          whiteTimeMs: activeGame.whiteTimeMs,
-          blackTimeMs: activeGame.blackTimeMs,
-          turnStartedAt: activeGame.turnStartedAt,
-          activeColor: activeGame.activeColor,
-          inConnectionStage: this.utilsService.isInReadyStage(activeGame.id),
-          readyMsLeft: this.utilsService.readyMsLeft(activeGame.id),
-        });
+        client.emit('game_reconnected', reconnect);
         client.broadcast
           .to(roomId)
-          .emit('opponent_reconnected', { userId: client.data.user.id });
+          .emit('opponent_reconnected', { userId: user.id });
       }
 
-      this.logger.log(
-        `[WS] Connected userId=${payload.sub} socketId=${client.id}`,
-      );
+      this.logger.log(`[WS] Connected userId=${user.id} socketId=${client.id}`);
     } catch (error) {
-      this.logger.warn(
-        `[WS] Connection rejected: Invalid token (socketId=${client.id})`,
+      this.logger.error(
+        `[WS] Connection setup failed for userId=${user.id} socketId=${client.id}`,
+        error instanceof Error ? error.stack : String(error),
       );
       return client.disconnect();
     }
@@ -131,7 +88,10 @@ export class ConnectionGateway
 
     const userId = user.id;
 
-    const isOffline = this.presenceService.removeUser(userId, client.id); // remove from map
+    const isOffline = this.connectionService.unregisterConnection(
+      userId,
+      client.id,
+    );
     if (!isOffline) {
       this.logger.log(`[WS] Closed socket for userId=${userId}.`);
       return;
@@ -143,12 +103,7 @@ export class ConnectionGateway
       // Remove any temporary bot game left behind by this player.
       await this.botService.deleteUserBotGames(userId);
 
-      const user = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { activity: true },
-      });
-
-      if (user?.activity === 'IN_GAME') {
+      if (await this.connectionService.isInGame(userId)) {
         const res = await this.utilsService.handlePlayerDisconnection(
           userId,
           (forfeitResult) => {
@@ -181,6 +136,7 @@ export class ConnectionGateway
             where: { id: userId },
             data: { status: 'OFFLINE' },
           });
+          await this.connectionService.setOffline(userId);
 
           this.server.emit('user_status_changed', {
             userId: userId,
@@ -198,18 +154,12 @@ export class ConnectionGateway
             outcome: res.outcome,
           });
 
-          await this.prisma.user.update({
-            where: { id: userId },
-            data: { status: 'OFFLINE' },
-          });
+          await this.connectionService.setOffline(userId);
           return;
         }
       }
 
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { status: 'OFFLINE', activity: 'AVAILABLE' },
-      });
+      await this.connectionService.setOffline(userId, true);
 
       this.server.emit('user_status_changed', {
         userId: userId,

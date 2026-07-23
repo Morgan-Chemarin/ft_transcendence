@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getMyProfile, updateProfile, uploadAvatar } from "../api/profile";
 import type {
+  GameRecord,
   MyProfile,
   ProfileFields,
   UpdateProfileInput,
@@ -10,8 +11,9 @@ import { requestEmailChange } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { getFriends, type Friend } from "../api/friends";
-import { useNavigate } from "react-router-dom";
-import { useToast } from "../lib/toast";
+import { showToast } from "../lib/toast";
+import { DataView } from "../components/profil/DataView";
+import { EditProfile } from "../components/profil/EditProfile";
 
 // Profile page — a read-only view of the authenticated user's account details
 // plus an edit form (PATCH /users/me).
@@ -20,7 +22,6 @@ export function ProfilePage(): JSX.Element {
   const { socket } = useSocket();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [friends, setFriends] = useState<Friend[]>([]);
   // Cache-busting: changing this value forces the browser to reload the avatar
@@ -31,13 +32,12 @@ export function ProfilePage(): JSX.Element {
     let cancelled = false;
 
     if (!accessToken) {
-      setError("Not authenticated");
+      showToast("Not authenticated", "error");
       setLoading(false);
       return;
     }
 
     setLoading(true);
-    setError(null);
 
     // On lance les deux requêtes
     const p1 = getMyProfile(accessToken)
@@ -45,17 +45,15 @@ export function ProfilePage(): JSX.Element {
         if (!cancelled) setProfile(d);
       })
       .catch((e) => {
-        if (!cancelled) setError("Err Profile: " + e.message);
+        if (!cancelled) showToast("Err Profile: " + e.message, "error");
       });
 
     const p2 = getFriends(accessToken)
       .then((f) => {
-        console.log("✅ MISE A JOUR DU STATE FRIENDS AVEC :", f);
         if (!cancelled) setFriends(f);
       })
       .catch((e) => {
-        console.error("❌ ERREUR GETFRIENDS :", e);
-        if (!cancelled) setError("Err Friends: " + e.message);
+        if (!cancelled) showToast("Err Friends: " + e.message, "error");
       });
 
     // On attend que les deux soient finies (bien ou mal)
@@ -67,30 +65,6 @@ export function ProfilePage(): JSX.Element {
       cancelled = true;
     };
   }, [accessToken]);
-
-  // useEffect(() => {
-  //   let cancelled = false;
-
-  //   if (!data?.user?.id) {
-  //     setAvatarUrl(null);
-  //     return;
-  //   }
-
-  //   fetchAvatar(data.user.id)
-  //     .then((res) => {
-  //       if (cancelled) return;
-  //       setAvatarUrl(
-  //         res.avatarUrl ? `/uploads/avatars/${res.avatarUrl}` : null,
-  //       );
-  //     })
-  //     .catch(() => {
-  //       if (!cancelled) setAvatarUrl(null);
-  //     });
-
-  //   return () => {
-  //     cancelled = true;
-  //   };
-  // }, [data?.user?.id]);
 
   useEffect(() => {
     if (!socket) return;
@@ -140,15 +114,14 @@ export function ProfilePage(): JSX.Element {
   };
 
   return (
-    <div style={pageStyle}>
-      <h1 style={{ margin: 0 }}>Profile</h1>
+    <div className="min-h-full flex flex-col items-center gap-4 px-4 sm:px-6 pt-6 md:pt-12 pb-10">
+      <h1 className="text-3xl md:text-4xl font-bold text-center">Profile</h1>
 
-      <section style={sectionStyle}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Account</h2>
-        <p style={{ color: "#aaa", marginTop: 0 }}>Your account details.</p>
+      <section className="w-full max-w-2xl rounded-xl border border-tavern-divider/40 bg-tavern-ink/40 p-5">
+        <h2 className="mb-1 text-lg font-semibold text-tavern-gold">Account</h2>
+        <p className="mt-0 text-tavern-gold-light">Your account details.</p>
 
-        {loading && <p style={{ color: "#aaa" }}>Loading...</p>}
-        {error && <p style={{ color: "#ff6b6b" }}>{error}</p>}
+        {loading && <p className="text-tavern-gold-light">Loading...</p>}
         {profile && (
           <>
             <DataView

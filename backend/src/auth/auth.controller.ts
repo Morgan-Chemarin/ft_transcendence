@@ -28,10 +28,44 @@ import { Throttle } from '@nestjs/throttler';
 
 @Controller('auth')
 export class AuthController {
+  /* Non-httpOnly companion cookie: lets the frontend know a session *might*
+     exist (same lifetime as the refresh token) without ever exposing the
+     refresh token itself, so it can skip calling /auth/refresh when there is
+     clearly nothing to refresh (never logged in, or past the 7-day expiry). */
+  private static readonly SESSION_HINT_COOKIE = 'hasSession';
+
   constructor(
     private authService: AuthService,
     private configService: ConfigService,
   ) {}
+
+  private setSessionCookies(
+    res: Response,
+    refreshToken: string,
+    sameSite: 'strict' | 'lax' = 'strict',
+  ) {
+    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
+    const maxAge = (duration as number) * 24 * 60 * 60 * 1000;
+    const secure = process.env.NODE_ENV === 'production';
+
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      sameSite,
+      secure,
+      maxAge,
+    });
+    res.cookie(AuthController.SESSION_HINT_COOKIE, '1', {
+      httpOnly: false,
+      sameSite,
+      secure,
+      maxAge,
+    });
+  }
+
+  private clearSessionCookies(res: Response) {
+    res.clearCookie('refreshToken');
+    res.clearCookie(AuthController.SESSION_HINT_COOKIE);
+  }
 
   @Get('me')
   async me(@Req() req: Request) {
@@ -110,6 +144,7 @@ export class AuthController {
       secure: process.env.NODE_ENV === 'production', // HTTPS only in prod
       maxAge: (duration as number) * 24 * 60 * 60 * 1000,
     });
+    this.setSessionCookies(res, result.refreshToken);
 
     const { refreshToken, ...publicData } = result;
 
@@ -139,9 +174,12 @@ export class AuthController {
         secure: process.env.NODE_ENV === 'production',
         maxAge: (duration as number) * 24 * 60 * 60 * 1000,
       });
+
+      /* Update cookies with the new refresh token */
+      this.setSessionCookies(res, tokens.refreshToken);
       return { accessToken: tokens.accessToken };
     } catch (error) {
-      res.clearCookie('refreshToken');
+      this.clearSessionCookies(res);
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
   }
@@ -163,13 +201,7 @@ export class AuthController {
       user.username,
     );
 
-    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: (duration as number) * 24 * 60 * 60 * 1000,
-    });
+    this.setSessionCookies(res, tokens.refreshToken, 'lax');
 
     const rawUrl =
       this.configService.get<string>('FRONTEND_URL') || 'localhost:5173';
@@ -187,7 +219,7 @@ export class AuthController {
       await this.authService.logoutDevice(refreshToken);
     }
 
-    res.clearCookie('refreshToken');
+    this.clearSessionCookies(res);
     return { message: `See you soon !` };
   }
 
@@ -203,7 +235,7 @@ export class AuthController {
 
     await this.authService.logoutAll(req.user.id);
 
-    res.clearCookie('refreshToken');
+    this.clearSessionCookies(res);
     return { message: `Logged out from all devices, ${req.user.username}!` };
   }
 }

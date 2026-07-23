@@ -23,7 +23,6 @@ export function FriendSection({
     searchResults,
     searching,
     loading,
-    error,
     message,
     onSearchUsername,
     onAddFriendById,
@@ -34,7 +33,7 @@ export function FriendSection({
 
   return (
     <div className="w-full max-w-md mx-auto p-4">
-      {message && <p className="text-indigo-300 mb-2 text-sm">{message}</p>}
+      {message && <p className="text-tavern-gold-light mb-2 text-sm">{message}</p>}
         
       {/* form add friend */}
       <AddFriendForm
@@ -59,7 +58,6 @@ export function FriendSection({
       <FriendsList
         friends={friends}
         loading={loading}
-        error={error}
         onOpenChat={onOpenChat}
         onRemove={onRemoveFriend}
       />
