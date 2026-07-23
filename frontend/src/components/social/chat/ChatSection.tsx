@@ -9,7 +9,7 @@ import { ChatGameInvite } from "./ChatGameInvite";
 import { ChatGameProposal } from "./ChatGameProposal";
 import { ChatInput } from "./ChatInput";
 
-import type { GameInvitation } from "../social.types";
+import type { GameInvitation, SocialTab } from "../social.types";
 
 type ChatSectionProps = {
   selectedFriend?: { id: number; username: string; avatarUrl: string | null; status: "ONLINE" | "OFFLINE" } | null;
@@ -21,6 +21,8 @@ type ChatSectionProps = {
 
   invitingFriendId?: number | null;
   onCancelInvite?: () => void;
+  isSocialOpen?: boolean;
+  activeTab?: SocialTab;
 };
 
 export function ChatSection({
@@ -33,6 +35,8 @@ export function ChatSection({
 
   invitingFriendId = null,
   onCancelInvite,
+  isSocialOpen = false,
+  activeTab = "friends",
 }: ChatSectionProps): JSX.Element {
 
   const { accessToken, user } = useAuth();
@@ -58,7 +62,16 @@ export function ChatSection({
     isTimeControlValid,
     isInvitingSelectedFriend,
     handleGameButtonClick,
-  } = useChat(selectedFriendId, accessToken, socket, invitingFriendId, onInviteGame, onCancelInvite);
+  } = useChat(
+    selectedFriendId,
+    accessToken,
+    socket,
+    invitingFriendId,
+    onInviteGame,
+    onCancelInvite,
+    isSocialOpen,
+    activeTab
+  );
 
   // fonction pour bloquer quelqu'un
   const handleBlockClick = async () => {
@@ -116,17 +129,15 @@ export function ChatSection({
             onGameButtonClick={handleGameButtonClick}
           />
 
-          <div className="flex-1 min-h-0 overflow-hidden">
-            <ChatMessageList
-              messages={messages}
-              loading={loading}
-              userId={user?.id}
-              myAvatarUrl={user?.avatarUrl}
-              friendAvatarUrl={selectedFriend?.avatarUrl}
-              myUsername={user?.username}
-              friendUsername={selectedFriend?.username}
-            />
-          </div>
+          <ChatMessageList
+            messages={messages}
+            loading={loading}
+            userId={user?.id}
+            myAvatarUrl={user?.avatarUrl}
+            friendAvatarUrl={selectedFriend?.avatarUrl}
+            myUsername={user?.username}
+            friendUsername={selectedFriend?.username}
+          />
 
           <ChatGameInvite
             invitation={invitationForCurrentConversation}
