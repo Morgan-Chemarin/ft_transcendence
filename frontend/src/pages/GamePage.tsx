@@ -147,7 +147,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         <div className="w-full flex justify-center mt-2 mb-1.5">
           <div className="w-full max-w-[80vh] min-[1400px]:max-w-[1400px] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-[17px] font-bold" style={{ fontFamily: "'Roboto', sans-serif" }}>
+              <span className="text-[17px] font-bold font-roboto">
                 {opponentName}
               </span>
               {connectionStage === "opponent_gone" && (
@@ -174,7 +174,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         {isFullscreen && clockReady && !gameOver && !gameEnding && (
           <>
             <div className="pointer-events-none absolute z-30 flex items-center gap-2 top-2 left-1/2 -translate-x-1/2 min-[1400px]:top-[calc(50%-2.6rem)] min-[1400px]:left-auto min-[1400px]:right-3 min-[1400px]:translate-x-0">
-              <span className="text-[13px] font-bold text-white/90" style={{ fontFamily: "'Roboto', sans-serif" }}>
+              <span className="text-[13px] font-bold text-white/90 font-roboto">
                 {opponentName}
               </span>
               {connectionStage === "opponent_gone" && (
@@ -183,7 +183,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               <TimerChip time={oppTime} active={oppActive} />
             </div>
             <div className="pointer-events-none absolute z-30 flex items-center gap-2 bottom-2 left-1/2 -translate-x-1/2 min-[1400px]:bottom-[calc(50%-2.6rem)] min-[1400px]:left-auto min-[1400px]:right-3 min-[1400px]:translate-x-0">
-              <span className="text-[13px] font-bold text-white/90" style={{ fontFamily: "'Roboto', sans-serif" }}>
+              <span className="text-[13px] font-bold text-white/90 font-roboto">
                 {user!.username}
               </span>
               <TimerChip time={myTime} active={myActive} />
@@ -239,10 +239,9 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         {botThinking && (
           <div className="absolute top-3 left-0 right-0 flex justify-center pointer-events-none">
             <span
-              className="flex items-center gap-2 px-5 py-2 rounded-md border border-tavern-edge text-tavern-cream text-[15px]"
+              className="flex items-center gap-2 px-5 py-2 rounded-md border border-tavern-edge text-tavern-cream text-[15px] font-tavern font-semibold"
               style={{
                 ...TAVERN_SURFACE,
-                fontWeight: 600,
                 boxShadow:
                   "inset 0 1px 0 rgba(255,220,150,0.25), 0 2px 8px rgba(0,0,0,0.5)",
               }}
@@ -284,10 +283,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
             </PillButton>
             {confirmResign ? (
               <>
-                <span
-                  className="text-[11px] sm:text-[13px] text-white/90"
-                  style={{ fontFamily: "'Exo 2', sans-serif" }}
-                >
+                <span className="text-[11px] sm:text-[13px] text-white/90 font-ui">
                   Resign?
                 </span>
                 <PillButton
@@ -318,7 +314,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
         {incomingDrawOffer && !gameOver && (
           <div className="absolute top-16 left-0 right-0 flex justify-center z-20 pointer-events-none">
             <div
-              className="pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-lg border border-tavern-edge text-tavern-cream"
+              className="pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-lg border border-tavern-edge text-tavern-cream font-tavern"
               style={{
                 ...TAVERN_SURFACE,
                 boxShadow:
@@ -328,15 +324,13 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
               <span className="text-[15px]">Opponent offers a draw</span>
               <button
                 onClick={() => respondDraw(true)}
-                className="rounded-md px-3 py-1 text-[13px] bg-[#15803d]/80 text-white border border-[#4ade80]/40 cursor-pointer"
-                style={{ fontFamily: "'Exo 2', sans-serif" }}
+                className="rounded-md px-3 py-1 text-[13px] bg-[#15803d]/80 text-white border border-[#4ade80]/40 cursor-pointer font-ui"
               >
                 Accept
               </button>
               <button
                 onClick={() => respondDraw(false)}
-                className="rounded-md px-3 py-1 text-[13px] bg-black/50 text-white/80 border border-white/30 cursor-pointer"
-                style={{ fontFamily: "'Exo 2', sans-serif" }}
+                className="rounded-md px-3 py-1 text-[13px] bg-black/50 text-white/80 border border-white/30 cursor-pointer font-ui"
               >
                 Decline
               </button>
@@ -346,10 +340,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
 
         {notice && (
           <div className="absolute top-14 left-0 right-0 flex justify-center z-20 pointer-events-none">
-            <span
-              className="px-4 py-1.5 rounded-md bg-black/70 text-white/90 text-[13px]"
-              style={{ fontFamily: "'Exo 2', sans-serif" }}
-            >
+            <span className="px-4 py-1.5 rounded-md bg-black/70 text-white/90 text-[13px] font-ui">
               {notice}
             </span>
           </div>
@@ -374,7 +365,7 @@ export function GamePage({ onBack }: { onBack: () => void }): JSX.Element {
       {showNames && (
         <div className="w-full flex justify-center mt-1.5">
           <div className="w-full max-w-[80vh] min-[1400px]:max-w-[1400px] flex items-center justify-between gap-3">
-            <span className="text-[17px] font-bold" style={{ fontFamily: "'Roboto', sans-serif" }}>
+            <span className="text-[17px] font-bold font-roboto">
               {user!.username}
             </span>
             {clockReady && <TimerChip time={myTime} active={myActive} />}

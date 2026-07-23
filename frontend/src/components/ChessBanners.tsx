@@ -14,12 +14,8 @@ export function ChooseSideBanner({
       <div className="flex items-center gap-4">
         <span className="text-[18px] sm:text-[30px] text-tavern-brass">⚜</span>
         <span
-          className="text-[32px] sm:text-[56px] leading-none text-tavern-brown"
-          style={{
-            fontWeight: 700,
-            letterSpacing: "0.04em",
-            textShadow: "0 1px 0 rgba(255,248,225,0.55)",
-          }}
+          className="text-[32px] sm:text-[56px] leading-none text-tavern-brown font-bold tracking-[0.04em]"
+          style={{ textShadow: "0 1px 0 rgba(255,248,225,0.55)" }}
         >
           Choose Your Side
         </span>
@@ -29,9 +25,8 @@ export function ChooseSideBanner({
       <div className="flex gap-4 sm:gap-8">
         <button
           onClick={() => onChoose(false)}
-          className="group flex flex-col items-center gap-2 sm:gap-4 px-8 sm:px-16 py-5 sm:py-9 rounded-lg border-2 border-tavern-ink cursor-pointer transition-all duration-200 hover:scale-105 hover:border-tavern-gold"
+          className="group flex flex-col items-center gap-2 sm:gap-4 px-8 sm:px-16 py-5 sm:py-9 rounded-lg border-2 border-tavern-ink font-tavern cursor-pointer transition-all duration-200 hover:scale-105 hover:border-tavern-gold"
           style={{
-            fontFamily: "'Grenze Gotisch', serif",
             background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
             boxShadow:
               "0 4px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,220,150,0.08)",
@@ -40,18 +35,14 @@ export function ChooseSideBanner({
           <span className="text-[60px] sm:text-[96px] leading-none transition-transform duration-200 group-hover:scale-110 text-tavern-gold-light">
             ♚
           </span>
-          <span
-            className="text-[22px] sm:text-[32px] text-parchment"
-            style={{ fontWeight: 700 }}
-          >
+          <span className="text-[22px] sm:text-[32px] text-parchment font-bold">
             Blacks
           </span>
         </button>
         <button
           onClick={() => onChoose(true)}
-          className="group flex flex-col items-center gap-2 sm:gap-4 px-8 sm:px-16 py-5 sm:py-9 rounded-lg border-2 border-parchment-dark cursor-pointer transition-all duration-200 hover:scale-105 hover:border-tavern-brass"
+          className="group flex flex-col items-center gap-2 sm:gap-4 px-8 sm:px-16 py-5 sm:py-9 rounded-lg border-2 border-parchment-dark font-tavern cursor-pointer transition-all duration-200 hover:scale-105 hover:border-tavern-brass"
           style={{
-            fontFamily: "'Grenze Gotisch', serif",
             background: "linear-gradient(160deg, #f7f0e0 0%, #e8d9b4 100%)",
             boxShadow:
               "0 4px 16px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.6)",
@@ -60,10 +51,7 @@ export function ChooseSideBanner({
           <span className="text-[60px] sm:text-[96px] leading-none transition-transform duration-200 group-hover:scale-110 text-tavern-black">
             ♔
           </span>
-          <span
-            className="text-[22px] sm:text-[32px] text-tavern-brown"
-            style={{ fontWeight: 700 }}
-          >
+          <span className="text-[22px] sm:text-[32px] text-tavern-brown font-bold">
             Whites
           </span>
         </button>
@@ -91,12 +79,8 @@ export function ChooseDifficultyBanner({
       <div className="flex items-center gap-4">
         <span className="text-[18px] sm:text-[30px] text-tavern-brass">⚜</span>
         <span
-          className="text-[32px] sm:text-[56px] leading-none text-tavern-brown"
-          style={{
-            fontWeight: 700,
-            letterSpacing: "0.04em",
-            textShadow: "0 1px 0 rgba(255,248,225,0.55)",
-          }}
+          className="text-[32px] sm:text-[56px] leading-none text-tavern-brown font-bold tracking-[0.04em]"
+          style={{ textShadow: "0 1px 0 rgba(255,248,225,0.55)" }}
         >
           Choose Difficulty
         </span>
@@ -108,18 +92,14 @@ export function ChooseDifficultyBanner({
           <button
             key={o.key}
             onClick={() => onChoose(o.key)}
-            className="group flex flex-col items-center justify-center gap-1 sm:gap-2 w-full px-8 sm:px-12 py-4 sm:py-8 rounded-lg border-2 border-tavern-ink cursor-pointer transition-all duration-200 hover:scale-105 hover:border-tavern-gold"
+            className="group flex flex-col items-center justify-center gap-1 sm:gap-2 w-full px-8 sm:px-12 py-4 sm:py-8 rounded-lg border-2 border-tavern-ink font-tavern cursor-pointer transition-all duration-200 hover:scale-105 hover:border-tavern-gold"
             style={{
-              fontFamily: "'Grenze Gotisch', serif",
               background: "linear-gradient(160deg, #2e2016 0%, #1a1208 100%)",
               boxShadow:
                 "0 4px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,220,150,0.08)",
             }}
           >
-            <span
-              className="text-[22px] sm:text-[32px] text-parchment text-center whitespace-nowrap"
-              style={{ fontWeight: 700 }}
-            >
+            <span className="text-[22px] sm:text-[32px] text-parchment text-center whitespace-nowrap font-bold">
               {o.label}
             </span>
           </button>
@@ -164,8 +144,8 @@ export function ConnectionBanner({
         ♜
       </span>
       <span
-        className="text-[20px] sm:text-[28px] leading-none text-tavern-gold-light text-center"
-        style={{ fontWeight: 600, textShadow: "0 1px 0 rgba(0,0,0,0.5)" }}
+        className="text-[20px] sm:text-[28px] leading-none text-tavern-gold-light text-center font-semibold"
+        style={{ textShadow: "0 1px 0 rgba(0,0,0,0.5)" }}
       >
         {CONNECTION_TEXT[stage]}
         <span className="dot">.</span>
@@ -175,10 +155,7 @@ export function ConnectionBanner({
       <div className="h-px w-40 sm:w-56 bg-tavern-gold/30" />
       <div className="w-5 h-5 border-2 border-tavern-gold/70 border-t-transparent rounded-full animate-spin" />
       {countdown && (
-        <span
-          className="text-[12px] sm:text-[14px] text-tavern-gold-light/60 tabular-nums"
-          style={{ fontFamily: "'Exo 2', sans-serif" }}
-        >
+        <span className="text-[12px] sm:text-[14px] text-tavern-gold-light/60 tabular-nums font-ui">
           {countdown}
         </span>
       )}
@@ -222,16 +199,13 @@ export function GameCancelledBanner({
       innerClassName="gap-5 px-10 sm:px-16 py-8 sm:py-10 max-w-[92vw]"
     >
       <span
-        className="text-[22px] sm:text-[32px] leading-none text-tavern-gold-light text-center"
-        style={{ fontWeight: 700, textShadow: "0 1px 0 rgba(0,0,0,0.5)" }}
+        className="text-[22px] sm:text-[32px] leading-none text-tavern-gold-light text-center font-bold"
+        style={{ textShadow: "0 1px 0 rgba(0,0,0,0.5)" }}
       >
         {text.title}
       </span>
       <div className="h-px w-40 sm:w-56 bg-tavern-gold/30" />
-      <span
-        className="text-[13px] sm:text-[15px] text-tavern-gold-light/70 text-center"
-        style={{ fontFamily: "'Exo 2', sans-serif" }}
-      >
+      <span className="text-[13px] sm:text-[15px] text-tavern-gold-light/70 text-center font-ui">
         {text.detail}
       </span>
       <TavernButton
@@ -265,9 +239,8 @@ export function GameOverBanner({
           ⚜
         </span>
         <span
-          className={`text-[30px] sm:text-[52px] leading-none ${blackWins ? "text-tavern-gold-light" : "text-tavern-brown"}`}
+          className={`text-[30px] sm:text-[52px] leading-none font-bold ${blackWins ? "text-tavern-gold-light" : "text-tavern-brown"}`}
           style={{
-            fontWeight: 700,
             textShadow: blackWins
               ? "0 1px 0 rgba(0,0,0,0.5)"
               : "0 1px 0 rgba(255,248,225,0.55)",
@@ -307,24 +280,19 @@ export function CheckmateBanner({
   return (
     <div className="absolute inset-0 flex items-end justify-center pb-12 z-10 pointer-events-none">
       <div
-        className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-3 rounded-lg border-4 border-tavern-ink px-6 sm:px-14 py-4 sm:py-6 max-w-[92vw]"
+        className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-3 rounded-lg border-4 border-tavern-ink px-6 sm:px-14 py-4 sm:py-6 max-w-[92vw] font-tavern animate-[cm-rise_0.55s_cubic-bezier(0.22,1,0.36,1)_both]"
         style={{
-          fontFamily: "'Grenze Gotisch', serif",
           background:
             "radial-gradient(120% 120% at 50% 0%, #efe3c4 0%, #e2d0a4 55%, #c9b27c 100%)",
           boxShadow:
             "inset 0 0 22px rgba(90,60,20,0.35), 0 0 60px rgba(224,152,58,0.35), 0 12px 40px rgba(0,0,0,0.6)",
-          animation: "cm-rise 0.55s cubic-bezier(0.22,1,0.36,1) both",
         }}
       >
         <div className="flex items-center gap-3 sm:gap-5">
           <span className="text-[18px] sm:text-[26px] text-tavern-brass">⚜</span>
           <span
-            className="text-[28px] sm:text-[40px] leading-none text-tavern-brown"
-            style={{
-              fontWeight: 700,
-              textShadow: "0 1px 0 rgba(255,248,225,0.55)",
-            }}
+            className="text-[28px] sm:text-[40px] leading-none text-tavern-brown font-bold"
+            style={{ textShadow: "0 1px 0 rgba(255,248,225,0.55)" }}
           >
             Checkmate
           </span>
