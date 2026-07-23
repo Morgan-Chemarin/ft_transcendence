@@ -162,23 +162,24 @@ export class FriendshipsService {
       throw new NotFoundException('No relationship found with this user');
     }
 
-    const pendingGame = await this.invitationService.getPendingGameByUsers(userId, friendId);
-    if (pendingGame) {
-      await this.invitationService.cancelMatch(pendingGame.id);
-      this.logger.log(`[Friendships] Pending game ${pendingGame.id} cancelled due to friend removal.`);
-    }
+    const pendingGame = await this.invitationService.getPendingGameByUsers(
+      userId,
+      friendId,
+    );
 
-    await this.prisma.friendship.delete({
-      where: { id: friendship.id },
+    await this.prisma.$transaction(async (tx) => {
+      if (pendingGame) {
+        await this.invitationService.cancelMatch(pendingGame.id, tx);
+        this.logger.log(
+          `[Friendships] Pending game ${pendingGame.id} cancelled due to friend removal.`,
+        );
+      }
+
+      await tx.friendship.delete({
+        where: { id: friendship.id },
+      });
     });
 
-    this.friendshipGateway.emitFriendRemoved(
-      friendId,
-      {
-        removedBy:userId
-      }
-    );
-    
     this.friendshipGateway.emitFriendRemoved(friendId, { removedBy: userId });
     this.friendshipGateway.emitFriendRemoved(userId, { removedBy: friendId });
 
