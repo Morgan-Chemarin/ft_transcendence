@@ -31,20 +31,9 @@ export function createInitialBoard(): Board {
 	return board;
 }
 
-/*
-	The purpose of this function is to create a copy of the board (a deep copy). In JavaScript/TypeScript,
-	arrays and objects are passed by reference rather than by value. To work around this, cloneBoard uses a nested
-	loop employing the .map() method and the spread operator (...).
-*/
-
 export function cloneBoard(board: Board): Board{
 	return board.map(row => row.map(piece => piece ? { ...piece } : null));
 }
-
-/*
-	This function aims to translate moveAction into UCI,
-	the UCI format uses letters (a–h) for columns and numbers (1–8) for rows.
-*/
 
 export function moveToUCI(move: MoveAction): string {
 	const letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -72,16 +61,6 @@ export function UCIToMove(UCI: string): MoveAction {
 		promotion: promotion
 	}
 }
-
-/*
-	This function converts the gameState into FEN format, the FEN string consists of six parts:
-		- Piece placement from White's perspective
-		- "w" if it is White's turn, "b" if it is Black's turn
-		- Available castling rights
-		- Square for a possible *en passant* capture
-		- Half-move clock
-		- Full-move number
-*/
 
 export function gameSateToFen(gameState: GameState): string {
 	let FENBoard = '';
@@ -129,12 +108,6 @@ export function gameSateToFen(gameState: GameState): string {
 	}
 	return `${FENBoard} ${turn} ${castling} ${ep} ${gameState.halfMoveClock} ${gameState.fullMoveClock}`;
 }
-
-/*
-	Parses a FEN formatted string to reconstruct the GameState object. It separates the string's
-	six segments to repopulate the 8x8 board matrix, reassign the turn to the active player,
-	and restore game metadata such as castling rights, the en passant target, and clocks.
-*/
 
 export function FENToGameState(FEN: string): GameState {
 	const parts = FEN.split(' ');
