@@ -11,7 +11,6 @@ import { unlink } from 'fs/promises';
 import { randomUUID } from 'crypto';
 import { getRequestId } from 'src/common/context/request.context';
 import { FriendshipGateway } from 'src/websockets/friendship/friendship.gateway';
-import { fileTypeFromBuffer } from 'file-type';
 
 @Injectable()
 export class AvatarService {
@@ -40,6 +39,7 @@ export class AvatarService {
       'image/webp': 'webp',
     };
 
+    const { fileTypeFromBuffer } = await import('file-type');
     const detectedType = await fileTypeFromBuffer(file.buffer);
 
     if (!detectedType || !MIME_TO_EXT[detectedType.mime])
