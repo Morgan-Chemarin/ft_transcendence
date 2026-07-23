@@ -1,7 +1,6 @@
 import {
   Injectable,
   BadRequestException,
-  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -10,7 +9,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 export class ReplayService {
   constructor(private prisma: PrismaService) {}
 
-  async getReplayData(gameId: number, userId?: number) {
+  async getReplayData(gameId: number) {
     if (!Number.isInteger(gameId) || gameId <= 0 || gameId > 2147483647) {
       throw new BadRequestException('Invalid game id');
     }
@@ -25,10 +24,6 @@ export class ReplayService {
 
     if (!game) {
       throw new NotFoundException('Game not found');
-    }
-
-    if (userId && game.whiteId !== userId && game.blackId !== userId) {
-      throw new ForbiddenException('Not authorized to view this game replay');
     }
 
     return {

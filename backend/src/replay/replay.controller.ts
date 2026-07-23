@@ -14,6 +14,6 @@ export class ReplayController {
   @Get('/:gameId')
   async getReplay(@Req() req: any, @Param('gameId') gameId: string) {
     if (!req.user) throw new UnauthorizedException('User not authenticated');
-    return this.replayService.getReplayData(Number(gameId), req.user.id);
+    return this.replayService.getReplayData(Number(gameId));
   }
 }
