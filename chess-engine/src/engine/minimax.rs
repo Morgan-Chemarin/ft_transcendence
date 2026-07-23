@@ -77,16 +77,10 @@ pub fn minimax(
 
     if depth == 0 {
         params.ctx.stats.record_leaf();
-        return quiescence_minimax(
-            board,
-            alpha,
-            beta,
-            active_player,
-            params.ctx,
-            params.qsearch_depth,
-            ply + 1,
-        );
+        return quiescence_minimax(board, alpha, beta, active_player, params.ctx, ply + 1);
     }
+
+    params.ctx.stats.record_interior_node();
 
     let orig_alpha = alpha;
     let orig_beta = beta;
@@ -174,6 +168,7 @@ pub fn minimax(
             board.hash = prev_hash;
             params.null_move_allowed = original_null;
             if null_score >= beta {
+                params.ctx.stats.record_cutoff();
                 return beta;
             }
         } else {
@@ -190,6 +185,7 @@ pub fn minimax(
             board.hash = prev_hash;
             params.null_move_allowed = original_null;
             if null_score <= alpha {
+                params.ctx.stats.record_cutoff();
                 return alpha;
             }
         }
@@ -853,7 +849,6 @@ pub fn quiescence_minimax(
     mut beta: i32,
     active_player: Color,
     ctx: &mut SearchContext,
-    depth: i8,
     ply: u8,
 ) -> i32 {
     ctx.stats.quiescence_nodes += 1;
@@ -869,7 +864,6 @@ pub fn quiescence_minimax(
 
     let orig_alpha = alpha;
     let orig_beta = beta;
-    let q_depth = depth.max(0) as u8;
 
     {
         let idx = (board.hash as usize) & (TT_SIZE - 1);
@@ -895,7 +889,7 @@ pub fn quiescence_minimax(
             {
                 let idx = (board.hash as usize) & (TT_SIZE - 1);
                 let slot = &ctx.tt[idx];
-                if slot.key == 0 || slot.generation != ctx.tt_generation || q_depth >= slot.depth {
+                if slot.key == 0 || slot.generation != ctx.tt_generation {
                     ctx.tt[idx] = TtEntry {
                         key: board.hash,
                         score: score_to_tt(stand_pat, ply as i32),
@@ -916,7 +910,7 @@ pub fn quiescence_minimax(
             {
                 let idx = (board.hash as usize) & (TT_SIZE - 1);
                 let slot = &ctx.tt[idx];
-                if slot.key == 0 || slot.generation != ctx.tt_generation || q_depth >= slot.depth {
+                if slot.key == 0 || slot.generation != ctx.tt_generation {
                     ctx.tt[idx] = TtEntry {
                         key: board.hash,
                         score: score_to_tt(stand_pat, ply as i32),
@@ -932,36 +926,6 @@ pub fn quiescence_minimax(
         if stand_pat < beta {
             beta = stand_pat;
         }
-    }
-
-    if depth <= 0 {
-        let result = if active_player == Color::White {
-            alpha
-        } else {
-            beta
-        };
-        let flag = if result <= orig_alpha {
-            TtFlag::UpperBound
-        } else if result >= orig_beta {
-            TtFlag::LowerBound
-        } else {
-            TtFlag::Exact
-        };
-        {
-            let idx = (board.hash as usize) & (TT_SIZE - 1);
-            let slot = &ctx.tt[idx];
-            if slot.key == 0 || slot.generation != ctx.tt_generation || slot.depth == 0 {
-                ctx.tt[idx] = TtEntry {
-                    key: board.hash,
-                    score: score_to_tt(result, ply as i32),
-                    depth: 0,
-                    generation: ctx.tt_generation,
-                    flag,
-                    best_move: None,
-                };
-            }
-        }
-        return result;
     }
 
     let mut move_list = MoveList::new();
@@ -1008,7 +972,7 @@ pub fn quiescence_minimax(
         }
 
         board.apply_move(&m, active_player);
-        let score = quiescence_minimax(board, alpha, beta, opponent, ctx, depth - 1, ply + 1);
+        let score = quiescence_minimax(board, alpha, beta, opponent, ctx, ply + 1);
         board.undo_move(m, active_player);
         if ctx.stats.aborted {
             break;
@@ -1023,10 +987,7 @@ pub fn quiescence_minimax(
                 {
                     let idx = (board.hash as usize) & (TT_SIZE - 1);
                     let slot = &ctx.tt[idx];
-                    if slot.key == 0
-                        || slot.generation != ctx.tt_generation
-                        || q_depth >= slot.depth
-                    {
+                    if slot.key == 0 || slot.generation != ctx.tt_generation {
                         ctx.tt[idx] = TtEntry {
                             key: board.hash,
                             score: score_to_tt(alpha, ply as i32),
@@ -1048,10 +1009,7 @@ pub fn quiescence_minimax(
                 {
                     let idx = (board.hash as usize) & (TT_SIZE - 1);
                     let slot = &ctx.tt[idx];
-                    if slot.key == 0
-                        || slot.generation != ctx.tt_generation
-                        || q_depth >= slot.depth
-                    {
+                    if slot.key == 0 || slot.generation != ctx.tt_generation {
                         ctx.tt[idx] = TtEntry {
                             key: board.hash,
                             score: score_to_tt(beta, ply as i32),

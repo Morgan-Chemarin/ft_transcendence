@@ -5,6 +5,7 @@ pub struct SearchStats {
     pub depth: usize,
     pub nodes: u64,
     pub cutoffs: usize,
+    pub interior_nodes: usize,
     pub leafs: usize,
     pub cutoffs_per_depth: [usize; MAX_SEARCH_DEPTH],
     pub nodes_per_depth: [usize; MAX_SEARCH_DEPTH],
@@ -32,6 +33,7 @@ impl SearchStats {
             depth: 0,
             nodes: 0,
             cutoffs: 0,
+            interior_nodes: 0,
             leafs: 0,
             cutoffs_per_depth: [0; MAX_SEARCH_DEPTH],
             nodes_per_depth: [0; MAX_SEARCH_DEPTH],
@@ -56,6 +58,7 @@ impl SearchStats {
         {
             self.depth = 0;
             self.cutoffs = 0;
+            self.interior_nodes = 0;
             self.leafs = 0;
             self.cutoffs_per_depth = [0; MAX_SEARCH_DEPTH];
             self.nodes_per_depth = [0; MAX_SEARCH_DEPTH];
@@ -87,6 +90,16 @@ impl SearchStats {
         #[cfg(feature = "debug-stats")]
         {
             self.leafs += 1;
+        }
+    }
+
+    // Counts a node where the move loop actually runs (as opposed to a depth==0
+    // leaf that hands off to quiescence) — the only nodes where a cutoff is possible.
+    #[inline]
+    pub fn record_interior_node(&mut self) {
+        #[cfg(feature = "debug-stats")]
+        {
+            self.interior_nodes += 1;
         }
     }
 

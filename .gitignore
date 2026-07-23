@@ -11,18 +11,13 @@ prisma/*.db
 
 dist
 target
-chess-engine/baseline
-chess-engine/bench-results
 chess-engine/pkg/
 frontend/src/wasm/
 pkg
 *.pdf
 CLAUDE.md
-bench-results/
 *.svg
 *.txt
-chess-engine/baseline/
-chess-engine/baseline/*
 
 *.png
 

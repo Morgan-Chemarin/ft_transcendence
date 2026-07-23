@@ -481,24 +481,18 @@ The golden rule for any engine change: **measure it.** A change that *looks* sma
 but searches more nodes is a regression. Lower nodes for the same depth = better move
 ordering = more cutoffs = a stronger engine for a fixed time budget.
 
-> ⚠️ **Makefile status.** The `make bench-minimax`, `make flamegraph`, `make
-> bench-save`, `make bench-compare`, `make baseline` targets mentioned below (and in
-> `bench_compare.sh`'s own error messages) are **not wired into the root Makefile**.
-> Run the underlying `cargo` commands directly (shown), or add the targets. The
-> `bench_compare.sh` script itself works — it takes **two file paths**, not a branch.
-
 ### 6.1 Running the tests
 
-`.cargo/config.toml` forces `wasm32-unknown-unknown` as the build target, so a plain
-native `cargo test` won't work without an explicit override. The chosen path is
-`wasm-pack test --node`, which runs the tests in Node.js — simpler and more stable in
-CI than headless Chrome, and enough here since the tests use no browser APIs.
+Plain `cargo test`/`cargo build` default to the host's native target — every real build
+path (`wasm-pack build --target web`, `frontend/Dockerfile`) passes
+`--target wasm32-unknown-unknown` explicitly, so there's no `.cargo/config.toml`
+override forcing it by default.
 
 ```bash
 cd chess-engine
-wasm-pack test --node                        # the normal run
+wasm-pack test --node                        # the wasm_bindgen_test suite, in Node.js
 wasm-pack test --node -- --include-ignored   # include the slow/ignored ones
-cargo test --target x86_64-unknown-linux-gnu # fast native loop while developing
+cargo test                                    # fast native loop while developing (make bot-bench for the perf ones)
 ```
 
 Tests live in `src/board/tests.rs` and `src/engine/tests.rs`, using
@@ -532,39 +526,42 @@ is **nodes per second (NPS)** — hardware-relative but directly comparable befo
 a change on the same machine.
 
 `src/engine/bench.rs` (gated behind `#[cfg(test)]`) times `find_best_move` on a few
-representative positions (quiet `start`, a `middlegame`, an `endgame`) and a `perft`
-sweep. Run it manually from `chess-engine/`:
+representative positions (`start`, `kiwipete`) and a `perft` sweep against known-correct
+node counts. Run it with:
 
 ```bash
-# 1. Save a baseline before any change
-mkdir -p baseline bench-results
-cargo test bench_find_best_move --profile bench-native \
-  --target x86_64-unknown-linux-gnu -- --nocapture 2>/dev/null \
-  | tee baseline/bench.txt
-
-# 2. Implement changes, then capture the new result
-cargo test bench_find_best_move --profile bench-native \
-  --target x86_64-unknown-linux-gnu -- --nocapture 2>/dev/null \
-  | tee bench-results/$(date +%s).txt
-
-# 3. Compare (run from ft_transcendence/)
-./chess-engine/scripts/bench_compare.sh                       # baseline/bench.txt vs latest bench-results/
-./chess-engine/scripts/bench_compare.sh old.txt new.txt       # or two explicit files
+make bot-bench
 ```
+
+which is just `cd chess-engine && cargo test bench_ --profile bench-native --target
+x86_64-unknown-linux-gnu -- --nocapture --test-threads=1` (single-threaded so the two
+tests' output doesn't interleave). `BENCH_MAX_DEPTH` (default 12) and
+`BENCH_PERFT_DEPTH` (default 5) can be overridden via env.
+
+One `SearchContext` (TT, killers, history) is allocated per position and reused across
+depths — depth *N* benefits from the move ordering learned at depth *N-1*, same as the
+real iterative deepening in `begin_iter`/`step_iter`, instead of researching cold every
+time.
 
 Sample output:
 
 ```
-[bench] start        depth5 :  87ms | 412k nodes | 4735632 nps
-[bench] middlegame   depth5 : 134ms | 891k nodes | 6649253 nps
-[bench] perft d3     :   2ms |   8902 nodes | 4451000 nps
-[bench] perft d4     :  31ms | 197281 nodes | 6363903 nps
+[bench] kiwipete  (max depth = 8)
+    depth          ms              nodes total (normal/q)             nps     EBF    cut%
+        1           1                    1_893 (48/1_845)       1_893_000    0.00    0.0%
+        2           1                       242 (141/101)         242_000    2.94   94.0%
+        3           3                 7_352 (2_182/5_170)       2_450_666   15.48   64.3%
+        4           8                13_512 (4_942/8_570)       1_689_000    2.26   91.2%
+
+[bench] perft d4 :        8ms |        197_281 nodes |     24_660_125 nps  OK
+[bench] perft d5 :      212ms |      4_865_609 nodes |     22_950_985 nps  OK
 ```
 
-`bench_compare.sh` defaults to `chess-engine/baseline/bench.txt` and the most recent
-`chess-engine/bench-results/[0-9]*.txt`; pass two explicit paths to compare any two
-results. Gains/regressions past the threshold (env `GAIN_PCT`/`REGR_PCT`, default 5 %)
-are highlighted green / red.
+`perft` is checked against the well-known node counts for the start position
+(chessprogramming.org/Perft_Results) and prints a green `OK` / red `KO (expected N)` per
+depth; a mismatch fails the test — it's the one true regression check on move generation.
+There's no baseline/compare tooling for the search bench — save the output of a run
+before your change (copy-paste, or `git stash` and re-run) and eyeball the delta.
 
 **Metrics to watch**
 
@@ -574,9 +571,25 @@ are highlighted green / red.
 | q-nodes | nodes in quiescence search | lower |
 | NPS | nodes per second | higher (raw engine speed) |
 | EBF | effective branching factor | lower (ideal Alpha-Beta ≈ 1.41) |
-| cut% | cutoffs / nodes | higher (>30% is healthy) |
+| cut% | cutoffs / interior nodes (nodes where the move loop could actually prune — excludes depth-0 leaves that just hand off to quiescence) | higher (>30% is healthy) |
 
 ### 6.3 Flamegraphs — finding the hotspot
+
+```bash
+make bot-flamegraph
+```
+
+writes `chess-engine/flamegraph.svg` and opens it in `google-chrome` (falls back to
+printing a clickable `file://` link if it isn't installed), profiling `find_best_move`
+on the kiwipete position at depth 7 for 10s (override with `FLAMEGRAPH_DEPTH` /
+`FLAMEGRAPH_SECS`). It's `src/bin/flamegraph_bench.rs`, using the `pprof` crate's
+in-process sampler instead of `perf` — no kernel `perf_event_paranoid`/capabilities
+needed, so it works the same on a laptop, in Docker, or in CI.
+
+The `SearchContext` (its transposition table alone is 384MB) is allocated **once**
+before the profiling loop and reused across iterations via `reset_game_context()`
+(bumps the TT generation instead of reallocating) — allocating it inside the loop
+used to burn ~45% of every profile on `malloc`/`memset` instead of the search itself.
 
 A flamegraph is an SVG of where CPU time actually goes. The profiler samples the call
 stack ~1000×/second and stacks the samples:
@@ -604,9 +617,9 @@ Functions to keep an eye on:
 
 ### 6.4 Optimisation log — what was tried
 
-A short record so we don't re-litigate the same experiments. Workflow: implement in
-`engine/`, capture a bench, compare against the baseline, keep it if it helps, revert
-and write down why if it doesn't.
+A short record so we don't re-litigate the same experiments. Workflow: run `make
+bot-bench` before, implement in `engine/`, run it again, keep the change if it
+helps, revert and write down why if it doesn't.
 
 **Kept**
 
