@@ -23,6 +23,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { RequestEmailChangeDto } from './dto/email-change-req.dto';
 import { ConfirmEmailChangeDto } from './dto/confirm-email-change.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -46,8 +47,8 @@ export class AuthController {
   @Public()
   @Post('verify-email')
   @HttpCode(200)
-  verifyEmail(@Body() body: { token: string }) {
-    return this.authService.verifyEmail(body.token);
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.token);
   }
 
   @Public()
