@@ -2,12 +2,6 @@
 import { Board, GameState, MoveAction, PieceType, Position, Color } from './types';
 import { cloneBoard } from './utils';
 
-/*
-	This function checks whether a move is valid: it verifies that the coordinates are within the grid,
-	that the starting square contains a piece, that the piece belongs to the player whose turn it is,
-	and that the player is not attempting to move to the square they currently occupy.
-*/
-
 export function isMoveCoherent(gameState: GameState, move: MoveAction): boolean {
 	if (move.from.row < 0 || move.from.row > 7 || move.from.col < 0 || move.from.col > 7 ||
 		move.to.row < 0 || move.to.row > 7 || move.to.col < 0 || move.to.col > 7)
@@ -26,8 +20,6 @@ export function isMoveCoherent(gameState: GameState, move: MoveAction): boolean 
 		return false;
 	return true;
 }
-
-// This function checks whether the diagonals for bishop, knight, and queen pieces are valid.
 
 function isPathClear(board: Board, from: Position, to: Position): boolean {
 	const rowDirection = Math.sign(to.row - from.row);
@@ -273,12 +265,6 @@ function isKingInCheckAfterMove(gameState: GameState, move: MoveAction): boolean
 	return isSquareAttacked(simulatedBoard, kingPosition, enemyColor);
 }
 
-/*
-	This function checks the promotion rules:
-		- A pawn on the last rank must have a promotion property.
-		- Other pieces or pawns not on the last rank, must not have it
-*/
-
 function isPromotionValid(gameState: GameState, move: MoveAction): boolean {
 	const piece = gameState.board[move.from.row][move.from.col]!;
 	const isPawn = piece.type === PieceType.PAWN;
@@ -293,8 +279,6 @@ function isPromotionValid(gameState: GameState, move: MoveAction): boolean {
 		return false;
 	return true;
 }
-
-//This function orchestrates our move validation, it is the one that will be called by the server.
 
 export function isValidMove(gameState: GameState, move: MoveAction): boolean {
 	if (!isMoveCoherent(gameState, move))
