@@ -91,19 +91,25 @@ export class FriendshipsService {
       );
     }
 
-    const updated = await this.prisma.friendship.update({
-      where: { id: friendship.id },
+    const updated = await this.prisma.friendship.updateMany({
+      where: { id: friendship.id, status: 'pending' },
       data: {
         status: 'accepted',
       },
     });
 
+    if (updated.count === 0) {
+      throw new NotFoundException(
+        'No pending friend request found from this user',
+      );
+    }
+
     this.friendshipGateway.emitRequestAccepted(requesterId, {
-      friendshipId: updated.id,
+      friendshipId: friendship.id,
       acceptedBy: userId,
     });
 
-    return updated;
+    return { ...friendship, status: 'accepted' };
   }
 
   async rejectFriendRequest(userId: number, requesterId: number) {
@@ -127,11 +133,18 @@ export class FriendshipsService {
 
     const friendshipId = friendship.id;
 
-    await this.prisma.friendship.delete({
+    const deleted = await this.prisma.friendship.deleteMany({
       where: {
-        id: friendship.id,
+        id: friendshipId,
+        status: 'pending',
       },
     });
+
+    if (deleted.count === 0) {
+      throw new NotFoundException(
+        'No pending friend request found from this user',
+      );
+    }
 
     this.friendshipGateway.emitRequestRejected(requesterId, {
       friendshipId,
