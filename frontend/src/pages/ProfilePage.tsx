@@ -1,18 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { getMyProfile, updateProfile, uploadAvatar } from "../api/profile";
+import { getMyProfile } from "../api/profile";
 import type {
-  GameRecord,
   MyProfile,
   ProfileFields,
-  UpdateProfileInput,
 } from "../api/profile";
-// import { fetchAvatar } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { getFriends, type Friend } from "../api/friends";
 import { showToast } from "../lib/toast";
 import { DataView } from "../components/profil/DataView";
 import { EditProfile } from "../components/profil/EditProfile";
+import { ChangeEmail } from "../components/profil/ChangeEmail";
 
 // Profile page — a read-only view of the authenticated user's account details
 // plus an edit form (PATCH /users/me).
@@ -20,7 +18,6 @@ export function ProfilePage(): JSX.Element {
   const { user, login: setAuthUser, accessToken } = useAuth();
   const { socket } = useSocket();
   const [profile, setProfile] = useState<MyProfile | null>(null);
-  // const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [friends, setFriends] = useState<Friend[]>([]);
   // Cache-busting: changing this value forces the browser to reload the avatar
@@ -134,9 +131,20 @@ export function ProfilePage(): JSX.Element {
               }}
             />
             <EditProfile
-              current={{ username: profile.username, email: profile.email }}
+              current={{ username: profile.username }}
               onSaved={handleSaved}
               accessToken={accessToken}
+            />
+            <ChangeEmail
+              currentEmail={profile.email}
+              pendingEmail={profile.pendingEmail}
+              hasPassword={profile.hasPassword}
+              accessToken={accessToken}
+              onRequested={(pending) =>
+                setProfile((prev) =>
+                  prev ? { ...prev, pendingEmail: pending } : prev,
+                )
+              }
             />
           </>
         )}

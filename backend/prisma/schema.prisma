@@ -48,9 +48,12 @@ enum Activity {
 }
 
 model User {
-  id            Int      @id @default(autoincrement())
-  username      String   @unique
-  email         String   @unique
+  id       Int    @id @default(autoincrement())
+  username String @unique
+  email    String @unique
+
+  pendingEmail String?
+
   passwordHash  String?
   googleId      String?  @unique
   emailVerified Boolean  @default(false)
@@ -101,6 +104,7 @@ model RefreshToken {
 enum TokenType {
   ACCOUNT_VALIDATION
   PASSWORD_RESET
+  EMAIL_CHANGE
 }
 
 model VerificationToken {

@@ -4,7 +4,7 @@ import { getUserProfile } from "../api/profile";
 import type { PublicProfile } from "../api/profile";
 import { useAuth } from "../context/AuthContext";
 import { MatchHistory } from "../components/profil/MatchHistory";
-import { Row } from "../components/profil/DataView";
+import { fmtDate, Row } from "../components/profil/DataView";
 
 // Public profile page — read-only view of another user's account (avatar,
 // username, member since, match history). No email, no editing.

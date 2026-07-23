@@ -27,8 +27,25 @@ export class AvatarController {
   async getAvatar(@Param('id') id: string, @Res() res: Response) {
     const user = await this.avatarService.getAvatar(Number(id));
     const filePath = join(process.cwd(), 'uploads', user.avatarUrl);
+
     if (!existsSync(filePath))
       throw new NotFoundException('Avatar file not found on disk');
+
+    const EXT_TO_MIME: Record<string, string> = {
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      webp: 'image/webp',
+    };
+
+    const ext = user.avatarUrl.split('.').pop()?.toLowerCase() || 'jpg';
+    const contentType = EXT_TO_MIME[ext] || 'image/jpeg';
+
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Type': contentType,
+    });
+
     res.sendFile(filePath);
   }
 

@@ -14,6 +14,11 @@ type ChatGameProposalProps = {
   onGameButtonClick: () => void;
 };
 
+const MIN_CUSTOM_MINUTES = 1;
+const MAX_CUSTOM_MINUTES = 60;
+const MIN_CUSTOM_INCREMENT = 0;
+const MAX_CUSTOM_INCREMENT = 60;
+
 export function ChatGameProposal({
   presetIndex,
   setPresetIndex,
@@ -64,8 +69,9 @@ export function ChatGameProposal({
           <label className="flex items-center gap-1">
             <input
               type="number"
-              min={1}
-              max={60}
+              min={MIN_CUSTOM_MINUTES}
+              max={MAX_CUSTOM_MINUTES}
+              step={1}
               value={customMinutes}
               onChange={(e) => setCustomMinutes(Number(e.target.value))}
               className="w-14 rounded-md bg-tavern-ink/40 border border-tavern-divider/40 px-2 py-1 text-tavern-cream"
@@ -76,8 +82,9 @@ export function ChatGameProposal({
           <label className="flex items-center gap-1">
             <input
               type="number"
-              min={0}
-              max={60}
+              min={MIN_CUSTOM_INCREMENT}
+              max={MAX_CUSTOM_INCREMENT}
+              step={1}
               value={customIncrement}
               onChange={(e) => setCustomIncrement(Number(e.target.value))}
               className="w-14 rounded-md bg-tavern-ink/40 border border-tavern-divider/40 px-2 py-1 text-tavern-cream"

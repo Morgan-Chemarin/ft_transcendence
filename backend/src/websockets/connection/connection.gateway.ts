@@ -81,8 +81,12 @@ export class ConnectionGateway
 
   // when a client close tab, lost connection or manually disconnect
   async handleDisconnect(client: Socket) {
-    const userId = client.data.user?.id;
-    if (!userId) return;
+    const user = client.data.user;
+
+    if (!user)
+      return;
+
+    const userId = user.id;
 
     const isOffline = this.connectionService.unregisterConnection(
       userId,

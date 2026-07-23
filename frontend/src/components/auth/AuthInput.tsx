@@ -23,9 +23,9 @@ export function AuthInput({
         id={inputId}
         name={name}
         className={cn(
-			`w-full rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-3 py-2 text-tavern-cream outline-none focus:border-tavern-gold`,
-			className)
-		}
+          "w-full rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-3 py-2 text-tavern-cream outline-none focus:border-tavern-gold",
+          className
+        )}
         {...props}
       />
     </div>

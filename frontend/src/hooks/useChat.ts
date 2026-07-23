@@ -7,7 +7,7 @@ import {
   getBlockStatus,
   markAsRead,
 } from "../api/chat";
-import type { ChatMessage, UIChatMessage } from "../components/social/social.types";
+import type { ChatMessage, SocialTab, UIChatMessage } from "../components/social/social.types";
 import { showToast } from "../lib/toast";
 
 export const TIME_PRESETS = [
@@ -23,6 +23,8 @@ export function useChat(
   invitingFriendId: number | null = null,
   onInviteGame?: (friendId: number, initialTimeSecs: number, incrementMs: number) => void,
   onCancelInvite?: () => void,
+  isSocialOpen: boolean = false,
+  activeTab: SocialTab = "friends",
 ) {
   const [loading, setLoading] = useState(true);
 
@@ -72,10 +74,12 @@ export function useChat(
         setMessages(conversationMapped);
 
         // dans son propre try/catch pour afficher la discussion meme si markAsRead retourne une erreur
-        try {
-          await markAsRead(accessToken as string, selectedFriendId as number);
-        } catch (readError) {
-          console.warn("markAsRead failed", readError);
+        if (isSocialOpen && activeTab === "chats") {
+          try {
+            await markAsRead(accessToken as string, selectedFriendId as number);
+          } catch (readError) {
+            console.warn("markAsRead failed", readError);
+          }
         }
       } catch (e) {
         if (!cancelled)
@@ -90,12 +94,18 @@ export function useChat(
     return () => {
 		cancelled = true;
 	};
-  }, [selectedFriendId, accessToken]);
+  }, [selectedFriendId, accessToken,isSocialOpen, activeTab]);
 
   // reset isTyping quand on change de conversation
   useEffect(() => {
     setIsFriendTyping(false);
   }, [selectedFriendId]);
+
+  useEffect(() => {
+    if (isSocialOpen && activeTab === "chats" && selectedFriendId && accessToken) {
+      markAsRead(accessToken, selectedFriendId).catch((e) => console.warn("Erreur auto-read", e));
+    }
+  }, [isSocialOpen, activeTab, selectedFriendId, accessToken]);
 
   // useEffect for on ws ( pour recevoir socket)
   useEffect(() => {
@@ -107,7 +117,7 @@ export function useChat(
 		    return;
       setMessages((prev) => [...prev, toUIChatMessage(dto)]);
 
-      if (dto.senderId === selectedFriendId) {
+      if (dto.senderId === selectedFriendId && isSocialOpen && activeTab === "chats") {        
         try {
           await markAsRead(accessToken, selectedFriendId);
         } catch (e) {
@@ -169,7 +179,7 @@ export function useChat(
       socket.off("user_stop_typing", onUserStopTyping);
       socket.off("messages_read", onMessageRead);
     };
-  }, [socket, selectedFriendId, accessToken]);
+  }, [socket, selectedFriendId, accessToken, isSocialOpen, activeTab]);
 
   // handle chat
   const onSendMessage = async (content: string) => {
