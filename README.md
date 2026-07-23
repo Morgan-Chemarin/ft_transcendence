@@ -151,12 +151,13 @@ All five members are **Developers** on the project. So that no one was *only* a 
 | Technology | Role |
 | --- | --- |
 | **React** (+ Vite) | UI framework and build tool |
+| **react-router-dom** | Client-side routing and navigation |
 | **Tailwind CSS** | Styling solution |
 | **Babylon.js** | 3D rendering of the chessboard |
 | **Socket.IO client** | Real-time communication with the backend |
 | **Web Worker + WASM** | Runs the Rust chess engine off the main thread |
 
-We chose **React** for its component model and rich ecosystem, paired with **Vite** for a fast dev server and build. **Tailwind CSS** gives us a consistent, utility-first styling system without maintaining large custom stylesheets. **Babylon.js** is a mature, well-documented 3D engine, which made it the natural choice for rendering an interactive 3D board in the browser.
+We chose **React** to build a dynamic Single Page Application (SPA), leveraging its component model and rich ecosystem, paired with **Vite** for a fast dev server and build. **Tailwind CSS** gives us a consistent, utility-first styling system without maintaining large custom stylesheets. **Babylon.js** is a mature, well-documented 3D engine, which made it the natural choice for rendering an interactive 3D board in the browser.
 
 ### Backend
 
@@ -280,7 +281,7 @@ erDiagram
 | # | Module | Type | Pts | Contributor(s) |
 | --- | --- | --- | --- | --- |
 | 1 | ORM (Prisma) | Minor | 1 | oelleaum |
-| 2 | Standard user management & authentication | Major | 2 | jmagand, oelleaum |
+| 2 | Standard user management & authentication | Major | 2 | jmagand, oelleaum, mchemari |
 | 3 | Web-based game | Major | 2 | Whole team |
 | 4 | Real-time features (WebSockets) | Major | 2 | pibreiss, jmagand |
 | 5 | User interaction (chat, profile, friends) | Major | 2 | mchemari, jmagand |
@@ -289,13 +290,14 @@ erDiagram
 | 8 | 3D graphics (Babylon.js) | Major | 2 | mvachon |
 | 9 | AI opponent | Major | 2 | oelleaum |
 | 10 | Remote authentication (OAuth 2.0) | Minor | 1 | mvachon |
-| 11 | Frontend framework | Minor | 1 | mchemari |
-| 12 | Backend framework | Minor | 1 | jmagand |
-| | **Subtotal** | | **19** | |
+| 11 | A complete notification system | Minor | 1 | mchemari, jmagand |
+| 12 | Frontend framework | Minor | 1 | mchemari |
+| 13 | Backend framework | Minor | 1 | jmagand |
+| | **Subtotal** | | **20** | |
 
 1. **ORM (Prisma)** — All database access goes through Prisma, giving us type-safe queries and schema-driven migrations. *Implemented by oelleaum.*
 
-2. **Standard user management & authentication** — Sign-up and login with email/password (hashed and salted with bcrypt) and email verification, editable profiles, avatar upload with a default avatar, a friends system with online status, and per-user profile pages. *Implemented by jmagand and oelleaum.*
+2. **Standard user management & authentication** — Sign-up and login with email/password (hashed and salted with bcrypt) and email verification, editable profiles, avatar upload with a default avatar, a friends system with online status, and per-user profile pages. *Implemented by jmagand, oelleaum and mchemari.*
 
 3. **Web-based game** — The core of the project: a complete, playable game of chess with full rules, legal-move validation, check/checkmate/draw detection and win/loss conditions. Move legality is enforced by the Rust/WASM engine on the client and validated by the backend. *Implemented by the whole team.*
 
@@ -313,9 +315,11 @@ erDiagram
 
 10. **Remote authentication (OAuth 2.0)** — Sign-in with Google via OAuth 2.0 (Passport strategy). *Implemented by mvachon.*
 
-11. **Frontend framework** — The frontend is built with React (a framework in the sense of this subject). *Implemented by mchemari.*
+11. **Notification system** — A complete notification system for all creation, update, and deletion actions. It utilizes a custom showToast utility to display pop-up notifications. *Implemented by jmagand and mchemari.*
 
-12. **Backend framework** — The backend is built with NestJS. *Implemented by jmagand.*
+12. **Frontend framework** — The frontend is built as a dynamic Single Page Application (SPA) using React (qualifying as a framework for this project). It leverages a modular, component-based architecture to manage UI states - with react-router-dom for client-side routing and Tailwind CSS for responsive design. *Implemented by mchemari.*
+
+13. **Backend framework** — The backend is built with NestJS. *Implemented by jmagand.*
 
 > **Module dependencies.** All gaming modules (AI opponent, remote players) and the 3D module build on the web-based game, and the advanced chat features build on the basic chat from the user-interaction module — all dependencies are satisfied.
 

@@ -75,12 +75,12 @@ export function PrivacyPage(): JSX.Element {
       </UL>
       <P>That's it. We don't use it for anything else.</P>
 
-      <H2>Cookies and local storage</H2>
+      <H2>Cookies</H2>
       <P>
         We use exactly one cookie: <Code>refreshToken</Code>. It's what keeps you logged in between
         visits. It's marked HttpOnly and SameSite=strict — in plain terms, other sites can't use it
-        and page scripts can't read it. We also keep your access token in your browser's localStorage
-        so the app knows you're signed in.
+        and page scripts can't read it. Your access token itself is kept only in memory in the app
+        — never written to disk — and is re-issued from the refresh cookie whenever the page reloads.
       </P>
       <P>No third-party cookies, no ad cookies.</P>
 
