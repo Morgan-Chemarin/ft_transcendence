@@ -269,7 +269,7 @@ erDiagram
 
 ## Modules
 
-We claim **19 points** in total: **14 mandatory points** and **5 bonus points**. This split is deliberate. Bonus modules are only evaluated once all 14 mandatory points are validated, so we placed the modules most central to the online-game experience in the mandatory tier, and the more self-contained, supplementary ones (the AI opponent, extra chat features, OAuth sign-in, the ORM) in the bonus tier — this way, the mandatory 14 hold even if a bonus module falls short on evaluation day.
+We claim **20 points** in total: **14 mandatory points** and **6 bonus points**. This split is deliberate. Bonus modules are only evaluated once all 14 mandatory points are validated, so we placed the modules most central to the online-game experience in the mandatory tier, and the more self-contained, supplementary ones (the AI opponent, extra chat features, OAuth sign-in, the ORM) in the bonus tier — this way, the mandatory 14 hold even if a bonus module falls short on evaluation day.
 
 ### Mandatory modules (14 pts)
 
@@ -301,7 +301,7 @@ We claim **19 points** in total: **14 mandatory points** and **5 bonus points**.
 
 8. **Backend framework** — The backend is built with NestJS. *Implemented by jmagand.*
 
-### Bonus modules (5 pts)
+### Bonus modules (6 pts)
 
 | # | Module | Type | Pts | Owner(s) |
 | --- | --- | --- | --- | --- |
@@ -309,6 +309,7 @@ We claim **19 points** in total: **14 mandatory points** and **5 bonus points**.
 | 10 | Advanced chat features | Minor | 1 | mchemari, jmagand |
 | 11 | Remote authentication (OAuth 2.0) | Minor | 1 | mvachon |
 | 12 | ORM (Prisma) | Minor | 1 | oelleaum |
+| 12 | complete notification system | Minor | 1 | mchemari, jmagand |
 | | **Subtotal** | | **5** | |
 
 9. **AI opponent** — A challenging computer opponent built on a custom Minimax engine (Rust/WASM). It plays legal, competent chess and can win, without relying on the game logic being trivialised. *Implemented by oelleaum.*
@@ -334,8 +335,8 @@ We claim **19 points** in total: **14 mandatory points** and **5 bonus points**.
 | Direct messaging | Real-time private chat between users | mchemari, jmagand |
 | Block users | Block/unblock and access profiles from the chat | mchemari, jmagand |
 | 3D chessboard | Interactive 3D board and pieces with animated moves | mvachon |
-| Chess rules & validation | Legal-move generation, check/checkmate/draw detection | Whole team |
-| Game clocks | Per-player timers with time-out handling | pibreiss, jmagand |
+| Chess rules & validation | Legal-move generation, check/checkmate/draw detection | pibreiss |
+| Game clocks | Per-player timers with time-out handling | pibreiss |
 | Play vs AI | Local game against the Rust/WASM Minimax engine | oelleaum |
 | Play vs remote player | Online real-time game with matchmaking and reconnection | pibreiss, jmagand |
 | Presence & matchmaking | Online status and queue (available / in queue / in game) | pibreiss, jmagand |
@@ -403,12 +404,12 @@ Challenges:
 - **Keeping the social layer readable as it grew.** Chat and friends state, **REST calls**, **WebSocket listeners**, local UI state, all ended up interleaved inside ChatSection/FriendSection, and each new feature (typing indicators, read receipts, blocking) added another branch. I extracted the logic into `useChat`/`useFriend` hooks, separating socket/API plumbing from the JSX so new features could land without re-reading the whole component.
 
 ### pibreiss — Developer (QA)
-As **QA**, I focused on testing and the overall quality of the deliverables alongside the engineering work.
+As **QA**, pibreiss focused on testing and the overall quality of the deliverables alongside the engineering work.
 
 Implemented the **remote-players** module and contributed to the **real-time WebSocket** layer, matchmaking, move synchronisation, latency and reconnection handling. Also built the **game clocks**, the **game replay** feature, and the backend's **move validation**, the authoritative, in-house chess rules engine that checks every move, including the bot's, before it is ever applied.
 
 **Challenges:**
-- **Distinguishing a real disconnection from a network blip.** The grace period logic had to avoid abandoning a game on a brief hiccup (page refresh, wifi drop) while still reliably detecting a genuine abandon. I tuned the reconnection window and the disconnect/reconnect event flow so a player only loses the game after the grace period truly expires, not on every dropped socket.
-- **Rendering a replay without a live game.** The replay page reused the same Babylon scene as the live board, but `useChessGame` was built around an active socket-driven game (live moves, timers, a connected opponent), not a static move history. Reusing it as-is for replay caused conflicts at mount. I had to adapt the flow so the 3D scene could initialise and step through a stored FEN/UCI history without depending on the live-game socket wiring.
-- **Getting the special chess rules right.** Castling, en passant and promotion each break the general "piece moves along a path" model the rest of the validator relies on: castling depends on the king and rook never having moved and the squares between them being safe, en passant only applies for one move right after the opponent's two-square pawn push, and promotion needs its own follow-up choice from the player. I implemented each as an explicit exception on top of the base move validation, tested with dedicated cases in `validation.spec.ts`.
-- **Keeping game state consistent across every move.** `game-manager.ts` has to track the live board, the FEN/UCI history and whose turn it is on every single move, human or bot, without drifting from what's persisted in the `Game` row. I kept that in-memory state as the single point of truth for a move's legality, so the validator never re-derives it from Prisma mid-check and never disagrees with what ends up saved.
+- **Distinguishing a real disconnection from a network blip.** The grace period logic had to avoid abandoning a game on a brief hiccup (page refresh, wifi drop) while still reliably detecting a genuine abandon. He tuned the reconnection window and the disconnect/reconnect event flow so a player only loses the game after the grace period truly expires, not on every dropped socket.
+- **Rendering a replay without a live game.** The replay page reused the same Babylon scene as the live board, but `useChessGame` was built around an active socket-driven game (live moves, timers, a connected opponent), not a static move history. Reusing it as-is for replay caused conflicts at mount. He had to adapt the flow so the 3D scene could initialise and step through a stored FEN/UCI history without depending on the live-game socket wiring.
+- **Getting the special chess rules right.** Castling, en passant and promotion each break the general "piece moves along a path" model the rest of the validator relies on: castling depends on the king and rook never having moved and the squares between them being safe, en passant only applies for one move right after the opponent's two-square pawn push, and promotion needs its own follow-up choice from the player. He implemented each as an explicit exception on top of the base move validation, tested with dedicated cases in `validation.spec.ts`.
+- **Keeping game state consistent across every move.** `game-manager.ts` has to track the live board, the FEN/UCI history and whose turn it is on every single move, human or bot, without drifting from what's persisted in the `Game` row. He kept that in-memory state as the single point of truth for a move's legality, so the validator never re-derives it from Prisma mid-check and never disagrees with what ends up saved.
