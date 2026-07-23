@@ -11,6 +11,8 @@ type ChatInputProps = {
 };
 
 const TYPING_TIMEOUT_MS = 2500;
+const MAX_MESSAGE_LENGTH = 2000;
+const WARNING_THRESHOLD = MAX_MESSAGE_LENGTH - 100;
 
 export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked, isFriendTyping, onSendMessage, onError }: ChatInputProps) {
   // pour envoyer le text mie a jour a lecriture
@@ -40,11 +42,12 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
   }
 
   function handleTextChange(value: string) {
-    setText(value);
+    const clamped = value.slice(0, MAX_MESSAGE_LENGTH);
+    setText(clamped);
     if (!socket || !selectedFriendId || isBlockedByMe || amIBlocked)
       return;
 
-    if (!value.trim()) {
+    if (!clamped.trim()) {
       stopTyping();
       return;
     }
@@ -66,6 +69,11 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
     const content = text.trim();
     if (!content)
       return;
+
+    if (content.length > MAX_MESSAGE_LENGTH) {
+      onError(`Message is too long (max ${MAX_MESSAGE_LENGTH} characters).`);
+      return;
+    }
     
     setSending(true);
     try {
@@ -79,11 +87,25 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
     }
   }
 
+  const showLengthCounter = text.length >= WARNING_THRESHOLD;
+
   return (
     <div className="mt-4">
-      <div className="h-5 mb-1">
+      <div className="h-5 mb-1 flex items-center justify-between">
         {isFriendTyping && !isBlockedByMe && !amIBlocked && (
           <p className="text-xs italic text-tavern-gold-light">Is typing...</p>
+        )}
+        {showLengthCounter && !isBlockedByMe && !amIBlocked && (
+          <p
+            className={
+              "text-xs ml-auto " +
+              (text.length >= MAX_MESSAGE_LENGTH
+                ? "text-tavern-danger-light"
+                : "text-tavern-gold-light")
+            }
+          >
+            {text.length}/{MAX_MESSAGE_LENGTH}
+          </p>
         )}
       </div>
 
@@ -100,13 +122,14 @@ export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked,
               onChange={(e) => handleTextChange(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
               onBlur={stopTyping}
+              maxLength={MAX_MESSAGE_LENGTH}
               placeholder="Write a message..."
               className="flex-1 rounded-lg bg-tavern-ink/40 px-3 py-2 text-sm text-tavern-cream outline-none"
             />
             <button
               type="button"
               onClick={handleSend}
-              disabled={sending}
+              disabled={sending || !text.trim()}
               className="rounded-lg bg-tavern-gold px-4 py-2 text-sm font-medium text-tavern-black hover:brightness-110 disabled:cursor-not-allowed disabled:bg-tavern-gold/40"
             >
               {sending ? "Sending..." : "Send"}

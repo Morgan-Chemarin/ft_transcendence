@@ -5,6 +5,8 @@ import type { Friend } from "../../api/friends";
 import { showToast } from "../../lib/toast";
 import { MatchHistory } from "./MatchHistory";
 
+const ALLOWED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 export function DataView({
   profile,
   avatarUrl,
@@ -26,6 +28,13 @@ export function DataView({
     const file = e.target.files?.[0];
     e.target.value = ""; // Reset so selecting the same file again re-triggers.
     if (!file || !accessToken) return;
+
+    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+      const msg = "Only JPEG, PNG or WEBP images are allowed.";
+      setUploadError(msg);
+      showToast(msg);
+      return;
+    }
 
     const MAX_SIZE_MO = 1;
     const fileSizeInMo = file.size / (1024 * 1024);

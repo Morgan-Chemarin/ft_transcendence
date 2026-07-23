@@ -5,6 +5,7 @@ import { AuthLayout } from "../../components/layout/AuthLayout";
 import { AuthButton } from "../../components/auth/AuthButton";
 import { AuthInput } from "../../components/auth/AuthInput";
 import { showToast } from "../../lib/toast";
+import { validateEmail } from "../../lib/validation";
 
 interface ForgotPasswordPageProps {
   onBackToLogin: () => void;
@@ -16,9 +17,15 @@ export function ForgotPasswordPage({
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | undefined>();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+  
+    const emailError = validateEmail(email);
+    setError(emailError ?? undefined);
+    if (emailError) return;
+
     setLoading(true);
     try {
       await requestPasswordReset(email);
@@ -49,14 +56,17 @@ export function ForgotPasswordPage({
             </AuthButton>
           </div>
         ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <AuthInput
             label="Email"
             name="email"
             type="email"
             autoComplete="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (error) setError(undefined);
+            }}
             required
           />
 

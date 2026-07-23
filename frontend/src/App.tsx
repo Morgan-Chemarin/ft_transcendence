@@ -71,8 +71,8 @@ function PrivateLayout({
     <div className="flex flex-1 flex-col text-tavern-cream">
       <NavBar username={username} userId={userId} onLogout={onLogout} />
 
-      <div className="relative flex flex-1">
-        <main className="flex-1 p-4">{children}</main>
+      <div className="flex flex-1 overflow-hidden">
+        <main className="flex-1 overflow-auto p-4">{children}</main>
 
         <SocialModule />
       </div>

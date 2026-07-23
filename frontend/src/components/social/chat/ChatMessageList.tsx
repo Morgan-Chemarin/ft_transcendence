@@ -13,10 +13,15 @@ type ChatMessageListProps = {
 
 export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friendAvatarUrl, myUsername, friendUsername }: ChatMessageListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const bot = containerRef.current;
-    if (bot) bot.scrollTop = bot.scrollHeight;
+    const timer = setTimeout(() => {
+      if (containerRef.current) {
+        containerRef.current.scrollTop = containerRef.current.scrollHeight;
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [messages]);
 
   if (loading)
@@ -25,9 +30,9 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
     return <p className="text-tavern-gold-light">No messages yet.</p>;
 
   return (
-    <div 
-      ref={containerRef} 
-      className="rounded-lg p-4 mt-4 h-full overflow-y-auto
+    <div
+      ref={containerRef}
+      className="flex-1 rounded-lg p-4 mt-4 overflow-y-auto
         [scrollbar-width:thin] [scrollbar-color:#c9a84c_transparent]
         [&::-webkit-scrollbar]:w-1.5
         [&::-webkit-scrollbar-track]:bg-transparent
@@ -35,7 +40,7 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
         [&::-webkit-scrollbar-thumb]:rounded-full
         hover:[&::-webkit-scrollbar-thumb]:bg-tavern-gold/70"
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 w-full">
         {messages.map((message) => {
           
           const isMyMessage = message.senderId === userId;
@@ -68,18 +73,18 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
                   )}
                 </div>
 
-                <div className={`flex flex-col ${isMyMessage ? "items-end" : "items-start"}`}>
+                <div className={`flex flex-col min-w-0 ${isMyMessage ? "items-end" : "items-start"}`}>
                   <span className="text-xs text-tavern-gold-light mb-1 ml-1 mr-1">
                     {message.sender.username}
                     {senderUsername}
                   </span>
 
-                  <div className={`rounded-2xl px-4 py-2 text-sm shadow-sm ${
+                  <div className={`rounded-2xl px-4 py-2 text-sm shadow-sm max-w-full ${
                     isMyMessage
                       ? "bg-tavern-gold text-tavern-black rounded-br-none"
                       : "bg-tavern-ink/60 text-tavern-cream rounded-bl-none"
                   }`}>
-                    <p>{message.content}</p>
+                    <p className="whitespace-pre-wrap break-words overflow-hidden">{message.content}</p>
                   </div>
 
                   <div className="mt-1 flex items-center gap-1 text-[10px] text-tavern-gold-light">
@@ -104,6 +109,7 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
             </div>
           );
         })}
+        <div ref={messagesEndRef} />
       </div>
     </div>
   );

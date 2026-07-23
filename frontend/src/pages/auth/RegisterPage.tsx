@@ -5,6 +5,7 @@ import { AuthLayout } from "../../components/layout/AuthLayout";
 import { AuthButton } from "../../components/auth/AuthButton";
 import { AuthInput } from "../../components/auth/AuthInput";
 import { showToast } from "../../lib/toast";
+import { validateUsername, validateEmail, validatePassword } from "../../lib/validation";
 
 interface RegisterPageProps {
   onRegistered: () => void;
@@ -22,6 +23,25 @@ export function RegisterPage({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const usernameError = validateUsername(username);
+    if (usernameError) {
+      showToast(usernameError, "error");
+      return;
+    }
+
+    const emailError = validateEmail(email);
+    if (emailError) {
+      showToast(emailError, "error");
+      return;
+    }
+
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      showToast(passwordError, "error");
+      return;
+    }
+
     setLoading(true);
     try {
       await register(username, email, password);
@@ -39,7 +59,7 @@ export function RegisterPage({
       title="Sign-up"
       subtitle="Sign-up to play."
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <AuthInput
           label="Username"
           name="username"
@@ -74,7 +94,7 @@ export function RegisterPage({
           {loading ? "Registration..." : "Sign-up"}
         </AuthButton>
 
-        <div className="flex flex-wrap justify-center items-center justify-between text-sm">
+        <div className="flex flex-wrap items-center justify-between text-sm">
           <button type="button" onClick={onGoToLogin} className="text-tavern-gold-light hover:text-tavern-cream p-4">
             Already have an account ? Log-in
           </button>
