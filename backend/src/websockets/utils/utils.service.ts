@@ -13,7 +13,6 @@ export class UtilsService {
 
 	private disconnectionTimers = new Map<number, NodeJS.Timeout>();
 
-	// Connection stage : now we have game_start but also a "finished loading 3d" from the clients. So a game in map not started yet is cancelled instead of forfeit
 	private readyStages = new Map<
 		number,
 		{ expected: Set<number>; ready: Set<number>; deadline: number }
@@ -21,10 +20,6 @@ export class UtilsService {
 	private readyTimers = new Map<number, NodeJS.Timeout>();
 	private static readonly READY_TIMEOUT_MS = 30000;
 
-	/*
-		Opens the connection stage for a freshly created match. onExpire fires if
-		the two clients have not both reported their scene loaded in time.
-	*/
 	openReadyStage(
 		gameId: number,
 		playerIds: number[],
@@ -46,11 +41,6 @@ export class UtilsService {
 		this.readyTimers.set(gameId, timer);
 	}
 
-	/*
-		'ignored' covers both the unknown/foreign player and the already-started
-		game: once the stage is closed it can never be reopened, so a client
-		re-announcing itself after an F5 cannot replay the stage.
-	*/
 	markReady(gameId: number, userId: number): 'waiting' | 'both' | 'ignored' {
 		const stage = this.readyStages.get(gameId);
 		if (!stage || !stage.expected.has(userId)) {
@@ -81,8 +71,6 @@ export class UtilsService {
 		return this.readyStages.has(gameId);
 	}
 
-	// Time left before the stage cancels the match. The deadline runs from
-	// game_start, not from a client's own load, so only the server can tell.
 	readyMsLeft(gameId: number): number | null {
 		const stage = this.readyStages.get(gameId);
 		if (!stage) return null;
@@ -116,13 +104,9 @@ export class UtilsService {
             },
         });
 
-        if (!game) return null;
+        if (!game)
+			return null;
 
-        /*
-            Still in the connection stage: cancel right away rather than granting a
-            grace period, since the stage timer already bounds how long the other
-            player waits. Past the stage, the grace period below applies.
-        */
         if (this.isInReadyStage(game.id)) {
             this.closeReadyStage(game.id);
             await this.invitationService.abortActiveGame(game.id);
@@ -134,15 +118,6 @@ export class UtilsService {
 
         const now = new Date();
         const isWhite = game.whiteId === userId;
-
-		/*
-			A forfeit needs both players to have proved they are really playing, which
-			only a move does: white's first move brings moves to 1, black's answer to
-			2. Below that, the grace period ends in a cancel instead.
-			The outcome is frozen here, at disconnection time: reading moves when the
-			timer fires would let the opponent turn a cancel into a forfeit just by
-			moving while the other is away.
-		*/
         const outcome: 'cancel' | 'forfeit' =
             game.moves.length < 2 ? 'cancel' : 'forfeit';
 
@@ -191,31 +166,21 @@ export class UtilsService {
         return { gameId: game.id, cancelled: false, outcome };
     }
 
-	/*
-		Why getReconnectState refused: a finished game must send the player to its
-		end screen, a vanished one to the unavailable screen. Returns null when the
-		caller has no business here at all (bot game, not a player, or a game that
-		is still live).
-	*/
 	async getClosedGameInfo(gameId: number, userId: number) {
 		const game = await this.prisma.game.findUnique({ where: { id: gameId } });
+		if (!game)
+			return { status: 'gone' as const };
 
-		/*
-			No row. Either cancelMatch deleted it, or the id never existed: once the
-			delete is through the two are indistinguishable, so 'gone' is deliberately
-			the weaker claim that holds for both. Do not report it as a cancellation.
-		*/
-		if (!game) return { status: 'gone' as const };
-
-		if (game.whiteId === game.blackId) return null;
-		if (game.whiteId !== userId && game.blackId !== userId) return null;
-		if (game.result === 'ONGOING') return null;
+		if (game.whiteId === game.blackId)
+			return null;
+		if (game.whiteId !== userId && game.blackId !== userId)
+			return null;
+		if (game.result === 'ONGOING')
+			return null;
 
 		return {
 			status: 'finished' as const,
 			whiteId: game.whiteId,
-			// The row only keeps the outcome, not how it was reached, so the client
-			// can say who won but not whether it was a mate, a resign or a timeout.
 			winnerId:
 				game.result === 'WHITE_WIN'
 					? game.whiteId

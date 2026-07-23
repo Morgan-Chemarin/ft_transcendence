@@ -5,7 +5,6 @@ import { useChessGame } from "../babylon/useChessGame";
 import { getReplay, type ReplayData } from "../api/replay";
 import { TavernButton } from "../components/UIChessComponents";
 
-// Stable references so the replay hook's effect doesn't re-run while loading.
 const EMPTY: string[] = [];
 
 const navBtnStyle =

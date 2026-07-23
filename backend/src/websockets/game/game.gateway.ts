@@ -69,7 +69,6 @@ export class GameGateway {
     }
   }
 
-  // Takeback: undo the player's last move (and the bot's reply) in a bot game.
   @SubscribeMessage('move.undo')
   async handleUndo(
     @ConnectedSocket() client: Socket,
