@@ -81,8 +81,12 @@ export class ConnectionGateway
 
   // when a client close tab, lost connection or manually disconnect
   async handleDisconnect(client: Socket) {
-    const userId = client.data.user?.id;
-    if (!userId) return;
+    const user = client.data.user;
+
+    if (!user)
+      return;
+
+    const userId = user.id;
 
     const isOffline = this.connectionService.unregisterConnection(
       userId,
@@ -128,6 +132,10 @@ export class ConnectionGateway
             .emit('game_cancelled', { reason: 'opponent_left' });
           this.server.in(roomId).socketsLeave(roomId);
 
+          await this.prisma.user.update({
+            where: { id: userId },
+            data: { status: 'OFFLINE' },
+          });
           await this.connectionService.setOffline(userId);
 
           this.server.emit('user_status_changed', {

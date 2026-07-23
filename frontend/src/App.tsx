@@ -18,6 +18,8 @@ import { UserProfilePage } from "./pages/UserProfilePage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
+import { ConfirmEmailChangePage } from "./pages/auth/ConfirmEmailChangePage";
+import { BotTrainingPage } from "./pages/BotTrainingPage";
 import { PrivacyPage } from "./pages/legal/PrivacyPage";
 import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
@@ -215,6 +217,20 @@ export function App(): JSX.Element {
             <ResetPasswordPage
               token={searchParams.get("token") ?? ""}
               onPasswordChanged={() => navigate("/login")}
+            />
+          }
+        />
+
+        {/* le lien arrive par mail et mon back revoke les tokens */}
+        <Route
+          path="/confirm-email-change"
+          element={
+            <ConfirmEmailChangePage
+              token={searchParams.get("token") ?? ""}
+              onGoToLogin={async () => {
+                await logout();
+                navigate("/login", { replace: true });
+              }}
             />
           }
         />

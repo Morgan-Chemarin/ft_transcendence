@@ -1,11 +1,4 @@
-import {
-  IsEmail,
-  IsOptional,
-  IsString,
-  Length,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsOptional, IsString, Length, Matches } from 'class-validator';
 
 export class UpdateUserDto {
   @IsOptional()
@@ -15,9 +8,4 @@ export class UpdateUserDto {
     message: 'Username can only contain letters, numbers, "_" and "-".',
   })
   username?: string;
-
-  @IsOptional()
-  @IsEmail()
-  @MaxLength(254)
-  email?: string;
 }
