@@ -10,13 +10,6 @@ export class GameService {
 
   constructor(private prisma: PrismaService) {}
 
-
-  /*
-  It acts as the ultimate arbiter by linking your chess engine to Prisma,
-  it validates the legality of the move, determines whether the game has ended (checkmate/stalemate),
-  and archives the complete history (FEN and UCI) in the database.
-*/
-
   async playMove(gameId: number, uciMove: string, playerId: number) {
     const game = await this.prisma.game.findUnique({
       where: { id: gameId },
@@ -262,20 +255,16 @@ export class GameService {
       throw new BadRequestException('You are not a player in this game');
   }
 
-  // Takeback (bot games only): pop the last (player, bot) pair of plies and
-  // rewind the board to the previous position. The backend stays the arbiter.
   async undoMove(gameId: number, playerId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
 
     if (!game) throw new BadRequestException('Game not found');
-    // Takeback is a single-player convenience: only for bot games.
     if (game.whiteId !== game.blackId)
       throw new BadRequestException('Takeback is only available against the bot');
     if (playerId !== game.whiteId)
       throw new BadRequestException('You are not a player in this game');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
-    // Need the initial FEN + at least 2 plies to take back a (player, bot) pair.
     if (game.fen.length < 3) throw new BadRequestException('Nothing to take back');
 
     const n = game.fen.length;
@@ -284,16 +273,10 @@ export class GameService {
     const moves = game.moves.slice(0, -2);
     const currentFEN = fen[fen.length - 1];
     const status = evaluateGameStatus(FENToGameState(currentFEN));
-
-    // Reverse-animation steps for the front, most-recent ply first:
     const undone = [
       { uci: game.moves[m - 1], toFen: game.fen[n - 2] },
       { uci: game.moves[m - 2], toFen: game.fen[n - 3] },
     ];
-
-    // Guard on turnStartedAt as an optimistic version: a bot move landing
-    // concurrently bumps it, so a stale takeback is rejected instead of
-    // corrupting the fen/moves arrays.
     const updated = await this.prisma.game.updateMany({
       where: {
         id: gameId,

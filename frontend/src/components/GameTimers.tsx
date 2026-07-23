@@ -8,7 +8,6 @@ const formatTime = (ms: number) => {
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 };
 
-// `active` = it's this player's turn ; red styling kicks in under 10s.
 export const TimerChip: React.FC<{ time: number; active: boolean }> = ({
   time,
   active,

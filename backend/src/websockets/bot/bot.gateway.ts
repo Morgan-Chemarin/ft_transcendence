@@ -22,7 +22,6 @@ export class BotGateway {
 
 	constructor(private botService: BotService) {}
 
-	// Create a TEMPORARY bot game and join its room so board_update reaches us.
 	@SubscribeMessage('game.create')
 	async handleCreateBotGame(@ConnectedSocket() client: Socket) {
 		try {
@@ -42,7 +41,6 @@ export class BotGateway {
 		}
 	}
 
-	// Delete the temporary bot game (end of game or player leaving the page).
 	@SubscribeMessage('game.end')
 	async handleEndBotGame(
 		@ConnectedSocket() client: Socket,

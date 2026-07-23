@@ -1,6 +1,3 @@
-// Replay API — fetch the archived FEN/moves history of a finished or ongoing game.
-// Auth = Bearer header (see backend jwt.strategy).
-
 export interface ReplayData {
   fen: string[];
   moves: string[];
