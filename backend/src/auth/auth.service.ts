@@ -145,7 +145,7 @@ export class AuthService {
 
     /* Check if user exists and has a password (Google users do not) */
     if (!user || !user.passwordHash) {
-      throw new NotFoundException('Invalid ids');
+      throw new UnauthorizedException('Invalid ids');
     }
 
     if (!user.emailVerified) {
@@ -410,7 +410,6 @@ export class AuthService {
   async refreshToken(
     refreshToken: string,
   ): Promise<{ accessToken: string; refreshToken: string }> {
-    // Verify token signature and expiration
     try {
       const payload = await this.jwtService.verifyAsync(refreshToken, {
         secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
@@ -425,21 +424,17 @@ export class AuthService {
         },
       });
 
-      //  If the token isn't in the database, means attack or disconnected:
       if (!matchedToken) {
-        // disconnect from ALL devices
         await this.prisma.refreshToken.deleteMany({
           where: { userId: payload.sub },
         });
         throw new UnauthorizedException('Reused or invalid refresh token');
       }
 
-      // rotation: Delete it because a refresh token can only be used ONCE.
       await this.prisma.refreshToken.delete({
         where: { id: matchedToken.id },
       });
 
-      // Delete every expired tokens in db
       await this.prisma.refreshToken.deleteMany({
         where: { expiresAt: { lt: new Date() } },
       });
@@ -463,7 +458,6 @@ export class AuthService {
 
       return tokens;
     } catch (error) {
-      // Important : on relance l'erreur custom si c'est celle qu'on vient de throw
       if (error instanceof UnauthorizedException) {
         throw error;
       }
