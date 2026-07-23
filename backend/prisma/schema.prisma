@@ -2,39 +2,9 @@ datasource db {
   provider = "postgresql"
 }
 
-// We declare that Prisma must generate a Client for TypeScript : allow to use ts instead of SQL to query db
 generator client {
   provider = "prisma-client-js"
 }
-
-// Syntax :
-// @id : This is a primary key
-// each table like USER, or GAME, have :
-//  - as much column as fields
-//  - as much id / first column / lines in the db as we created USER
-//
-// @default(autoincrement()) -> PostgreSQL generate automaticaly a new ID for a new USER
-//    Postgre will reject the INSERT with an error in case of double entry
-//
-// USER Table :
-// ID | Username | email | ..
-// 1  |  jmagand | j@m.fr | ..
-// 2  |  mchemari | m@m.fr | ..
-//
-//
-// if we add a field to this struct, the table will have one more column
-//
-// ? makes the field nullable : for ex, a game with a whiteId non null but a blackid null => white was a player, and black was the bot
-//
-// using @unique : the db would reject any INSERT or UPDATE which would produce a doublon on that field (2 users cant have same mail)
-// The error would be P2002 and catchable in our service
-// in addition, Prisma create an index on the column itself, and allows to do a "WHERE email = " quicker
-// it simplify SQL command such as : CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
-//
-// default(false) : false if the INSERT op didnt gave a value
-//
-
-// FK = Foreign Key -> match an existing primary key of another table
 
 enum Status {
   ONLINE
@@ -59,13 +29,10 @@ model User {
   emailVerified Boolean  @default(false)
   createdAt     DateTime @default(now())
   avatarUrl     String   @default("default_avatar.png")
-  status        Status   @default(OFFLINE) // ONLINE, OFFLINE
+  status        Status   @default(OFFLINE)
 
-  activity Activity @default(AVAILABLE) // AVAILABLE, IN_QUEUE, IN_GAME
+  activity Activity @default(AVAILABLE)
 
-  // Ces lignes ne créent PAS de colonnes en base
-  // Elles déclarent des relations virtuelles : Prisma les utilise pour générer
-  // des méthodes include/select mais elles n'existent pas dans le SQL
   gamesAsWhite Game[] @relation("WhitePlayer")
   gamesAsBlack Game[] @relation("BlackPlayer")
 
@@ -86,11 +53,8 @@ model User {
 model RefreshToken {
   id Int @id @default(autoincrement())
 
-  // We never want to store clear token in db : in case of leak it would allow session steal
-  // we must hash it on back side (jmagand) before sending it in db
   tokenHash String @unique
 
-  // This ID link with our User id
   userId Int
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -111,7 +75,7 @@ model VerificationToken {
   type      TokenType
   id        Int       @id @default(autoincrement())
   tokenHash String    @unique
-  expiresAt DateTime // token must expires (security)
+  expiresAt DateTime
   userId    Int
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -140,9 +104,6 @@ enum GameStatus {
 model Game {
   id Int @id @default(autoincrement())
 
-  // Since we have two keys pointing to User, Prisma must name it to not confuse : one point to a first User "Whiteplayer" the other to antoher User "Blackplayer"
-  // it must match in our model the field whiteid and in User the filed id
-  // Since we decided to not send any data to the back in case of a game vs a bot, we don't need to nullable any field
   whiteId Int
   white   User @relation("WhitePlayer", fields: [whiteId], references: [id])
   blackId Int
@@ -150,23 +111,21 @@ model Game {
 
   result GameResult @default(ONGOING)
 
-  // each fen represent a board (pieces, castles, enpassant, ply, turns etc ...) so we can have a full game history collectionning the fen
   fen   String[]
-  // each turn we ask our back to validate a move, sent as UCI protocal "e2e4" we can store it too, but it's optional (for game analysis maybe ?)
   moves String[]
 
   // Timings
-  initialTimeSecs Int // Match duration
-  incrementMs     Int @default(3000) // Time added per move (Fischer increment)
-  whiteTimeMs     Int // Time left for white
+  initialTimeSecs Int
+  incrementMs     Int @default(3000)
+  whiteTimeMs     Int
   blackTimeMs     Int
 
-  activeColor   Color // WHITE, BLACK
+  activeColor   Color
   turnStartedAt DateTime
 
   // Disconnection
   status              GameStatus @default(PENDING)
-  gracePeriodSecs     Int        @default(30) // 30s to forfeit
+  gracePeriodSecs     Int        @default(30)
   whiteDisconnectedAt DateTime?
   blackDisconnectedAt DateTime?
   forfeitAt           DateTime?
@@ -192,8 +151,6 @@ model Friendship {
 
   status String // "pending" | "accepted"
 
-  // @@unique Makes possible to catch e.code === 'P2002'
-  // using friend1 and friend2 for (min, max) -> handle UNIQUE
   @@unique([friend1Id, friend2Id])
 }
 
@@ -219,5 +176,5 @@ model Block {
 
   createdAt DateTime @default(now())
 
-  @@id([blockerId, blockedId]) // Now impossible to block twice the same user
+  @@id([blockerId, blockedId])
 }

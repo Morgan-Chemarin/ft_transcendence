@@ -93,8 +93,6 @@ impl SearchStats {
         }
     }
 
-    // Counts a node where the move loop actually runs (as opposed to a depth==0
-    // leaf that hands off to quiescence) — the only nodes where a cutoff is possible.
     #[inline]
     pub fn record_interior_node(&mut self) {
         #[cfg(feature = "debug-stats")]
