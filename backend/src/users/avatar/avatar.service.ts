@@ -11,6 +11,7 @@ import { unlink } from 'fs/promises';
 import { randomUUID } from 'crypto';
 import { getRequestId } from 'src/common/context/request.context';
 import { FriendshipGateway } from 'src/websockets/friendship/friendship.gateway';
+import { fileTypeFromBuffer } from 'file-type';
 
 @Injectable()
 export class AvatarService {
@@ -33,17 +34,23 @@ export class AvatarService {
   async uploadAvatar(userId: number, file: Express.Multer.File) {
     this.logger.log(`[${getRequestId()}] Avatar upload userId=${userId}`);
 
-    const fileExtension = file.originalname.split('.').pop();
-    if (!fileExtension) throw new BadRequestException('Invalid file extension');
+    const MIME_TO_EXT: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+    };
 
-    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedMimes.includes(file.mimetype)) {
-      throw new BadRequestException(
-        'Invalid file type. Only images are allowed.',
-      );
-    }
+    const detectedType = await fileTypeFromBuffer(file.buffer);
 
-    const fileName = `avatar_${userId}_${randomUUID()}.${fileExtension}`;
+    if (!detectedType || !MIME_TO_EXT[detectedType.mime])
+      throw new BadRequestException('Invalid file type. Only JPEG, PNG, and WebP images are allowed.');
+
+    const safeExtension = MIME_TO_EXT[detectedType.mime];
+
+    if (file.mimetype !== detectedType.mime)
+      this.logger.warn(`[${getRequestId()}] Mismatch: declared=${file.mimetype}, actual=${detectedType.mime}`);
+
+    const fileName = `avatar_${userId}_${randomUUID()}.${safeExtension}`;
     const filePath = path.join(process.cwd(), 'uploads', fileName);
 
     const user = await this.prisma.user.findUnique({
