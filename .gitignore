@@ -21,5 +21,7 @@ CLAUDE.md
 
 *.png
 
+!frontend/public/**
+
 # nginx TLS certs (self-signed, generated locally — never commit keys)
 nginx/certs/
