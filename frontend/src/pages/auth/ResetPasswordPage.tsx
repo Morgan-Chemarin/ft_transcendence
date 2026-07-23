@@ -5,6 +5,7 @@ import { AuthLayout } from "../../components/layout/AuthLayout";
 import { AuthButton } from "../../components/auth/AuthButton";
 import { AuthInput } from "../../components/auth/AuthInput";
 import { showToast } from "../../lib/toast";
+import { validatePassword, validatePasswordsMatch } from "../../lib/validation";
 
 interface ResetPasswordPageProps {
   token: string;           // Le token vient de l'URL (?token=xxx)
@@ -22,14 +23,15 @@ export function ResetPasswordPage({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validation côté client
-    if (password.length < 8) {
-      showToast("The password must be at least 8 characters long.", "error");
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      showToast(passwordError, "error");
       return;
     }
 
-    if (password !== confirmPassword) {
-      showToast("The passwords don't match.", "error");
+    const matchError = validatePasswordsMatch(password, confirmPassword);
+    if (matchError) {
+      showToast(matchError, "error");
       return;
     }
 
@@ -50,8 +52,7 @@ export function ResetPasswordPage({
       title="New password" 
       subtitle="Choose new password."
     >
-
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <AuthInput
           label="New password"
           name="password"

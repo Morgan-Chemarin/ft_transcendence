@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { updateProfile } from "../../api/profile";
 import type { ProfileFields, UpdateProfileInput } from "../../api/profile";
 import { showToast } from "../../lib/toast";
+import { validateUsername, validateEmail } from "../../lib/validation";
 
 export function EditProfile({
   current,
@@ -22,6 +23,22 @@ export function EditProfile({
     if (!accessToken) {
       showToast("Not authenticated", "error");
       return;
+    }
+
+    if (username !== current.username) {
+      const usernameError = validateUsername(username);
+      if (usernameError) {
+        showToast(usernameError, "error");
+        return;
+      }
+    }
+
+    if (email !== current.email) {
+      const emailError = validateEmail(email);
+      if (emailError) {
+        showToast(emailError, "error");
+        return;
+      }
     }
 
     // Send only the fields that actually changed.
@@ -53,21 +70,25 @@ export function EditProfile({
   };
 
   return (
-    <form onSubmit={submit} className="mt-2 flex max-w-xs flex-col gap-2.5">
+    <form onSubmit={submit} className="mt-2 flex max-w-xs flex-col gap-2.5" noValidate>
       <h3 className="mt-4 mb-2 text-[15px] text-tavern-gold-light">Edit profile</h3>
-      <input
-        value={username}
-        onChange={(e) => setUsername(e.target.value)}
-        placeholder="Username"
-        className="rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-3 py-2.5 text-tavern-cream outline-none focus:border-tavern-gold"
-      />
-      <input
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="Email"
-        className="rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-3 py-2.5 text-tavern-cream outline-none focus:border-tavern-gold"
-      />
+      <div>
+        <input
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="Username"
+          className="w-full rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-3 py-2.5 text-tavern-cream outline-none focus:border-tavern-gold"
+        />
+      </div>
+      <div>
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email"
+          className="w-full rounded-md border border-tavern-gold-light/30 bg-tavern-bg px-3 py-2.5 text-tavern-cream outline-none focus:border-tavern-gold"
+        />
+      </div>
       <button
         type="submit"
         disabled={saving}
