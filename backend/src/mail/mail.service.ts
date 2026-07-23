@@ -41,9 +41,9 @@ export class MailService {
   async sendVerificationEmail(to: string, token: string) {
     const verificationUrl = `${this.configService.get('FRONTEND_URL')}/verify-email?token=${token}`;
     await this.send(
-      to,
+      this.configService.getOrThrow('TEST_EMAIL'),
       'Verify Your Email Address',
-      `<h2>Welcome to the game!</h2>
+      `<h2>Welcome to the game! ${to}</h2>
 		  <p>To activate your account, click the link below:</p>
 		  <a href="${verificationUrl}" style="background: #000; color: #fff; padding: 10px 20px; text-decoration: none; border-radius: 5px;">
 			Verify My Email
@@ -57,9 +57,9 @@ export class MailService {
   async sendEmailChangeConfirmation(to: string, token: string) {
     const confirmUrl = `${this.configService.get('FRONTEND_URL')}/confirm-email-change?token=${token}`;
     await this.send(
-      to,
+      this.configService.getOrThrow('TEST_EMAIL'),
       'Confirm Your New Email Address',
-      `<h2>Confirm your new email address</h2>
+      `<h2>Confirm your new email address ${to}</h2>
 		  <p>To finish moving your account to this address, click the link below:</p>
 		  <a href="${confirmUrl}" style="background: #000; color: #fff; padding: 10px 20px; text-decoration: none; border-radius: 5px;">
 			Confirm My New Email
@@ -73,7 +73,7 @@ export class MailService {
   async sendPasswordResetEmail(to: string, token: string) {
     const resetUrl = `${this.configService.get('FRONTEND_URL')}/reset-password?token=${token}`;
     await this.send(
-      to,
+      this.configService.getOrThrow('TEST_EMAIL'),
       'Reset Your Password',
       `<h2>Password Reset Request</h2>
 		  <p>To reset your password, click the link below:</p>
