@@ -3,8 +3,6 @@ import { Resend } from 'resend';
 import { ConfigService } from '@nestjs/config';
 import { getRequestId } from '../common/context/request.context';
 
-const RESEND_FROM = 'Transcendance <onboarding@resend.dev>';
-
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -20,7 +18,7 @@ export class MailService {
     this.logger.log(`[${rid}] Sending "${subject}" via Resend`);
     try {
       const result = await this.resend.emails.send({
-        from: RESEND_FROM,
+        from: this.configService.getOrThrow('RESEND_FROM'),
         to,
         subject,
         html,
