@@ -18,11 +18,11 @@ export class RegisterRequestDTO {
 
   @IsNotEmpty()
   @IsEmail()
-  @MaxLength(254) // standard mail maxlength
+  @MaxLength(254)
   email: string;
 
   @IsNotEmpty()
   @IsString()
-  @Length(12, 128) // standard is 12min length, but no more regex
+  @Length(12, 128)
   password: string;
 }

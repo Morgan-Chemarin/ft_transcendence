@@ -17,7 +17,6 @@ import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { ConfigService } from '@nestjs/config';
 import { Public } from '../common/decorators/public-decorator';
-// Importing the interface forces TS to load the declaration merging
 import './interfaces/auth-request.interface';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -28,10 +27,6 @@ import { Throttle } from '@nestjs/throttler';
 
 @Controller('auth')
 export class AuthController {
-  /* Non-httpOnly companion cookie: lets the frontend know a session *might*
-     exist (same lifetime as the refresh token) without ever exposing the
-     refresh token itself, so it can skip calling /auth/refresh when there is
-     clearly nothing to refresh (never logged in, or past the 7-day expiry). */
   private static readonly SESSION_HINT_COOKIE = 'hasSession';
 
   constructor(

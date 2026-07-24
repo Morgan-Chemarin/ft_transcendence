@@ -79,7 +79,6 @@ export async function refresh(): Promise<RefreshResponse> {
   return (await res.json()) as RefreshResponse;
 }
 
-// Demander un reset (envoie l'email)
 export async function requestPasswordReset(email: string): Promise<void> {
   const res = await fetch(`/auth/forgot-password`, {
     method: "POST",
@@ -93,7 +92,6 @@ export async function requestPasswordReset(email: string): Promise<void> {
   }
 }
 
-// Changer le mot de passe avec le token
 export async function resetPassword(token: string, newPassword: string): Promise<void> {
   const res = await fetch(`/auth/reset-password`, {
     method: "POST",
