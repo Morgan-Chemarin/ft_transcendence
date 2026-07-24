@@ -137,7 +137,7 @@ export const NavBar: React.FC<NavBarProps> = ({
                   className="w-12 h-12 rounded-full object-cover transition bg-tavern-ink"
                   onError={(e) => {
                     e.currentTarget.style.display = "none";
-                  }} // Cache l'image si elle n'existe pas
+                  }} // hide image if it does not exist
                 />
               ) : (
                 <div className="w-12 h-12 rounded-full bg-tavern-ink border-2 border-tavern-gold flex items-center justify-center text-tavern-gold-light text-base font-bold">

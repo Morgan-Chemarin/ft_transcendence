@@ -42,7 +42,10 @@ export function LoginPage({
     setLoading(true);
     try {
       const data = await login(email, password);
-      onLoggedIn({ id: data.id, username: data.username, email }, data.accessToken);
+      onLoggedIn(
+        { id: data.id, username: data.username, email },
+        data.accessToken,
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Login failed", "error");
     } finally {
@@ -51,10 +54,7 @@ export function LoginPage({
   };
 
   return (
-    <AuthLayout
-      title="Log-in"
-      subtitle="Log-in to access the dashboard."
-    >
+    <AuthLayout title="Log-in" subtitle="Log-in to access the dashboard.">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <AuthInput
           label="Email"
@@ -82,7 +82,7 @@ export function LoginPage({
 
         <div className="flex items-center gap-3 text-xs text-tavern-gold-light">
           <span className="h-px flex-1 bg-tavern-gold-light/20" />
-          ou
+          or
           <span className="h-px flex-1 bg-tavern-gold-light/20" />
         </div>
 
@@ -98,10 +98,18 @@ export function LoginPage({
         </button>
 
         <div className="flex flex-wrap items-center justify-between text-sm">
-          <button type="button" onClick={onGoToForgotPassword} className="text-tavern-gold-light hover:text-tavern-cream p-4">
+          <button
+            type="button"
+            onClick={onGoToForgotPassword}
+            className="text-tavern-gold-light hover:text-tavern-cream p-4"
+          >
             Forgot password ?
           </button>
-          <button type="button" onClick={onGoToRegister} className="text-tavern-gold hover:opacity-90 p-4">
+          <button
+            type="button"
+            onClick={onGoToRegister}
+            className="text-tavern-gold hover:opacity-90 p-4"
+          >
             Create account
           </button>
         </div>

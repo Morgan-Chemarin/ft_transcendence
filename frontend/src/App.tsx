@@ -209,7 +209,7 @@ export function App(): JSX.Element {
           }
         />
 
-        {/* accessible a tous le monde connecte ou non */}
+        {/* reachable for any user connected or not */}
         <Route
           path="/reset-password"
           element={
@@ -321,7 +321,7 @@ export function App(): JSX.Element {
             </PrivateRoute>
           }
         />
-        
+
         <Route
           path="/game/:gameId/replay"
           element={
