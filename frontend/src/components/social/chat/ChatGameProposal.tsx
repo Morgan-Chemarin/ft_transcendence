@@ -11,6 +11,7 @@ type ChatGameProposalProps = {
   gameActionPending: boolean;
   isTimeControlValid: boolean;
   hasPendingIncomingInvite: boolean;
+  isBlocked: boolean;
   onGameButtonClick: () => void;
 };
 
@@ -30,6 +31,7 @@ export function ChatGameProposal({
   gameActionPending,
   isTimeControlValid,
   hasPendingIncomingInvite,
+  isBlocked,
   onGameButtonClick,
 }: ChatGameProposalProps) {
   return (
@@ -97,6 +99,7 @@ export function ChatGameProposal({
       <button
         type="button"
         disabled={
+          isBlocked ||
           gameActionPending ||
           (!isInvitingSelectedFriend && (!isTimeControlValid || hasPendingIncomingInvite))
         }
@@ -108,11 +111,13 @@ export function ChatGameProposal({
             : "bg-tavern-gold text-tavern-black hover:brightness-110 disabled:bg-tavern-gold/40")
         }
       >
-        {gameActionPending
-          ? "Inviting..."
-          : isInvitingSelectedFriend
-            ? "Cancel invitation"
-            : "Propose a match"}
+        {isBlocked
+          ? "Blocked"
+          : gameActionPending
+            ? "Inviting..."
+            : isInvitingSelectedFriend
+              ? "Cancel invitation"
+              : "Propose a match"}
       </button>
     </div>
   );

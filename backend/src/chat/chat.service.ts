@@ -152,7 +152,6 @@ export class ChatService {
     return { markedAsRead: result.count };
   }
 
-  // ─── BLOCKS ──────────────────────────────────────────────────────
 
   async blockUser(blockerId: number, blockedId: number) {
     this.logger.log(
@@ -172,19 +171,19 @@ export class ChatService {
       throw new NotFoundException('User not found');
     }
 
-    const existing = await this.prisma.block.findUnique({
-      where: {
-        blockerId_blockedId: { blockerId, blockedId },
-      },
-    });
-
-    if (existing) {
-      throw new ForbiddenException('User is already blocked');
+    try {
+      await this.prisma.block.create({
+        data: { blockerId, blockedId },
+      });
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ForbiddenException('User is already blocked');
+      }
+      throw e;
     }
-
-    await this.prisma.block.create({
-      data: { blockerId, blockedId },
-    });
 
     this.logger.log(
       `[${getRequestId()}] User ${blockerId} blocked ${blockedId}`,
@@ -241,7 +240,6 @@ export class ChatService {
     };
   }
 
-  // ─── HELPERS ─────────────────────────────────────────────────────
 
   private async throwIfBlocked(userId: number, otherUserId: number) {
     const block = await this.prisma.block.findFirst({

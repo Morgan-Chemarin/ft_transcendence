@@ -17,7 +17,6 @@ import { RegisterRequestDTO } from './dto/register-req.dto';
 import { LoginRequestDTO } from './dto/login-req.dto';
 import { ConfigService } from '@nestjs/config';
 import { Public } from '../common/decorators/public-decorator';
-// Importing the interface forces TS to load the declaration merging
 import './interfaces/auth-request.interface';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -28,10 +27,6 @@ import { Throttle } from '@nestjs/throttler';
 
 @Controller('auth')
 export class AuthController {
-  /* Non-httpOnly companion cookie: lets the frontend know a session *might*
-     exist (same lifetime as the refresh token) without ever exposing the
-     refresh token itself, so it can skip calling /auth/refresh when there is
-     clearly nothing to refresh (never logged in, or past the 7-day expiry). */
   private static readonly SESSION_HINT_COOKIE = 'hasSession';
 
   constructor(
@@ -46,7 +41,7 @@ export class AuthController {
   ) {
     const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
     const maxAge = (duration as number) * 24 * 60 * 60 * 1000;
-    const secure = process.env.NODE_ENV === 'production';
+    const secure = this.configService.get<string>('NODE_ENV') === 'production';
 
     res.cookie('refreshToken', refreshToken, {
       httpOnly: true,
@@ -132,16 +127,16 @@ export class AuthController {
   async login(
     @Body() dto: LoginRequestDTO,
     @Res({ passthrough: true })
-    res: Response 
+    res: Response,
   ) {
     const result = await this.authService.login(dto);
 
     const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
-  
+
     res.cookie('refreshToken', result.refreshToken, {
       httpOnly: true,
       sameSite: 'strict',
-      secure: process.env.NODE_ENV === 'production', // HTTPS only in prod
+      secure: this.configService.get<string>('NODE_ENV') === 'production', // HTTPS only in prod
       maxAge: (duration as number) * 24 * 60 * 60 * 1000,
     });
     this.setSessionCookies(res, result.refreshToken);
@@ -171,7 +166,7 @@ export class AuthController {
       res.cookie('refreshToken', tokens.refreshToken, {
         httpOnly: true,
         sameSite: 'strict',
-        secure: process.env.NODE_ENV === 'production',
+        secure: this.configService.get<string>('NODE_ENV') === 'production',
         maxAge: (duration as number) * 24 * 60 * 60 * 1000,
       });
 
@@ -204,7 +199,7 @@ export class AuthController {
     this.setSessionCookies(res, tokens.refreshToken, 'lax');
 
     const rawUrl =
-      this.configService.get<string>('FRONTEND_URL') || 'localhost:5173';
+      this.configService.getOrThrow<string>('FRONTEND_URL');
     const frontendUrl = rawUrl.startsWith('http') ? rawUrl : `http://${rawUrl}`;
     res.redirect(`${frontendUrl}/?oauth=success`);
   }

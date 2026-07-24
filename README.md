@@ -361,21 +361,19 @@ On the engineering side, he designed and implemented the **Minimax AI engine** (
 - **Product ownership.** Estimating the effort of each module to balance the team's workload, spotting overlaps between modules, and coordinating with the PM to clear blockers and keep everyone moving smoothly — including prioritising, and sometimes dropping or reworking, features and modules.
 
 ### jmagand — Project Manager / Scrum Master
-Coordinated the team and the planning.
 
-Built the **NestJS backend** foundations, the **authentication** system (JWT, sessions), and contributed to the **WebSocket** layer, **user interaction** (invite, chat, friends) and **advanced chat**, and finally, **real-time WebSocket**.
+As **Project Manager / Scrum Master**, jmagand coordinated the team's organisation, planning and delivery process throughout the project. He facilitated communication between modules, tracked progress and dependencies, and ensured that development remained aligned with project objectives and deadlines. He helped the team maintain momentum while balancing feature delivery with overall stability.
+
+On the engineering side, he built the foundations of the **NestJS backend**, including the project's architecture and core services. He implemented the **authentication system** (JWT access tokens, refresh sessions and security flows), contributed to the **WebSocket infrastructure**, and developed much of the **social layer**, including user interactions (friends, invitations, chat) and the **advanced chat system**. He also helped shape the real-time communication architecture used across the application.
 
 **Challenges:**
-- **Agile coordination and API contract management**. As PM/Scrum Master, he defined API contracts early to unblock frontend development, managed the team's velocity, and resolved cross-module dependencies. He had to constantly balance shipping advanced features (like the advanced chat system) with the necessity of maintaining a stable, bug-free core backend, ensuring the team moved smoothly toward the final release.
 
-- **Designing secure, frictionless authentication**. Implementing JWT access tokens paired with HttpOnly refresh cookies to mitigate XSS and CSRF risks while maintaining smooth user sessions.
-He set up refresh token rotation and database revocation to handle device logouts securely, balancing strict security constraints with a seamless login flow.
+* **Coordinating development across multiple modules.** As Project Manager and Scrum Master, he had to manage dependencies between frontend, backend, gameplay and infrastructure workstreams while keeping development moving forward. Defining API contracts early allowed frontend and backend development to progress in parallel, reducing blockers and helping the team maintain a consistent delivery pace throughout the project.
+* **Designing a secure authentication architecture.** Building the authentication system required balancing security best practices with usability. He implemented JWT access tokens alongside HttpOnly refresh cookies, refresh-token rotation and database-backed revocation mechanisms while preserving a seamless user experience across reconnects and multiple devices.
+* **Managing complex real-time social interactions.** Features such as friendships, game invitations, blocking and chat introduced numerous edge cases and race conditions. He designed the event flows so actions such as cancelling invitations, blocking users or removing friends remained consistent across all connected clients, ensuring that every participant observed the same state in real time.
+* **Bridging REST APIs and WebSockets.** Maintaining a coherent experience between traditional HTTP endpoints and real-time communication channels required careful architectural decisions. He coordinated the interaction between REST services and WebSocket gateways so that presence information, invitations, chat messages and read receipts remained synchronized, even through disconnects, reconnects and page refreshes.
+* **Balancing feature scope and project stability.** Throughout the project, he continuously evaluated priorities between delivering advanced features and preserving a reliable backend foundation. This involved monitoring team velocity, identifying risks early, re-prioritising work when necessary, and ensuring that the final release remained both feature-rich and stable.
 
-- **Orchestrating complex user interactions**. Building the social ecosystem (friends, invites, chat, blocking) meant handling race conditions—such as mutual invites, cancelling pending games, or deleting a friend mid-conversation—and synchronizing state across multiple clients.
-He structured the events so that actions like blocking a user instantly and cleanly reflected across all active tabs and devices.
-
-- **Bridging REST and WebSockets seamlessly**. Managing the real-time social layer (presence, chat, game invitations) required careful coordination between the HTTP API and the WebSocket gateways.
-He ensured that states like pending invites, online status, and message read receipts survived disconnects and reconnects, creating a unified experience without coupling the backend services too tightly.
 
 ### mvachon — Technical Lead / Architect
 As **Technical Lead / Architect**, mvachon drove the technical architecture and stack decisions and safeguarded code quality, acting — alongside the Product Owner — as a support point the team could turn to on technical questions.
@@ -384,8 +382,9 @@ On the engineering side, he owned the **3D rendering with Babylon.js**: the inte
 
 **Challenges:**
 - **Rendering an interactive 3D board that stays usable everywhere.** Building the full chess scene in Babylon.js — meshes, materials, GLB models, per-piece scaling, animations and a controllable camera — while keeping it playable on small screens. He addressed the latter with a second, orthographic **2D top-down view** using flat sprites, auto-selected below a screen-size threshold so the game remains readable and clickable on mobile.
-- **Taming the Babylon lifecycle inside React.** The 3D engine and its event listeners don't map cleanly onto React's render cycle. He had to dispose scenes properly, swap `addEventListener` for matching `removeEventListener` to stop memory leaks (including on the scroll/zoom handler), and defuse init races under React StrictMode (double-mount) by deferring setup to a `requestAnimationFrame`, so navigating in and out of a game never left a leaked or half-initialised scene.
+- **Optimising the 3D assets for fast loading.** A full 3D scene (board, tavern environment and six piece models in GLB) meant heavy files that slowed the initial load. He worked the assets down — stripping geometry that is never visible in-scene, trimming polygon counts and lightening the heaviest meshes (e.g. the tavern) — to shrink the payload the browser has to download and parse, cutting the scene's startup time without a visible loss of quality.
 - **Keeping two boards in sync in real time.** Making the 3D board reflect a live game shared over WebSockets: rendering only server-validated moves, rebuilding the board from a FEN position on reconnect (F5), rewinding it on takeback, and handling the socket-listener attach races that come with it — so both players always see the same position.
+- **Getting Google OAuth to work across LAN machines.** Google's console rejects raw IP addresses as authorised redirect URIs, so the OAuth flow broke as soon as the app was served from a LAN IP instead of `localhost`. He solved it with a `nip.io` wildcard DNS host (e.g. `10.13.12.4.nip.io`, which resolves back to the LAN IP but is a hostname Google accepts), a single same-origin entry point on `:8443` behind NGINX so only one callback URL needs whitelisting, and a self-signed certificate whose SAN carries both the `nip.io` hostname and the embedded IP — so HTTPS and the OAuth redirect stay valid whether the app is reached by name or by IP.
 
 ### mchemari — Developer (Happiness Manager)
 

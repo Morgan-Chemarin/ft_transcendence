@@ -1,7 +1,7 @@
 import {
-  WebSocketGateway, // Point d'entrée WS
-  OnGatewayConnection, // Interface qui cree "handleConnection"
-  OnGatewayDisconnect, // Interface qui cree "handleDisconnect"
+  WebSocketGateway,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
@@ -10,18 +10,9 @@ import { ConnectionService } from './connection.service';
 import { UtilsService } from '../utils/utils.service';
 import { BotService } from '../bot/bot.service';
 
-// @WebSocketGateway() is like a @Controller.
 // CORS origin is driven by CORS_ORIGIN (comma-separated). In prod everything is
 // same-origin behind nginx (https://...); in dev it is the Vite server (:5173).
-@WebSocketGateway({
-  cors: {
-    origin: process.env.CORS_ORIGIN?.split(',') ?? [
-      'http://localhost:5173',
-      'https://localhost:8443',
-    ],
-    credentials: true,
-  },
-})
+@WebSocketGateway()
 export class ConnectionGateway
   implements OnGatewayConnection, OnGatewayDisconnect
 {
@@ -34,7 +25,6 @@ export class ConnectionGateway
     private botService: BotService,
   ) {}
 
-  // When a client connect (automatically)
   async handleConnection(client: Socket) {
     // Client send a token (handshake)
     const user = this.connectionService.verifyToken(client.handshake.auth?.token);
@@ -79,7 +69,6 @@ export class ConnectionGateway
     }
   }
 
-  // when a client close tab, lost connection or manually disconnect
   async handleDisconnect(client: Socket) {
     const user = client.data.user;
 

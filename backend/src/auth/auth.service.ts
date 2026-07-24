@@ -34,18 +34,26 @@ export class AuthService {
     return crypto.createHash('sha256').update(data).digest('hex');
   }
 
-  // -- REGISTER --
   async register(dto: RegisterRequestDTO) {
-    // '12', determines how many times the hashing algorithm runs
     const hashedPassword = await bcrypt.hash(dto.password, 12);
 
-    // Creating validation token for mail
     const verifyToken = crypto.randomBytes(32).toString('hex');
     const hashedVerifyToken = this.hashToken(verifyToken);
 
     try {
-      // Create user and token in a transaction
       const user = await this.prisma.$transaction(async (tx) => {
+        const existingUser = await tx.user.findUnique({
+          where: { email: dto.email },
+          select: { id: true, emailVerified: true },
+        });
+
+        if (existingUser && !existingUser.emailVerified) {
+          this.logger.log(
+            `[${getRequestId()}] Replacing unverified account for email=${dto.email}`,
+          );
+          await tx.user.delete({ where: { id: existingUser.id } });
+        }
+
         const newUser = await tx.user.create({
           data: {
             username: dto.username,
@@ -58,7 +66,7 @@ export class AuthService {
           data: {
             tokenHash: hashedVerifyToken,
             type: 'ACCOUNT_VALIDATION',
-            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24h
+            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
             userId: newUser.id,
           },
         });
@@ -66,27 +74,17 @@ export class AuthService {
         return newUser;
       });
 
-      // Send the email. If it fails, we rollback the user creation manually
       try {
-        // 'user.mail!' means user.mail cant be null
         await this.mailService.sendVerificationEmail(user.email!, verifyToken);
       } catch (mailError) {
-        this.logger.error(
-          `[${getRequestId()}] Email sending failed for userId=${user.id}. Rolling back user creation.`,
-          mailError instanceof Error ? mailError.stack : String(mailError),
-        );
-        // Clean up the user and token if email fails to avoid an orphan account
+        this.logger.error(`...`, mailError);
         await this.prisma.user.delete({ where: { id: user.id } });
         throw new InternalServerErrorException(
-          'Failed to send verification email. Please try registering again.',
+          'Failed to send verification email...',
         );
       }
 
       const { passwordHash, ...safeUser } = user;
-
-      this.logger.log(
-        `[${getRequestId()}] User registered successfully userId=${user.id}`,
-      );
 
       return {
         message: `Welcome, ${user.username}! Please check your email to verify your account.`,
@@ -103,7 +101,6 @@ export class AuthService {
     }
   }
 
-  // -- VERIFY EMAIL --
   async verifyEmail(token: string) {
     const tokenHash = this.hashToken(token);
 
@@ -119,15 +116,19 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired verification token.');
     }
 
-    // Prisma's 'update' returns the updated record.
-    await this.prisma.user.update({
-      where: { id: tokenRecord.userId },
-      data: { emailVerified: true },
-    });
+    await this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.verificationToken.deleteMany({
+        where: { id: tokenRecord.id },
+      });
 
-    // Delete the used token so it can't be reused.
-    await this.prisma.verificationToken.delete({
-      where: { id: tokenRecord.id },
+      if (deleted.count === 0) {
+        throw new BadRequestException('Invalid or expired verification token.');
+      }
+
+      await tx.user.update({
+        where: { id: tokenRecord.userId },
+        data: { emailVerified: true },
+      });
     });
 
     this.logger.log(
@@ -137,7 +138,6 @@ export class AuthService {
     return { message: 'Email successfully verified! You can now log in.' };
   }
 
-  // -- LOGIN --
   async login(dto: LoginRequestDTO): Promise<LoginResponseDTO> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
@@ -167,7 +167,6 @@ export class AuthService {
       user.username,
     );
 
-    /* Save the hashed refresh token. This allows us to revoke individual sessions. */
     await this.saveRefreshToken(user.id, tokens.refreshToken);
 
     this.logger.log(`[${getRequestId()}] Login successful userId=${user.id}`);
@@ -181,7 +180,6 @@ export class AuthService {
     };
   }
 
-  // -- REQUEST PASSWORD RESET --
   async requestPasswordReset(email: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
 
@@ -192,7 +190,6 @@ export class AuthService {
     }
 
     if (user && user.email) {
-      // Delete all old tokens to be sure the used one is the latest
       await this.prisma.verificationToken.deleteMany({
         where: { userId: user.id, type: 'PASSWORD_RESET' },
       });
@@ -205,7 +202,7 @@ export class AuthService {
         data: {
           tokenHash: hashedResetToken,
           type: 'PASSWORD_RESET',
-          expiresAt: new Date(Date.now() + 3600000), // 1h
+          expiresAt: new Date(Date.now() + 3600000),
           userId: user.id,
         },
       });
@@ -223,7 +220,6 @@ export class AuthService {
     };
   }
 
-  // -- RESET PASSWORD --
   async resetPassword(token: string, newPassword: string) {
     const tokenHash = this.hashToken(token);
 
@@ -272,7 +268,6 @@ export class AuthService {
     };
   }
 
-  // -- REQUEST EMAIL CHANGE --
   async requestEmailChange(
     userId: number,
     newEmail: string,
@@ -326,7 +321,7 @@ export class AuthService {
         data: {
           tokenHash: hashedChangeToken,
           type: 'EMAIL_CHANGE',
-          expiresAt: new Date(Date.now() + 3600000), // 1h
+          expiresAt: new Date(Date.now() + 3600000),
           userId: user.id,
         },
       }),
@@ -344,7 +339,6 @@ export class AuthService {
     };
   }
 
-  // -- CONFIRM EMAIL CHANGE --
   async confirmEmailChange(token: string) {
     const tokenHash = this.hashToken(token);
 
@@ -465,7 +459,6 @@ export class AuthService {
     }
   }
 
-  // -- LOGOUT ONE DEVICE --
   async logoutDevice(refreshToken: string) {
     const tokenHash = this.hashToken(refreshToken);
 
@@ -478,7 +471,6 @@ export class AuthService {
     }
   }
 
-  // -- LOGOUT ALL DEVICES --
   async logoutAll(userId: number) {
     await this.prisma.refreshToken.deleteMany({
       where: { userId },
@@ -553,9 +545,6 @@ export class AuthService {
     return candidate;
   }
 
-  // -- GENERATE TOKENS --
-  /* 'private' - This method can only be called from within this class.
-  It's an internal helper, not part of the public API. */
   private async generateTokens(
     userId: number,
     email: string,
@@ -581,9 +570,7 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
-  // -- SAVE REFRESH TOKEN --
   private async saveRefreshToken(userId: number, token: string) {
-    /* hash token before saving to the DB. */
     const hashedToken = this.hashToken(token);
 
     const duration = this.configService.getOrThrow<number>(

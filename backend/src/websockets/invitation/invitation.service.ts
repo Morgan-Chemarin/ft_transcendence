@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -31,6 +32,18 @@ export class InvitationService {
       },
     });
     return !!existingFriendship;
+  }
+
+  async areBlocked(user1Id: number, user2Id: number) {
+    const existingBlock = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: user1Id, blockedId: user2Id },
+          { blockerId: user2Id, blockedId: user1Id },
+        ],
+      },
+    });
+    return !!existingBlock;
   }
 
   async getUsernameById(userId: number) {
@@ -147,9 +160,9 @@ export class InvitationService {
     });
   }
 
-  async cancelMatch(gameId: number) {
-    return await this.prisma.$transaction(async (tx) => {
-      const game = await tx.game.findUnique({
+  async cancelMatch(gameId: number, tx?: Prisma.TransactionClient) {
+    const run = async (client: Prisma.TransactionClient) => {
+      const game = await client.game.findUnique({
         where: { id: gameId },
         select: { whiteId: true, blackId: true, status: true },
       });
@@ -158,7 +171,7 @@ export class InvitationService {
         return false;
       }
 
-      const deleted = await tx.game.deleteMany({
+      const deleted = await client.game.deleteMany({
         where: { id: gameId, status: 'PENDING' },
       });
 
@@ -166,14 +179,19 @@ export class InvitationService {
         return false;
       }
 
-      await tx.user.updateMany({
+      await client.user.updateMany({
         where: { id: { in: [game.whiteId, game.blackId] } },
         data: { activity: 'AVAILABLE' },
       });
 
       this.logger.log(`Pending match cancelled gameId=${gameId}`);
       return true;
-    });
+    };
+
+    if (tx) {
+      return run(tx);
+    }
+    return this.prisma.$transaction((trx) => run(trx));
   }
 
   async abortActiveGame(gameId: number) {

@@ -12,15 +12,7 @@ import { InvitationService } from './invitation.service';
 import { UtilsService } from '../utils/utils.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 
-@WebSocketGateway({
-  cors: {
-    origin: process.env.CORS_ORIGIN?.split(',') ?? [
-      'http://localhost:5173',
-      'https://localhost:8443',
-    ],
-    credentials: true,
-  },
-})
+@WebSocketGateway()
 export class InvitationGateway {
   @WebSocketServer()
   server: Server;
@@ -82,7 +74,12 @@ export class InvitationGateway {
     if (!areFriends) {
       return client.emit('socket_error', 'You are no longer friends with this user.');
     }
-    
+
+    const areBlocked = await this.invitationService.areBlocked(requesterId, opponentId);
+    if (areBlocked) {
+      return client.emit('socket_error', 'You cannot invite this user.');
+    }
+
     const existingPending = await this.invitationService.getPendingGameByUsers(requesterId, opponentId);
     if (existingPending) {
       return client.emit('socket_error', 'You already have a pending invitation with this player');
@@ -184,6 +181,12 @@ export class InvitationGateway {
       if (requesterSocketIds.length === 0) {
         await this.invitationService.cancelMatch(gameId);
         return client.emit('socket_error', 'Player who sent you invitation is now offline');
+      }
+
+      const areBlocked = await this.invitationService.areBlocked(requesterId, accepterId);
+      if (areBlocked) {
+        await this.invitationService.cancelMatch(gameId);
+        return client.emit('socket_error', 'You cannot play against this user');
       }
 
       const updatedGame = await this.invitationService.acceptPendingMatch(gameId, accepterId);
