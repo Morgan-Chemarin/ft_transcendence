@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { io, Socket } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 
@@ -11,9 +17,13 @@ const SocketContext = createContext<SocketContextType | null>(null);
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const { authed, accessToken, updateUser } = useAuth();
   const [socket, setSocket] = useState<Socket | null>(null);
+  const socketRef = useRef<Socket | null>(null);
+  const tokenRef = useRef<string | null>(accessToken);
+  tokenRef.current = accessToken;
+  const hasToken = !!accessToken;
 
   useEffect(() => {
-    if (!authed || !accessToken) {
+    if (!authed || !hasToken) {
       setSocket(null);
       return;
     }
@@ -21,8 +31,9 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     // same origin, nginx/Vite backend proxy
     // becomes wss automatically over HTTPS
     const s = io({
-      auth: { token: accessToken },
+      auth: { token: tokenRef.current },
     });
+    socketRef.current = s;
 
     // sync username on other tab/device
     s.on(
@@ -35,9 +46,15 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       s.disconnect();
+      socketRef.current = null;
       setSocket(null);
     };
-  }, [authed, accessToken, updateUser]);
+  }, [authed, hasToken, updateUser]);
+
+  useEffect(() => {
+    if (!socketRef.current || !accessToken) return;
+    socketRef.current.auth = { token: accessToken };
+  }, [accessToken]);
 
   return (
     <SocketContext.Provider value={{ socket }}>

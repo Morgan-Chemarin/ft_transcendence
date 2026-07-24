@@ -36,12 +36,22 @@ const AuthContext = createContext<AuthContextType | null>(null);
 // Non-httpOnly cookie set by the backend alongside the real (httpOnly)
 // refresh token, with the same lifetime. Its presence just hints that a
 // session might exist
-// 401 it would log to the console) when it's absent.
 function hasSessionHint(): boolean {
   return document.cookie
     .split("; ")
     .some((cookie) => cookie.startsWith("hasSession="));
 }
+
+function getTokenExpiryMs(token: string): number | null {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1])) as { exp?: number };
+    return payload.exp ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+const REFRESH_MARGIN_MS = 60_000;
 
 let bootstrapSessionPromise: Promise<SessionSnapshot> | null = null;
 
@@ -114,6 +124,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [refreshSession]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+
+    const expiry = getTokenExpiryMs(accessToken);
+    if (!expiry) return;
+
+    const jitter = Math.random() * 15_000;
+    const delay = Math.max(
+      expiry - Date.now() - REFRESH_MARGIN_MS - jitter,
+      5_000,
+    );
+
+    const timer = setTimeout(() => {
+      refresh()
+        .then((tokens) => setAccessToken(tokens.accessToken))
+        .catch(() => clearSession());
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [accessToken, clearSession]);
 
   const login = useCallback((userData: User, token?: string) => {
     setUser(userData);
