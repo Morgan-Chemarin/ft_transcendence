@@ -1,10 +1,11 @@
+// Friends API - friend list, requests (send/accept/reject/remove) and user search.
+
 async function extractError(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { message?: string | string[] };
     if (Array.isArray(body.message)) return body.message.join(", ");
     if (body.message) return body.message;
   } catch {
-    // non-JSON body, ignore
   }
   return `Error ${res.status}`;
 }

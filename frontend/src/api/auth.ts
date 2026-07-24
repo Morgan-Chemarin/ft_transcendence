@@ -1,14 +1,11 @@
-// Helper API placeholder pour brancher le front sur l'auth backend.
-// Les appels passent par /auth (proxy Vite -> backend:3000), donc meme origine.
+// Auth API - login, register, refresh and OAuth callback handling.
 
-// Lit le message d'erreur renvoye par le backend, sinon un message generique.
 async function extractError(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { message?: string | string[] };
     if (Array.isArray(body.message)) return body.message.join(", ");
     if (body.message) return body.message;
   } catch {
-    // non-JSON body, ignore
   }
   return `Error ${res.status}`;
 }
@@ -62,8 +59,6 @@ export async function login(
   if (!res.ok) throw new Error(await extractError(res));
 
   const data = (await res.json()) as LoginResponse;
-  // Stockage placeholder : sert juste a afficher l'etat connecte.
-  // (pas de refresh auto ni de logout cable pour l'instant)
   return data;
 }
 
@@ -79,7 +74,6 @@ export async function refresh(): Promise<RefreshResponse> {
   return (await res.json()) as RefreshResponse;
 }
 
-// Demander un reset (envoie l'email)
 export async function requestPasswordReset(email: string): Promise<void> {
   const res = await fetch(`/auth/forgot-password`, {
     method: "POST",
@@ -93,7 +87,6 @@ export async function requestPasswordReset(email: string): Promise<void> {
   }
 }
 
-// Changer le mot de passe avec le token
 export async function resetPassword(token: string, newPassword: string): Promise<void> {
   const res = await fetch(`/auth/reset-password`, {
     method: "POST",
@@ -141,7 +134,6 @@ export async function confirmEmailChange(
   return (await res.json()) as { message: string };
 }
 
-// Recuperer le profil du joueur connecte pour en faire un context
 export async function fetchMyProfile(
   accessToken: string,
 ): Promise<ProfileResponse> {
@@ -160,17 +152,3 @@ export async function fetchMyProfile(
 
   return (await res.json()) as ProfileResponse;
 }
-
-// Recuperer l'avatar d'un utilisateur
-// export async function fetchAvatar(userId: number): Promise<AvatarResponse> {
-//   const res = await fetch(`/users/${userId}/avatar`, {
-//     method: "GET",
-//     credentials: "include",
-//   });
-
-//   if (!res.ok) {
-//     throw new Error("Impossible de récupérer l'avatar");
-//   }
-
-//   return (await res.json()) as AvatarResponse;
-// }

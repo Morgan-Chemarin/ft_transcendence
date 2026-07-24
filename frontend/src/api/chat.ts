@@ -1,3 +1,5 @@
+// Chat API - REST history for a conversation with a friend (GET /chat/conversation/:friendId).
+
 import type { ChatMessage, ConversationPage } from "../components/social/social.types";
 
 async function extractError(res: Response): Promise<string> {
@@ -6,7 +8,6 @@ async function extractError(res: Response): Promise<string> {
     if (Array.isArray(body.message)) return body.message.join(", ");
     if (body.message) return body.message;
   } catch {
-    // non-JSON
   }
   return `Error ${res.status}`;
 }
@@ -34,7 +35,7 @@ export async function getConversation(
   return (await res.json()) as ConversationPage;
 }
 
-// envoyer un message par REST
+// Send a message via REST
 export async function sendMessage(
   token: string,
   friendId: number,
@@ -50,7 +51,6 @@ export async function sendMessage(
   return (await res.json()) as ChatMessage;
 }
 
-// block user
 export async function blockUser(
   token: string,
   blockedId: number,
@@ -63,7 +63,6 @@ export async function blockUser(
   if (!res.ok) throw new Error(await extractError(res));
 }
 
-// unblock user
 export async function unblockUser(
   token: string,
   blockedId: number,
@@ -78,7 +77,6 @@ export async function unblockUser(
 
 
 // check user block ( from me or him )
-//! export type
 export async function getBlockStatus(
   token: string,
   userId: number,
@@ -91,7 +89,6 @@ export async function getBlockStatus(
   return (await res.json()) as { isBlocked: boolean; blockedByMe: number | false; blockedByThem: number | false };
 }
 
-// conversation mark as read
 export async function markAsRead(
   token: string,
   senderId: number,

@@ -1,3 +1,5 @@
+// Replay API - fetch a finished game's moves/FEN history for playback (GET /replay/:gameId).
+
 export interface ReplayData {
   fen: string[];
   moves: string[];

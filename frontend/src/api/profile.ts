@@ -1,7 +1,5 @@
 // Profile API — the authenticated user's own account (GET/PATCH /users/me).
-// Auth = Bearer header (see backend jwt.strategy). The token is kept in memory (AuthContext), not persisted.
 
-// A finished/ongoing game as seen from the profile.
 export interface GameRecord {
   id: number;
   result: string;
@@ -13,7 +11,6 @@ export interface GameRecord {
   black?: { username: string } | null;
 }
 
-// Mirrors UsersService.getMyProfile select. Keep in sync if the select changes.
 export interface MyProfile {
   id: number;
   username: string;
@@ -41,12 +38,10 @@ export async function getMyProfile(token: string): Promise<MyProfile> {
   return (await res.json()) as MyProfile;
 }
 
-// Fields editable via PATCH /users/me.
 export interface UpdateProfileInput {
   username?: string;
 }
 
-// PATCH response: see UsersService.updateProfile select (scalar account fields only).
 export interface ProfileFields {
   id: number;
   username: string;
@@ -55,7 +50,6 @@ export interface ProfileFields {
   status: string;
 }
 
-// Public profile of another user (GET /users/:username) — no email.
 export interface PublicProfile {
   id: number;
   username: string;
@@ -110,7 +104,6 @@ export async function updateProfile(
   return (await res.json()) as ProfileFields;
 }
 
-// Response of POST /users/avatar (see AvatarService.uploadAvatar select).
 export interface UploadedAvatar {
   id: number;
   username: string;
@@ -121,7 +114,6 @@ export async function uploadAvatar(
   file: File,
   token: string,
 ): Promise<UploadedAvatar> {
-  // Field must be named "avatar" to match FileInterceptor('avatar').
   const form = new FormData();
   form.append("avatar", file);
 
