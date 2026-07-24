@@ -39,10 +39,11 @@ build:
 #  DEV stack  (docker-compose.dev.yml)
 # ============================================================
 
-# start the dev stack with Vite + Prisma Studio
-dev:
+# start the dev stack with Vite + Prisma Studio, then seed the 10 dev test users
+dev: check-seed-users
 	-$(COMPOSE) down --remove-orphans
 	$(COMPOSE_DEV) --profile tools up --build -d --remove-orphans --wait
+	$(MAKE) seed-dev
 	@echo "Access Prisma Studio on http://localhost:5555"
 
 # stop the dev stack, keeps volumes (db + wasm) intact
@@ -71,6 +72,12 @@ dev-logs:
 # rebuild dev images without cache
 dev-build:
 	$(COMPOSE_DEV) build --no-cache
+
+
+# validate the 10 dev seed users
+check-seed-users:
+	node scripts/check-seed-users.js
+
 
 # ============================================================
 #  Cross-stack / misc
@@ -152,7 +159,7 @@ seed:
 	$(COMPOSE) exec backend node prisma/seed.js
 
 # create default test users
-seed-dev:
+seed-dev: check-seed-users
 	$(COMPOSE_DEV) exec backend node prisma/seed.js
 
 # run when prisma/schema.prisma is modified: creates a new migration.
@@ -168,7 +175,7 @@ db-reset:
 	$(COMPOSE_DEV) exec backend npx prisma migrate reset --force
 
 .PHONY: all up certs down re clean fclean fclean-re build \
-	dev dev-down dev-re dev-clean dev-fclean dev-status dev-logs dev-build \
+	dev dev-down dev-re dev-clean dev-fclean dev-status dev-logs dev-build check-seed-users \
 	down-all nuke nuke-hard status logs \
 	bot-bench bot-flamegraph \
 	prisma-generate check-db migrate seed seed-dev migrate-dev db-shell db-reset

@@ -12,10 +12,6 @@ wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
 #[cfg(target_arch = "wasm32")]
 use board::fen::FenInfo;
 #[cfg(target_arch = "wasm32")]
-use board::moves::move_gen::generate_moves;
-#[cfg(target_arch = "wasm32")]
-use board::moves::move_structs::MoveList;
-#[cfg(target_arch = "wasm32")]
 use engine::minimax::{IterState, begin_iter, find_move_weighted, step_iter};
 #[cfg(target_arch = "wasm32")]
 use engine::search_context::{SearchContext, SearchParams};
