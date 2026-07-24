@@ -57,15 +57,12 @@ pub fn generate_moves(
     }
 }
 
-//will the piece pinned expose king ?
 pub fn aligned_with_pin(origin: &Coord, dest: &Coord, dr: i8, dc: i8) -> bool {
     let row_diff = dest.row as i8 - origin.row as i8;
     let col_diff = dest.col as i8 - origin.col as i8;
     row_diff * dc == col_diff * dr
 }
 
-// if safe, push without apply / undo / check_move
-// only call check move if king is exposed
 pub fn push_if_legal(
     board: &mut Board,
     origin: &Coord,

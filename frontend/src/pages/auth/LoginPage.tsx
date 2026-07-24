@@ -7,6 +7,7 @@ import { AuthLayout } from "../../components/layout/AuthLayout";
 import { AuthButton } from "../../components/auth/AuthButton";
 import { AuthInput } from "../../components/auth/AuthInput";
 import { showToast } from "../../lib/toast";
+import { validateEmail, validatePassword } from "../../lib/validation";
 
 interface LoginPageProps {
   onLoggedIn: (userData: User, token: string) => void;
@@ -25,6 +26,19 @@ export function LoginPage({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const emailError = validateEmail(email);
+    if (emailError) {
+      showToast(emailError, "error");
+      return;
+    }
+
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      showToast(passwordError, "error");
+      return;
+    }
+
     setLoading(true);
     try {
       const data = await login(email, password);
@@ -41,8 +55,7 @@ export function LoginPage({
       title="Log-in"
       subtitle="Log-in to access the dashboard."
     >
-
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <AuthInput
           label="Email"
           name="email"
@@ -84,7 +97,7 @@ export function LoginPage({
           Log-in with Google
         </button>
 
-        <div className="flex flex-wrap justify-center items-center justify-between text-sm">
+        <div className="flex flex-wrap items-center justify-between text-sm">
           <button type="button" onClick={onGoToForgotPassword} className="text-tavern-gold-light hover:text-tavern-cream p-4">
             Forgot password ?
           </button>

@@ -10,13 +10,6 @@ export class GameService {
 
   constructor(private prisma: PrismaService) {}
 
-
-  /*
-  It acts as the ultimate arbiter by linking your chess engine to Prisma,
-  it validates the legality of the move, determines whether the game has ended (checkmate/stalemate),
-  and archives the complete history (FEN and UCI) in the database.
-*/
-
   async playMove(gameId: number, uciMove: string, playerId: number) {
     const game = await this.prisma.game.findUnique({
       where: { id: gameId },
@@ -49,24 +42,30 @@ export class GameService {
     else newBlackTime -= elapsedMs;
 
     if (isWhiteTurn && newWhiteTime <= 0) {
-      await this.prisma.game.updateMany({
-        where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
-        data: { result: 'BLACK_WIN', whiteTimeMs: 0 },
-      });
-      await this.prisma.user.updateMany({
-        where: { id: { in: [game.whiteId, game.blackId] } },
-        data: { activity: 'AVAILABLE' },
+      await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.game.updateMany({
+          where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
+          data: { result: 'BLACK_WIN', whiteTimeMs: 0 },
+        });
+        if (updated.count === 0) return;
+        await tx.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
       });
       return { status: 'timeout', winnerId: game.blackId };
     }
     else if (!isWhiteTurn && newBlackTime <= 0) {
-      await this.prisma.game.updateMany({
-        where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
-        data: { result: 'WHITE_WIN', blackTimeMs: 0 },
-      });
-      await this.prisma.user.updateMany({
-        where: { id: { in: [game.whiteId, game.blackId] } },
-        data: { activity: 'AVAILABLE' },
+      await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.game.updateMany({
+          where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
+          data: { result: 'WHITE_WIN', blackTimeMs: 0 },
+        });
+        if (updated.count === 0) return;
+        await tx.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
       });
       return { status: 'timeout', winnerId: game.whiteId };
     }
@@ -94,29 +93,31 @@ export class GameService {
     else if (response.status === 'stalemate' || response.status === 'draw')
       newResult = 'DRAW';
 
-    const updated = await this.prisma.game.updateMany({
-      where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
-      data: {
-        fen: { push: response.fen },
-        moves: { push: response.uci },
-        result: newResult,
-        whiteTimeMs: newWhiteTime,
-        blackTimeMs: newBlackTime,
-        turnStartedAt: now,
-        activeColor: isWhiteTurn ? 'BLACK' : 'WHITE',
-      },
-    });
-
-    if (updated.count === 0)
-      throw new BadRequestException('Move rejected: game state changed');
-
-    if (newResult !== 'ONGOING')
-    {
-      await this.prisma.user.updateMany({
-        where: { id: { in: [game.whiteId, game.blackId] } },
-        data: { activity: 'AVAILABLE' },
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.game.updateMany({
+        where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
+        data: {
+          fen: { push: response.fen },
+          moves: { push: response.uci },
+          result: newResult,
+          whiteTimeMs: newWhiteTime,
+          blackTimeMs: newBlackTime,
+          turnStartedAt: now,
+          activeColor: isWhiteTurn ? 'BLACK' : 'WHITE',
+        },
       });
-    }
+
+      if (updated.count === 0)
+        throw new BadRequestException('Move rejected: game state changed');
+
+      if (newResult !== 'ONGOING')
+      {
+        await tx.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
+      }
+    });
 
     this.logger.log(
       `Move played: ${uciMove} in gameId=${gameId}, status=${response.status}`,
@@ -139,26 +140,38 @@ export class GameService {
     const elapsedMs = now.getTime() - game.turnStartedAt.getTime();
 
     if (isWhiteTurn && game.whiteTimeMs - elapsedMs <= 0) {
-      await this.prisma.game.update({
-        where: { id: gameId },
-        data: { result: 'BLACK_WIN', whiteTimeMs: 0 },
+      const applied = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.game.updateMany({
+          where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
+          data: { result: 'BLACK_WIN', whiteTimeMs: 0 },
+        });
+        if (updated.count === 0) return false;
+        await tx.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
+        return true;
       });
-      await this.prisma.user.updateMany({
-        where: { id: { in: [game.whiteId, game.blackId] } },
-        data: { activity: 'AVAILABLE' },
-      });
+      if (!applied)
+        throw new BadRequestException('Move rejected: game state changed');
       return { success: true, winnerId: game.blackId };
     }
 
     if (!isWhiteTurn && game.blackTimeMs - elapsedMs <= 0) {
-      await this.prisma.game.update({
-        where: { id: gameId },
-        data: { result: 'WHITE_WIN', blackTimeMs: 0 },
+      const applied = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.game.updateMany({
+          where: { id: gameId, result: 'ONGOING', activeColor: game.activeColor },
+          data: { result: 'WHITE_WIN', blackTimeMs: 0 },
+        });
+        if (updated.count === 0) return false;
+        await tx.user.updateMany({
+          where: { id: { in: [game.whiteId, game.blackId] } },
+          data: { activity: 'AVAILABLE' },
+        });
+        return true;
       });
-      await this.prisma.user.updateMany({
-        where: { id: { in: [game.whiteId, game.blackId] } },
-        data: { activity: 'AVAILABLE' },
-      });
+      if (!applied)
+        throw new BadRequestException('Move rejected: game state changed');
       return { success: true, winnerId: game.whiteId };
     }
 
@@ -181,14 +194,21 @@ export class GameService {
     const winnerId =
       resigningUserId === game.whiteId ? game.blackId : game.whiteId;
 
-    await this.prisma.game.update({
-      where: { id: gameId },
-      data: { result: resultColor },
+    const applied = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.game.updateMany({
+        where: { id: gameId, result: 'ONGOING' },
+        data: { result: resultColor },
+      });
+      if (updated.count === 0) return false;
+      await tx.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return true;
     });
-    await this.prisma.user.updateMany({
-      where: { id: { in: [game.whiteId, game.blackId] } },
-      data: { activity: 'AVAILABLE' },
-    });
+
+    if (!applied)
+      throw new BadRequestException('Game is already over');
 
     this.logger.log(`[WS] Player ${resigningUserId} resigned gameId=${gameId}`);
     return { winnerId };
@@ -204,14 +224,23 @@ export class GameService {
 
     if (acceptingUserId !== game.whiteId && acceptingUserId !== game.blackId)
       throw new BadRequestException('You are not a player in this game');
-    await this.prisma.game.update({
-      where: { id: gameId },
-      data: { result: 'DRAW' },
+
+    const applied = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.game.updateMany({
+        where: { id: gameId, result: 'ONGOING' },
+        data: { result: 'DRAW' },
+      });
+      if (updated.count === 0) return false;
+      await tx.user.updateMany({
+        where: { id: { in: [game.whiteId, game.blackId] } },
+        data: { activity: 'AVAILABLE' },
+      });
+      return true;
     });
-    await this.prisma.user.updateMany({
-      where: { id: { in: [game.whiteId, game.blackId] } },
-      data: { activity: 'AVAILABLE' },
-    });
+
+    if (!applied)
+      throw new BadRequestException('Game is already over');
+
     this.logger.log(`[WS] Players agreed to a draw for gameId=${gameId}`);
     return { success: true };
   }
@@ -226,20 +255,16 @@ export class GameService {
       throw new BadRequestException('You are not a player in this game');
   }
 
-  // Takeback (bot games only): pop the last (player, bot) pair of plies and
-  // rewind the board to the previous position. The backend stays the arbiter.
   async undoMove(gameId: number, playerId: number) {
     const game = await this.prisma.game.findUnique({ where: { id: gameId } });
 
     if (!game) throw new BadRequestException('Game not found');
-    // Takeback is a single-player convenience: only for bot games.
     if (game.whiteId !== game.blackId)
       throw new BadRequestException('Takeback is only available against the bot');
     if (playerId !== game.whiteId)
       throw new BadRequestException('You are not a player in this game');
     if (game.result !== 'ONGOING')
       throw new BadRequestException('Game is over.');
-    // Need the initial FEN + at least 2 plies to take back a (player, bot) pair.
     if (game.fen.length < 3) throw new BadRequestException('Nothing to take back');
 
     const n = game.fen.length;
@@ -248,21 +273,26 @@ export class GameService {
     const moves = game.moves.slice(0, -2);
     const currentFEN = fen[fen.length - 1];
     const status = evaluateGameStatus(FENToGameState(currentFEN));
-
-    // Reverse-animation steps for the front, most-recent ply first:
     const undone = [
       { uci: game.moves[m - 1], toFen: game.fen[n - 2] },
       { uci: game.moves[m - 2], toFen: game.fen[n - 3] },
     ];
-
-    await this.prisma.game.update({
-      where: { id: gameId },
+    const updated = await this.prisma.game.updateMany({
+      where: {
+        id: gameId,
+        result: 'ONGOING',
+        turnStartedAt: game.turnStartedAt,
+      },
       data: {
         fen: { set: fen },
         moves: { set: moves },
         result: 'ONGOING',
       },
     });
+
+    if (updated.count === 0)
+      throw new BadRequestException('Takeback rejected: game state changed');
+
     this.logger.log(
       `Takeback in gameId=${gameId}, back to ply ${moves.length} (status=${status})`,
     );

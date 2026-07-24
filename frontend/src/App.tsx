@@ -18,6 +18,7 @@ import { UserProfilePage } from "./pages/UserProfilePage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
+import { ConfirmEmailChangePage } from "./pages/auth/ConfirmEmailChangePage";
 import { PrivacyPage } from "./pages/legal/PrivacyPage";
 import { TermsPage } from "./pages/legal/TermsPage";
 import { NavBar } from "./components/NavBar";
@@ -69,8 +70,8 @@ function PrivateLayout({
     <div className="flex flex-1 flex-col text-tavern-cream">
       <NavBar username={username} userId={userId} onLogout={onLogout} />
 
-      <div className="relative flex flex-1">
-        <main className="flex-1 p-4">{children}</main>
+      <div className="flex flex-1 overflow-hidden">
+        <main className="flex-1 overflow-auto p-4">{children}</main>
 
         <SocialModule />
       </div>
@@ -215,6 +216,20 @@ export function App(): JSX.Element {
             <ResetPasswordPage
               token={searchParams.get("token") ?? ""}
               onPasswordChanged={() => navigate("/login")}
+            />
+          }
+        />
+
+        {/* le lien arrive par mail et mon back revoke les tokens */}
+        <Route
+          path="/confirm-email-change"
+          element={
+            <ConfirmEmailChangePage
+              token={searchParams.get("token") ?? ""}
+              onGoToLogin={async () => {
+                await logout();
+                navigate("/login", { replace: true });
+              }}
             />
           }
         />

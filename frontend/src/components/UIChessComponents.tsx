@@ -1,9 +1,9 @@
 import React from "react";
 
-// Shared "tavern" surface (gradient + font). Each caller keeps its own boxShadow
-// since it varies slightly from one overlay to another.
+// Shared "tavern" surface (gradient only, font is applied via the font-tavern
+// class). Each caller keeps its own boxShadow since it varies slightly from
+// one overlay to another.
 export const TAVERN_SURFACE = {
-  fontFamily: "'Grenze Gotisch', serif",
   background: "linear-gradient(#6f4d27, #4a3117)",
 } as const;
 
@@ -17,10 +17,9 @@ export function TavernButton({
   return (
     <button
       {...rest}
-      className={`cursor-pointer rounded-md border border-tavern-edge text-tavern-cream transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed ${className ?? ""}`}
+      className={`cursor-pointer rounded-md border border-tavern-edge text-tavern-cream font-tavern font-semibold transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed ${className ?? ""}`}
       style={{
         ...TAVERN_SURFACE,
-        fontWeight: 600,
         boxShadow:
           "inset 0 1px 0 rgba(255,220,150,0.25), 0 2px 6px rgba(0,0,0,0.4)",
         ...style,
@@ -61,8 +60,8 @@ export function PillButton({
   return (
     <button
       {...rest}
-      className={`rounded-full ${PILL_SIZE[size]} text-[clamp(10px,2.5vmin,13px)] tracking-wider cursor-pointer border disabled:opacity-50 disabled:cursor-not-allowed ${PILL_VARIANT[variant]} ${className ?? ""}`}
-      style={{ fontFamily: "'Exo 2', sans-serif", ...style }}
+      className={`rounded-full ${PILL_SIZE[size]} text-[clamp(10px,2.5vmin,13px)] tracking-wider font-ui cursor-pointer border disabled:opacity-50 disabled:cursor-not-allowed ${PILL_VARIANT[variant]} ${className ?? ""}`}
+      style={style}
     >
       {children}
     </button>
@@ -93,16 +92,14 @@ export function ParchmentPanel({
           Extra bottom padding on mobile gives room to scroll the last option into view. */}
       <div className="min-h-full flex items-center justify-center p-3 pb-28 sm:pb-3">
         <div
-          className={`flex flex-col items-center rounded-xl border-4 border-tavern-ink ${innerClassName}`}
+          className={`flex flex-col items-center rounded-xl border-4 border-tavern-ink font-tavern animate-[cm-rise_0.5s_cubic-bezier(0.22,1,0.36,1)_both] ${innerClassName}`}
           style={{
-            fontFamily: "'Grenze Gotisch', serif",
             background: dark
               ? "radial-gradient(120% 120% at 50% 0%, #2e2016 0%, #1a1208 100%)"
               : "radial-gradient(120% 120% at 50% 0%, #efe3c4 0%, #e2d0a4 55%, #c9b27c 100%)",
             boxShadow: dark
               ? "inset 0 0 30px rgba(0,0,0,0.5), 0 0 80px rgba(100,70,20,0.2), 0 20px 60px rgba(0,0,0,0.8)"
               : "inset 0 0 30px rgba(90,60,20,0.4), 0 0 80px rgba(180,120,40,0.25), 0 20px 60px rgba(0,0,0,0.7)",
-            animation: "cm-rise 0.5s cubic-bezier(0.22,1,0.36,1) both",
           }}
         >
           {children}
@@ -116,8 +113,7 @@ export function ParchmentPanel({
 export function OfflineTag({ secsLeft }: { secsLeft: number | null }): JSX.Element {
   return (
     <span
-      className="flex items-center gap-1 text-[12px] text-amber-400/90 whitespace-nowrap"
-      style={{ fontFamily: "'Roboto', sans-serif" }}
+      className="flex items-center gap-1 text-[12px] text-amber-400/90 whitespace-nowrap font-roboto"
       title="Opponent disconnected"
     >
       <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />

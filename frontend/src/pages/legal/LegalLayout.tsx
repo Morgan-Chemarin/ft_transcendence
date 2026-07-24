@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { NavBar } from "../../components/NavBar";
 import { useAuth } from "../../context/AuthContext";
@@ -16,6 +16,11 @@ export function LegalLayout({
 }): JSX.Element {
   const { authed, user, logout } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, []);
 
   const handleLogout = async () => {
     try {

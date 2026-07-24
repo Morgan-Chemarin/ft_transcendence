@@ -37,6 +37,11 @@ export const PIECE_SCALES: Record<string, { s: number; y: number }> = {
 
 const BACK_RANK = ["R", "N", "B", "Q", "K", "B", "N", "R"];
 
+function restY(mesh: Mesh): number {
+  const type = (mesh.metadata as { type?: string } | undefined)?.type;
+  return (type && PIECE_SCALES[type]?.y) ?? 0.1;
+}
+
 // Crée les 64 cases du plateau en alternant deux couleurs
 function createBoard(scene: Scene): void {
   const lightBeige = new StandardMaterial("LightBeige", scene);
@@ -142,12 +147,15 @@ export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>,
   if (!mesh) return;
   pieceMap.get(to)?.dispose(); // capture
 
-  const target = new Vector3(to.charCodeAt(0) - 96, mesh.position.y, parseInt(to[1]));
+  const y = restY(mesh);
+  const target = new Vector3(to.charCodeAt(0) - 96, y, parseInt(to[1]));
   pieceMap.set(to, mesh);
   pieceMap.delete(from);
 
   if (scene) {
+    scene.stopAnimation(mesh);
     const start = mesh.position.clone();
+    start.y = y;
     const anim = new Animation("move", "position", 60, Animation.ANIMATIONTYPE_VECTOR3, Animation.ANIMATIONLOOPMODE_CONSTANT);
     anim.setKeys([
       { frame: 0,  value: start },
@@ -630,7 +638,8 @@ export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolea
       if (pieceMap.has(sq)) continue;
       const mesh = freeByCode.get(code)?.pop();
       if (mesh) {
-        mesh.position = new Vector3(sq.charCodeAt(0) - 96, mesh.position.y, parseInt(sq[1]));
+        scene.stopAnimation(mesh);
+        mesh.position = new Vector3(sq.charCodeAt(0) - 96, restY(mesh), parseInt(sq[1]));
         mesh.name = `piece_${sq}`;
         mesh.setEnabled(!currentIs2D);
         pieceMap.set(sq, mesh);

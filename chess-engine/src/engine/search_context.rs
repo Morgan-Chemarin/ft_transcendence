@@ -9,7 +9,6 @@ pub struct SearchParams<'a> {
     pub game_history: &'a HashMap<u64, usize>,
     pub fifty_count: u32,
     pub null_move_allowed: bool,
-    pub qsearch_depth: i8,
 }
 
 impl<'a> SearchParams<'a> {
@@ -23,13 +22,11 @@ impl<'a> SearchParams<'a> {
             game_history,
             fifty_count,
             null_move_allowed: true,
-            qsearch_depth: 99, // 99 = unlimited depth, we should remove this param if it's validated
         }
     }
 }
 
 // 384 MB allocated at startup. (16 millions entries in TT)
-// We should limit it on mobile and increase it on desktop to improve perfs
 pub const TT_SIZE: usize = 1 << 24;
 
 #[derive(Clone)]
@@ -63,17 +60,10 @@ impl SearchContext {
         self.stats = SearchStats::new();
     }
 
-    // TT are preserved between games, but we reinit game related infos (killers, history)
-    // generation TT is incremented for fifity_count and game_history
     pub fn reset_game_context(&mut self) {
         self.killers = KillerTable::new();
         self.history = HistoryTable::new();
         self.tt_generation = self.tt_generation.wrapping_add(1);
-    }
-
-    pub fn reset_search_stats(&mut self) {
-        self.killers = KillerTable::new();
-        self.stats.reset();
     }
 
     pub fn incremente_node(&mut self) {
@@ -86,10 +76,6 @@ impl SearchContext {
         }
     }
 
-    // To improve prod performances, i splitted the debug infos from the  context infos for the search
-    // thus, lib.rs do not  have to drop ctx to report the TT infos as we did before as quick fix
-    // Now, this only compiles with the feature debug-stats to optimize prod performances, pruning the non
-    // essential infos to the minimax search
     #[cfg(feature = "debug-stats")]
     pub fn format_search_report(&self, uci: &str, reached_depth: u8, elapsed_ms: f64) -> String {
         use crate::engine::ttentry::TtEntry;

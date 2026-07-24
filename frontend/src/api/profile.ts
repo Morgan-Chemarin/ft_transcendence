@@ -1,5 +1,5 @@
 // Profile API — the authenticated user's own account (GET/PATCH /users/me).
-// Auth = Bearer header (see backend jwt.strategy). The token is stored at login in localStorage.
+// Auth = Bearer header (see backend jwt.strategy). The token is kept in memory (AuthContext), not persisted.
 
 // A finished/ongoing game as seen from the profile.
 export interface GameRecord {
@@ -18,6 +18,8 @@ export interface MyProfile {
   id: number;
   username: string;
   email: string;
+  pendingEmail: string | null;
+  hasPassword: boolean;
   avatarUrl: string;
   status: string;
   createdAt: string;
@@ -42,14 +44,16 @@ export async function getMyProfile(token: string): Promise<MyProfile> {
 // Fields editable via PATCH /users/me.
 export interface UpdateProfileInput {
   username?: string;
-  email?: string;
 }
 
 // PATCH response: see UsersService.updateProfile select (scalar account fields only).
-export type ProfileFields = Omit<
-  MyProfile,
-  "createdAt" | "gamesAsWhite" | "gamesAsBlack"
->;
+export interface ProfileFields {
+  id: number;
+  username: string;
+  email: string;
+  avatarUrl: string;
+  status: string;
+}
 
 // Public profile of another user (GET /users/:username) — no email.
 export interface PublicProfile {
@@ -96,8 +100,7 @@ export async function updateProfile(
   if (!res.ok) {
     if (res.status === 401)
       throw new Error("Session expired, please log in again");
-    if (res.status === 409) throw new Error("Username or email already in use");
-    // 400 validation errors come back as { message: string[] }.
+    if (res.status === 409) throw new Error("Username already in use");
     const body = await res.json().catch(() => null);
     const msg = body?.message;
     throw new Error(

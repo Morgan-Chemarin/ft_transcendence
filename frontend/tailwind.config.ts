@@ -7,6 +7,11 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        tavern: ["'Grenze Gotisch'", "serif"],
+        ui: ["'Exo 2'", "sans-serif"],
+        roboto: ["'Roboto'", "sans-serif"],
+      },
       colors: {
         "tavern-bg": "#1a1a1a",
         "tavern-ink": "#3d2b18",

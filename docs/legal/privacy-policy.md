@@ -44,9 +44,9 @@ When you play the AI, everything runs in your browser — the bot is compiled to
 
 That's it. We don't use it for anything else.
 
-## Cookies and local storage
+## Cookies
 
-We use exactly one cookie: `refreshToken`. It's what keeps you logged in between visits. It's marked HttpOnly and SameSite=strict — in plain terms, other sites can't use it and page scripts can't read it. We also keep your access token in your browser's localStorage so the app knows you're signed in.
+We use exactly one cookie: `refreshToken`. It's what keeps you logged in between visits. It's marked HttpOnly and SameSite=strict — in plain terms, other sites can't use it and page scripts can't read it. Your access token itself is kept only in memory in the app — never written to disk — and is re-issued from the refresh cookie whenever the page reloads.
 
 No third-party cookies, no ad cookies.
 

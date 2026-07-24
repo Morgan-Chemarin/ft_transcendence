@@ -1,6 +1,4 @@
 
-TERM = terminator
-
 # ============================================================
 #  PROD stack  (docker-compose.yml)
 # ============================================================
@@ -38,7 +36,7 @@ build:
 	$(COMPOSE) build --no-cache
 
 # ============================================================
-#  DEV stack  (docker-compose.dev.yml) 
+#  DEV stack  (docker-compose.dev.yml)
 # ============================================================
 
 # start the dev stack with Vite + Prisma Studio
@@ -106,6 +104,8 @@ status:
 logs:
 	$(COMPOSE) logs -f
 
+TERM = terminator
+
 # open an interactive shell in a PROD container <name>, e.g. make shell-backend
 shell-%:
 	$(TERM) -e "bash -c '$(COMPOSE) exec -it $* sh; exec bash'"
@@ -113,6 +113,24 @@ shell-%:
 # open an interactive shell in a DEV container <name>, e.g. make shell-dev-backend
 shell-dev-%:
 	$(TERM) -e "bash -c '$(COMPOSE_DEV) exec -it $* sh; exec bash'"
+
+# --- Chess bot (Rust engine) ------
+
+BENCH_MAX_DEPTH ?= 12
+BENCH_PERFT_DEPTH ?= 5
+
+# run the engine's native benchmarks
+bot-bench:
+	cd chess-engine && BENCH_MAX_DEPTH=$(BENCH_MAX_DEPTH) BENCH_PERFT_DEPTH=$(BENCH_PERFT_DEPTH) \
+		cargo test bench_ --profile bench-native --target x86_64-unknown-linux-gnu -- --ignored --nocapture --test-threads=1
+
+# profile the engine and write chess-engine/flamegraph.svg
+bot-flamegraph:
+	cd chess-engine && cargo run --profile bench-native --target x86_64-unknown-linux-gnu --bin flamegraph-bench
+
+# run wasm engine and board tests
+bot-test:
+	cd chess-engine && wasm-pack test --headless --firefox --lib
 
 # --- Prisma ------
 
@@ -126,7 +144,6 @@ check-db:
 	@echo "Access Prisma Studio on http://localhost:5555"
 
 # apply already created Prisma migrations to the PROD db.
-
 migrate:
 	$(COMPOSE) exec backend npx prisma migrate deploy
 
@@ -145,10 +162,6 @@ migrate-dev:
 # open an interactive psql session on the dev db
 db-shell:
 	$(COMPOSE_DEV) exec postgres psql -U user -d transcendence_db
-# In psql:
-# \dt             # -> tables User, Game, RefreshToken, Friendship, Message, Block
-# \dT             # -> enum type "GameStatus"
-# \q              # quit
 
 # full reset of the dev db (drop + remigrate via Prisma): data lost
 db-reset:
@@ -157,4 +170,5 @@ db-reset:
 .PHONY: all up certs down re clean fclean fclean-re build \
 	dev dev-down dev-re dev-clean dev-fclean dev-status dev-logs dev-build \
 	down-all nuke nuke-hard status logs \
+	bot-bench bot-flamegraph \
 	prisma-generate check-db migrate seed seed-dev migrate-dev db-shell db-reset

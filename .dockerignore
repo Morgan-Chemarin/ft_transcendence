@@ -23,4 +23,5 @@ frontend/src/wasm/*.wasm
 .vscode
 **/*.pdf
 **/*.svg
+!frontend/public/**
 **/bench-results

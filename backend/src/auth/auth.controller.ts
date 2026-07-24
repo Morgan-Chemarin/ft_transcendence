@@ -21,6 +21,10 @@ import { Public } from '../common/decorators/public-decorator';
 import './interfaces/auth-request.interface';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { RequestEmailChangeDto } from './dto/email-change-req.dto';
+import { ConfirmEmailChangeDto } from './dto/confirm-email-change.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
+import { Throttle } from '@nestjs/throttler';
 
 @Controller('auth')
 export class AuthController {
@@ -65,24 +69,26 @@ export class AuthController {
 
   @Get('me')
   async me(@Req() req: Request) {
-    console.log('user:', req.user);
     return { user: req.user };
   }
 
-  @Public() // No JWT needed
+  @Public()
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('register')
   register(@Body() dto: RegisterRequestDTO) {
     return this.authService.register(dto);
   }
 
   @Public()
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('verify-email')
   @HttpCode(200)
-  verifyEmail(@Body() body: { token: string }) {
-    return this.authService.verifyEmail(body.token);
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.token);
   }
 
   @Public()
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('forgot-password')
   @HttpCode(200)
   async requestPasswordReset(@Body() dto: ForgotPasswordDto) {
@@ -90,48 +96,84 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('reset-password')
   @HttpCode(200)
   async resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto.token, dto.password);
   }
 
+  @Post('email-change')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @HttpCode(200)
+  async requestEmailChange(
+    @Req() req: any,
+    @Body() dto: RequestEmailChangeDto,
+  ) {
+    return this.authService.requestEmailChange(
+      req.user!.id,
+      dto.newEmail,
+      dto.currentPassword,
+    );
+  }
+
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('email-change/confirm')
+  @HttpCode(200)
+  async confirmEmailChange(@Body() dto: ConfirmEmailChangeDto) {
+    return this.authService.confirmEmailChange(dto.token);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('login')
   @HttpCode(200)
   async login(
     @Body() dto: LoginRequestDTO,
     @Res({ passthrough: true })
-    res: Response /* "passthrough" let NestJS handle JSON  */,
+    res: Response 
   ) {
-    /* Authenticate and get both tokens (Access for Auth, Refresh for persistence) */
     const result = await this.authService.login(dto);
 
+    const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
+  
+    res.cookie('refreshToken', result.refreshToken, {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: process.env.NODE_ENV === 'production', // HTTPS only in prod
+      maxAge: (duration as number) * 24 * 60 * 60 * 1000,
+    });
     this.setSessionCookies(res, result.refreshToken);
 
-    /* Extract refreshToken from datas to keep client-side unaware */
     const { refreshToken, ...publicData } = result;
 
     return publicData;
   }
 
-  @Public() // User haven´t his new accessToken
+  @Public()
   @Post('refresh')
   @HttpCode(200)
   async refresh(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    /* Retrieve the token from the protected cookie */
     const refreshToken = req.cookies['refreshToken'];
 
     if (!refreshToken) {
       throw new UnauthorizedException('No refresh token');
     }
 
-    /* The service verifies the token, rotates it for security, abd returns new tokens */
     try {
       const tokens = await this.authService.refreshToken(refreshToken);
+      const duration = this.configService.get('JWT_REFRESH_EXPIRATION_IN_DAYS');
+
+      res.cookie('refreshToken', tokens.refreshToken, {
+        httpOnly: true,
+        sameSite: 'strict',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: (duration as number) * 24 * 60 * 60 * 1000,
+      });
 
       /* Update cookies with the new refresh token */
       this.setSessionCookies(res, tokens.refreshToken);
@@ -167,7 +209,7 @@ export class AuthController {
     res.redirect(`${frontendUrl}/?oauth=success`);
   }
 
-  @Public() // User haven´t his new accessToken
+  @Public()
   @Post('logout')
   @HttpCode(200)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {

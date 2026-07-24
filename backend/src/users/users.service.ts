@@ -26,6 +26,8 @@ export class UsersService {
       select: {
         id: true,
         email: true,
+        pendingEmail: true,
+        passwordHash: true,
         username: true,
         avatarUrl: true,
         status: true,
@@ -56,7 +58,9 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException(`User ${userId} not found`);
     }
-    return user;
+
+    const { passwordHash, ...profile } = user;
+    return { ...profile, hasPassword: !!passwordHash };
   }
 
   async getUserByName(username: string) {
@@ -137,7 +141,7 @@ export class UsersService {
     try {
       const updated = await this.prisma.user.update({
         where: { id: userId },
-        data: dto,
+        data: { username: dto.username },
         select: {
           id: true,
           username: true,
