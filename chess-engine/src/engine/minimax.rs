@@ -194,7 +194,7 @@ pub fn minimax(
     params.null_move_allowed = true;
 
     let moves_n = moves.len();
-    let mut scores = [0i32; 256];
+    let mut scores = [0; 256];
     for (j, mv) in moves.iter().enumerate() {
         scores[j] = move_order_score(
             mv,
@@ -696,8 +696,6 @@ fn aspiration_search(
     }
 }
 
-// used to run a single Iterative deepening at a specific depth, returns the move and its score
-// for dpeths 1 and 2 we use a full window, then we use the last best move to search with aspiration
 pub fn search_one_depth(
     board: &mut Board,
     active_player: Color,
@@ -732,8 +730,6 @@ pub fn should_continue(depth_results: &[(u8, i32, u64, u64)], elapsed: f64, time
         let per_curr = t_curr - t_prev;
         let per_prev = t_prev - t_before;
         let remaining = timeout - elapsed;
-        // If remaining > 2× current depth time, always try — plenty of budget.
-        // Prediction only kicks in when we're close to the limit.
         if per_curr >= 1.0 && per_prev >= 1.0 && remaining < per_curr * 2.0 {
             let ratio = (per_curr / per_prev).clamp(1.0, 5.0);
             if per_curr * ratio > remaining {
