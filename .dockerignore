@@ -1,6 +1,3 @@
-# Build context = repo root (frontend Dockerfile.dev).
-# On exclut tout ce qui pollue le contexte et invalide le cache du stage
-# wasm-builder (`COPY chess-engine/ .`) → évite de recompiler le chess-engine pour rien.
 
 # Rust / chess-engine
 **/target
@@ -12,7 +9,7 @@ chess-engine/bench-results
 **/node_modules
 **/dist
 
-# WASM généré (re-buildé dans l'image)
+# WASM generated (re-build dans l'image)
 frontend/src/wasm/*.js
 frontend/src/wasm/*.wasm
 

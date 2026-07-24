@@ -286,7 +286,7 @@ fn wasm_bindgen_test_castle_denied_through_check() {
     let mut board = Board::init_board();
     board[(0, 5)] = Free;
     board[(0, 6)] = Free;
-    board[(1, 5)] = Occupied(Rook, Black); // tour noire menace f1
+    board[(1, 5)] = Occupied(Rook, Black);
     board.sync_hash(White);
     assert!(!has_move(&mut board, &White, coord(0, 4), coord(0, 6)));
 }

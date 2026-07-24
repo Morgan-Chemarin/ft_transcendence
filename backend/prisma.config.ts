@@ -1,8 +1,8 @@
 import { config } from 'dotenv';
 import { defineConfig } from 'prisma/config';
 
-config({ path: '../.env.local', override: false }); // si .env.local existe, prend la priorité
-config({ path: '../.env' }); // fallback Docker
+config({ path: '../.env.local', override: false });
+config({ path: '../.env' });
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',

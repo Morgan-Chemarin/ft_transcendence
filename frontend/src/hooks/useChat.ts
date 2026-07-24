@@ -7,7 +7,11 @@ import {
   getBlockStatus,
   markAsRead,
 } from "../api/chat";
-import type { ChatMessage, SocialTab, UIChatMessage } from "../components/social/social.types";
+import type {
+  ChatMessage,
+  SocialTab,
+  UIChatMessage,
+} from "../components/social/social.types";
 import { showToast } from "../lib/toast";
 
 export const TIME_PRESETS = [
@@ -15,13 +19,17 @@ export const TIME_PRESETS = [
   { label: "Rapide 5+0", initialTimeSecs: 300, incrementMs: 0 },
   { label: "Classique 10+0", initialTimeSecs: 600, incrementMs: 0 },
 ];
-
+CHILDREN;
 export function useChat(
   selectedFriendId: number | null,
   accessToken: string | null,
   socket: any,
   invitingFriendId: number | null = null,
-  onInviteGame?: (friendId: number, initialTimeSecs: number, incrementMs: number) => void,
+  onInviteGame?: (
+    friendId: number,
+    initialTimeSecs: number,
+    incrementMs: number,
+  ) => void,
   onCancelInvite?: () => void,
   isSocialOpen: boolean = false,
   activeTab: SocialTab = "friends",
@@ -34,7 +42,7 @@ export function useChat(
 
   const [isFriendTyping, setIsFriendTyping] = useState(false);
 
-  // Time control picker: preset index, or -1 pour une valeur custom
+  // Time control picker: preset index, or -1 for a custom value
   const [presetIndex, setPresetIndex] = useState(0);
   const [customMinutes, setCustomMinutes] = useState(5);
   const [customIncrement, setCustomIncrement] = useState(0);
@@ -55,9 +63,15 @@ export function useChat(
     async function loadConversation() {
       setLoading(true);
       try {
-        const data = await getConversation(accessToken as string, selectedFriendId as number);
-        const blockStatus = await getBlockStatus(accessToken as string, selectedFriendId as number);
-        
+        const data = await getConversation(
+          accessToken as string,
+          selectedFriendId as number,
+        );
+        const blockStatus = await getBlockStatus(
+          accessToken as string,
+          selectedFriendId as number,
+        );
+
         if (cancelled) return;
 
         setIsBlockedByMe(!!blockStatus.blockedByMe);
@@ -65,31 +79,35 @@ export function useChat(
 
         const conversationMapped = data.messages
           .map((m: any) => toUIChatMessage(m))
-          .sort((a: any, b: any) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-          
+          .sort(
+            (a: any, b: any) =>
+              Date.parse(a.createdAt) - Date.parse(b.createdAt),
+          );
+
         setMessages(conversationMapped);
 
         // in its own try/catch block to display the discussion even if markAsRead returns an error
         if (isSocialOpen && activeTab === "chats") {
           try {
             await markAsRead(accessToken as string, selectedFriendId as number);
-          } catch (readError) {
-          }
+          } catch (readError) {}
         }
       } catch (e) {
         if (!cancelled)
-          showToast(e instanceof Error ? e.message : "Error loading chat", "error");
+          showToast(
+            e instanceof Error ? e.message : "Error loading chat",
+            "error",
+          );
       } finally {
-        if (!cancelled)
-          setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadConversation();
 
     return () => {
-		cancelled = true;
-	};
-  }, [selectedFriendId, accessToken,isSocialOpen, activeTab]);
+      cancelled = true;
+    };
+  }, [selectedFriendId, accessToken, isSocialOpen, activeTab]);
 
   // reset isTyping when change conversation
   useEffect(() => {
@@ -97,8 +115,15 @@ export function useChat(
   }, [selectedFriendId]);
 
   useEffect(() => {
-    if (isSocialOpen && activeTab === "chats" && selectedFriendId && accessToken) {
-      markAsRead(accessToken, selectedFriendId).catch((e) => console.warn("Erreur auto-read", e));
+    if (
+      isSocialOpen &&
+      activeTab === "chats" &&
+      selectedFriendId &&
+      accessToken
+    ) {
+      markAsRead(accessToken, selectedFriendId).catch((e) =>
+        console.warn("Error auto-read", e),
+      );
     }
   }, [isSocialOpen, activeTab, selectedFriendId, accessToken]);
 
@@ -108,48 +133,51 @@ export function useChat(
 
     // when we receive message
     const msg = async (dto: ChatMessage) => {
-      if (dto.senderId !== selectedFriendId && dto.recipientId !== selectedFriendId)
-		    return;
+      if (
+        dto.senderId !== selectedFriendId &&
+        dto.recipientId !== selectedFriendId
+      )
+        return;
       setMessages((prev) => [...prev, toUIChatMessage(dto)]);
 
-      if (dto.senderId === selectedFriendId && isSocialOpen && activeTab === "chats") {        
+      if (
+        dto.senderId === selectedFriendId &&
+        isSocialOpen &&
+        activeTab === "chats"
+      ) {
         try {
           await markAsRead(accessToken, selectedFriendId);
         } catch (e) {
-          console.warn("Erreur auto-read", e);
+          console.warn("Error auto-read", e);
         }
       }
     };
 
     const onBlocked = (dto: { blockedBy: number }) => {
-      if (dto.blockedBy === selectedFriendId) 
-		    setAmIBlocked(true);
+      if (dto.blockedBy === selectedFriendId) setAmIBlocked(true);
     };
 
     const onUnblocked = (dto: { unblockedBy: number }) => {
-      if (dto.unblockedBy === selectedFriendId)
-		    setAmIBlocked(false);
+      if (dto.unblockedBy === selectedFriendId) setAmIBlocked(false);
     };
 
     const onUserTyping = (dto: { userId: number }) => {
-      if (dto.userId === selectedFriendId)
-		    setIsFriendTyping(true);
+      if (dto.userId === selectedFriendId) setIsFriendTyping(true);
     };
 
     const onUserStopTyping = (dto: { userId: number }) => {
-      if (dto.userId === selectedFriendId)
-		    setIsFriendTyping(false);
+      if (dto.userId === selectedFriendId) setIsFriendTyping(false);
     };
-	
+
     const onMessageRead = (dto: { readerId: number; readAt: string }) => {
       if (dto.readerId === selectedFriendId)
-        setMessages((prev) => 
-          prev.map((m) => 
+        setMessages((prev) =>
+          prev.map((m) =>
             m.senderId !== selectedFriendId && !m.readAt
-                ? { ...m, readAt: dto.readAt, status: "read" }
-                : m
-          )
-      );
+              ? { ...m, readAt: dto.readAt, status: "read" }
+              : m,
+          ),
+        );
     };
 
     socket.on("new_message", msg);
@@ -176,15 +204,13 @@ export function useChat(
   };
 
   const onBlockClick = async () => {
-    if (!selectedFriendId || !accessToken)
-		return;
+    if (!selectedFriendId || !accessToken) return;
     await blockUser(accessToken, selectedFriendId);
     setIsBlockedByMe(true);
   };
 
   const onUnblockClick = async () => {
-    if (!selectedFriendId || !accessToken)
-		return;
+    if (!selectedFriendId || !accessToken) return;
     await unblockUser(accessToken, selectedFriendId);
     setIsBlockedByMe(false);
   };
@@ -192,8 +218,14 @@ export function useChat(
   // Game proposal: Selected tempo (preset or custom)
   const timeControl =
     presetIndex >= 0
-      ? { initialTimeSecs: TIME_PRESETS[presetIndex].initialTimeSecs, incrementMs: TIME_PRESETS[presetIndex].incrementMs }
-      : { initialTimeSecs: customMinutes * 60, incrementMs: customIncrement * 1000 };
+      ? {
+          initialTimeSecs: TIME_PRESETS[presetIndex].initialTimeSecs,
+          incrementMs: TIME_PRESETS[presetIndex].incrementMs,
+        }
+      : {
+          initialTimeSecs: customMinutes * 60,
+          incrementMs: customIncrement * 1000,
+        };
 
   const isTimeControlValid =
     Number.isInteger(timeControl.initialTimeSecs) &&
@@ -202,7 +234,7 @@ export function useChat(
     Number.isInteger(timeControl.incrementMs) &&
     timeControl.incrementMs >= 0 &&
     timeControl.incrementMs <= 60000;
-  
+
   const isInvitingSelectedFriend =
     invitingFriendId !== null && invitingFriendId === selectedFriendId;
 
@@ -212,7 +244,11 @@ export function useChat(
     if (isInvitingSelectedFriend) {
       onCancelInvite?.();
     } else {
-      onInviteGame?.(selectedFriendId, timeControl.initialTimeSecs, timeControl.incrementMs);
+      onInviteGame?.(
+        selectedFriendId,
+        timeControl.initialTimeSecs,
+        timeControl.incrementMs,
+      );
     }
   };
 

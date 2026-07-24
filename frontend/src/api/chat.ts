@@ -1,14 +1,16 @@
 // Chat API - REST history for a conversation with a friend (GET /chat/conversation/:friendId).
 
-import type { ChatMessage, ConversationPage } from "../components/social/social.types";
+import type {
+  ChatMessage,
+  ConversationPage,
+} from "../components/social/social.types";
 
 async function extractError(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { message?: string | string[] };
     if (Array.isArray(body.message)) return body.message.join(", ");
     if (body.message) return body.message;
-  } catch {
-  }
+  } catch {}
   return `Error ${res.status}`;
 }
 
@@ -19,7 +21,7 @@ function getAuthHeaders(token: string): HeadersInit {
   };
 }
 
-// historique de discussion avec REST
+// chat history with REST
 export async function getConversation(
   token: string,
   friendId: number,
@@ -75,18 +77,25 @@ export async function unblockUser(
   if (!res.ok) throw new Error(await extractError(res));
 }
 
-
 // check user block ( from me or him )
 export async function getBlockStatus(
   token: string,
   userId: number,
-): Promise<{ isBlocked: boolean; blockedByMe: number | false; blockedByThem: number | false }> {
+): Promise<{
+  isBlocked: boolean;
+  blockedByMe: number | false;
+  blockedByThem: number | false;
+}> {
   const res = await fetch(`/chat/block/status/${userId}`, {
     headers: getAuthHeaders(token),
   });
 
   if (!res.ok) throw new Error(await extractError(res));
-  return (await res.json()) as { isBlocked: boolean; blockedByMe: number | false; blockedByThem: number | false };
+  return (await res.json()) as {
+    isBlocked: boolean;
+    blockedByMe: number | false;
+    blockedByThem: number | false;
+  };
 }
 
 export async function markAsRead(
@@ -99,5 +108,5 @@ export async function markAsRead(
   });
 
   if (!res.ok) throw new Error(await extractError(res));
-  return (await res.json()) as { markedAsRead: number};
+  return (await res.json()) as { markedAsRead: number };
 }

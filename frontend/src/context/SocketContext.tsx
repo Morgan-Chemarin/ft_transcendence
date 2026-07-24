@@ -21,13 +21,16 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     // same origin, nginx/Vite backend proxy
     // becomes wss automatically over HTTPS
     const s = io({
-      auth: { token: accessToken }
+      auth: { token: accessToken },
     });
 
     // sync username on other tab/device
-    s.on("user_username_changed", (data: { userId: number; username: string }) => {
-      updateUser({ username: data.username });
-    });
+    s.on(
+      "user_username_changed",
+      (data: { userId: number; username: string }) => {
+        updateUser({ username: data.username });
+      },
+    );
     setSocket(s);
 
     return () => {
@@ -45,6 +48,6 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
 export function useSocket() {
   const context = useContext(SocketContext);
-  if (!context) throw new Error("useSocket doit être utilisé dans un SocketProvider");
+  if (!context) throw new Error("useSocket must be used in a SocketProvider");
   return context;
 }

@@ -99,7 +99,6 @@ pub fn push_pawn_dest(
 
         if is_legal {
             for p in [Queen, Rook, Bishop, Knight] {
-                // create_move gère capture + prev_score correctement
                 let mut m = board.create_move(*origin, dest, color, MoveType::Promotion(Queen));
                 m.move_type = MoveType::Promotion(p);
                 list.push(m);

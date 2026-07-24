@@ -36,7 +36,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 // Non-httpOnly cookie set by the backend alongside the real (httpOnly)
 // refresh token, with the same lifetime. Its presence just hints that a
 // session might exist
-// 401 it would log to the console) when it's absent. 
+// 401 it would log to the console) when it's absent.
 function hasSessionHint(): boolean {
   return document.cookie
     .split("; ")
@@ -133,14 +133,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
       }
     } catch {
-
     } finally {
       clearSession();
     }
   }, [accessToken, clearSession]);
 
   const updateUser = useCallback((data: Partial<User>) => {
-    setUser((prevUser) => prevUser ? { ...prevUser, ...data } : prevUser);
+    setUser((prevUser) => (prevUser ? { ...prevUser, ...data } : prevUser));
   }, []);
 
   return (
@@ -164,6 +163,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth doit être utilisé dans un AuthProvider");
+  if (!context) throw new Error("useAuth must be used in AuthProvider");
   return context;
 }

@@ -29,7 +29,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setActiveGame({ gameId: data.gameId, whiteId: data.whiteId });
     };
 
-    const handleGameReconnected = (data: { gameId: number; whiteId: number }) => {
+    const handleGameReconnected = (data: {
+      gameId: number;
+      whiteId: number;
+    }) => {
       setActiveGame({ gameId: data.gameId, whiteId: data.whiteId });
     };
 
@@ -51,8 +54,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       socket.off("game_reconnected", handleGameReconnected);
       socket.off("game_over", handleGameOver);
       socket.off("game_cancelled", handleGameCancelled);
-    }
-
+    };
   }, [socket]);
 
   return (
@@ -64,6 +66,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
 export function useGame() {
   const context = useContext(GameContext);
-  if (!context) throw new Error("useGame doit être utilisé dans un GameProvider");
+  if (!context) throw new Error("useGame must be used as GameProvider");
   return context;
 }
