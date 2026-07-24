@@ -10,17 +10,15 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   }
 
   canActivate(context: ExecutionContext) {
-    // Verify if decorator @Public() is on the route
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(), // Verify on method (e.g.: @Post('login'))
-      context.getClass(),  // Verify on controller
+      context.getClass(), // on @Controller
+      context.getHandler(), // On methods like @Post
     ]);
 
     if (isPublic) {
-      return true; // JWT not needed
+      return true;
     }
 
-    // Passport logic -> (call to JwtStrategy)
     return super.canActivate(context);
   }
 }
