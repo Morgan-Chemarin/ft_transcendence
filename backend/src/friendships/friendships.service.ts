@@ -85,9 +85,7 @@ export class FriendshipsService {
     });
 
     if (!friendship) {
-      throw new NotFoundException(
-        'No pending friend request found from this user',
-      );
+      return { message: 'No pending friend request to accept' };
     }
 
     const updated = await this.prisma.friendship.updateMany({
@@ -98,9 +96,7 @@ export class FriendshipsService {
     });
 
     if (updated.count === 0) {
-      throw new NotFoundException(
-        'No pending friend request found from this user',
-      );
+      return { message: 'No pending friend request to accept' };
     }
 
     this.friendshipGateway.emitRequestAccepted(requesterId, {
@@ -125,9 +121,8 @@ export class FriendshipsService {
     });
 
     if (!friendship) {
-      throw new NotFoundException(
-        'No pending friend request found from this user',
-      );
+      // Idempotent: already rejected/gone. Return 200 instead of 404.
+      return { message: 'No pending friend request to reject' };
     }
 
     const friendshipId = friendship.id;
@@ -140,9 +135,7 @@ export class FriendshipsService {
     });
 
     if (deleted.count === 0) {
-      throw new NotFoundException(
-        'No pending friend request found from this user',
-      );
+      return { message: 'No pending friend request to reject' };
     }
 
     this.friendshipGateway.emitRequestRejected(requesterId, {
@@ -170,7 +163,8 @@ export class FriendshipsService {
     });
 
     if (!friendship) {
-      throw new NotFoundException('No relationship found with this user');
+      // Idempotent: relationship already gone. Return 200 instead of 404.
+      return 'Friendship already removed';
     }
 
     const pendingGame = await this.invitationService.getPendingGameByUsers(

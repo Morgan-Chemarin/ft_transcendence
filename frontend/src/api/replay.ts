@@ -17,7 +17,6 @@ export async function getReplay(
   if (!res.ok) {
     if (res.status === 401)
       throw new Error("Session expired, please log in again");
-    if (res.status === 404) throw new Error("Game not found");
     const body = await res.json().catch(() => null);
     const msg = body?.message;
     throw new Error(
@@ -25,5 +24,7 @@ export async function getReplay(
     );
   }
 
-  return (await res.json()) as ReplayData;
+  const data = (await res.json()) as { game: ReplayData | null };
+  if (!data.game) throw new Error("Game not found");
+  return data.game;
 }

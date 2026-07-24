@@ -94,10 +94,7 @@ export class UsersService {
       },
     });
 
-    if (!user) {
-      throw new NotFoundException(`User ${username} not found`);
-    }
-    return user;
+    return { user };
   }
 
   async getUsersByNames(username: string, userId: number) {
