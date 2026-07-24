@@ -42,7 +42,7 @@ function restY(mesh: Mesh): number {
   return (type && PIECE_SCALES[type]?.y) ?? 0.1;
 }
 
-// Crée les 64 cases du plateau en alternant deux couleurs
+// Build the 64 board tiles, alternating between two colors
 function createBoard(scene: Scene): void {
   const lightBeige = new StandardMaterial("LightBeige", scene);
   const lightBrown = new StandardMaterial("LightBrown", scene);
@@ -63,7 +63,7 @@ function createBoard(scene: Scene): void {
       tile.position = new Vector3(j, 0, i);
       tile.material = count % 2 === 0 ? lightBeige : lightBrown;
     }
-    count++; // décalage pour que le motif s'inverse d'une ligne à l'autre
+    count++; // offset so the pattern flips from one row to the next
   }
 }
 
@@ -141,7 +141,7 @@ export function createRing(name: string, sq: string, rgb: [number, number, numbe
   return ring;
 }
 
-// Déplace une pièce visuellement et met à jour la map
+// Move a piece visually and update the map
 export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>, scene?: Scene): void {
   const mesh = pieceMap.get(from);
   if (!mesh) return;
@@ -169,7 +169,7 @@ export function applyMove(from: string, to: string, pieceMap: Map<string, Mesh>,
   }
 }
 
-// on clique sur une case ou une piece, retourne la position et si c'est une piece
+// On a click on a tile or a piece, returns the position and whether it is a piece
 function setupClickHandler(
   canvas: HTMLCanvasElement,
   scene: Scene,
@@ -185,7 +185,7 @@ function setupClickHandler(
   const handler = (evt: MouseEvent) => {
     if (evt.button !== 0) return;
     const dx = evt.clientX - downX, dy = evt.clientY - downY;
-    if (dx * dx + dy * dy > 25) return; // ignore si drag > 5px
+    if (dx * dx + dy * dy > 25) return; // ignore if drag > 5px
     const engine = scene.getEngine();
     const rect = canvas.getBoundingClientRect();
     const px = (evt.clientX - rect.left) / rect.width * engine.getRenderWidth() * engine.getHardwareScalingLevel();
@@ -201,7 +201,7 @@ function setupClickHandler(
       if (current.name.startsWith("piece_")) {
         found = current as Mesh;
         isPiece = true;
-        break; // piece prioritaire sur la tile en dessous
+        break; // piece takes priority over the tile underneath
       }
       if (current.name.startsWith("tile_"))
         found = current as Mesh;
@@ -222,7 +222,7 @@ function setupClickHandler(
   };
 }
 
-// Charge le plateau 3D GLB
+// Load the 3D GLB board
 async function loadChessBoard(scene: Scene): Promise<void> {
   if (scene.isDisposed) return;
   const result = await ImportMeshAsync("/models/chess_board.glb", scene);
@@ -234,7 +234,7 @@ async function loadChessBoard(scene: Scene): Promise<void> {
   result.meshes.forEach(m => { m.isPickable = false; });
 }
 
-// Charge le décor (tavern) autour du plateau
+// Load the surrounding scenery (tavern) around the board
 async function loadHouse(scene: Scene): Promise<void> {
   if (scene.isDisposed) return;
   const result = await ImportMeshAsync("/models/tavern.glb", scene);
@@ -243,15 +243,14 @@ async function loadHouse(scene: Scene): Promise<void> {
   root.scaling.scaleInPlace(0.07);
 }
 
-// Engine = lien entre BabylonJS et le <canvas> HTML
-// Scene  = le "monde" 3D qui contient tous les objets
+// Engine = the bridge between BabylonJS and the HTML <canvas>
+// Scene  = the 3D "world" that holds all the objects
 function createEngineAndScene(canvas: HTMLCanvasElement): { engine: Engine; scene: Scene } {
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
   return { engine, scene };
 }
 
-// --- Caméra et lumière ---
 // --- Camera auto-fit ---------------------------------------------------------
 // On narrow (portrait) viewports the board would be clipped on the sides, so we
 // zoom the camera out to keep the whole board visible while keeping the 3D angle.
@@ -358,7 +357,7 @@ function setupCamera(
   return { camera, resetCamera, refit };
 }
 
-// Gere les deux clics joueur : 1er clic = selection piece, 2eme clic = arrivee
+// Handle the two player clicks: 1st click = select piece, 2nd click = destination
 function setupClickDispatcher(
   canvas: HTMLCanvasElement,
   scene: Scene,
@@ -427,8 +426,8 @@ function setupClickDispatcher(
   });
 }
 
-// --- Boucle de rendu ---
-// resizeHandler gardé en référence pour pouvoir le retirer proprement
+// --- Render loop ---
+// resizeHandler kept as a reference so it can be removed cleanly
 function setupRenderLoop(engine: Engine, scene: Scene, onResize: () => void): () => void {
   const resizeHandler = () => {
     engine.resize();
@@ -560,7 +559,7 @@ export type ChessInit = {
   cleanup: () => void;
 };
 
-// Boucle principale
+// Main entry point
 export async function initChess(canvas: HTMLCanvasElement, playerIsWhite: boolean): Promise<ChessInit> {
   const { engine, scene } = createEngineAndScene(canvas);
   const { resetCamera, refit } = setupCamera(scene, canvas, playerIsWhite);
