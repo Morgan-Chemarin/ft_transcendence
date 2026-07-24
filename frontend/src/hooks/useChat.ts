@@ -19,7 +19,7 @@ export const TIME_PRESETS = [
   { label: "Rapide 5+0", initialTimeSecs: 300, incrementMs: 0 },
   { label: "Classique 10+0", initialTimeSecs: 600, incrementMs: 0 },
 ];
-CHILDREN;
+
 export function useChat(
   selectedFriendId: number | null,
   accessToken: string | null,
