@@ -3,15 +3,7 @@ import { Server } from 'socket.io';
 import { PresenceService } from '../connection/presence.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
-@WebSocketGateway({
-  cors: {
-    origin: process.env.CORS_ORIGIN?.split(',') ?? [
-      'http://localhost:5173',
-      'https://localhost:8443',
-    ],
-    credentials: true,
-  },
-})
+@WebSocketGateway()
 export class UserGateway {
   @WebSocketServer() server: Server;
 

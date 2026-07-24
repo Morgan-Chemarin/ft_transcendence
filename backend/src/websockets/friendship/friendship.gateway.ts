@@ -2,15 +2,7 @@ import { Logger } from '@nestjs/common';
 import { WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server } from 'socket.io';
 
-@WebSocketGateway({
-  cors: {
-    origin: process.env.CORS_ORIGIN?.split(',') ?? [
-      'http://localhost:5173',
-      'https://localhost:8443',
-    ],
-    credentials: true,
-  },
-})
+@WebSocketGateway()
 export class FriendshipGateway {
   @WebSocketServer()
   server: Server;
