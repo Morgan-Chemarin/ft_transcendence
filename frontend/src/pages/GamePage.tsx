@@ -4,7 +4,7 @@ import { PromotionOverlay } from "../babylon/PromotionOverlay";
 import { useChessGame, type GameConfig } from "../babylon/useChessGame";
 import { useAuth } from "../context/AuthContext";
 import { TimerChip } from "../components/GameTimers";
-import { useGameClock } from "../timer/useGameClock";
+import { useGameClock } from "../hooks/useGameClock";
 import {
   OfflineTag,
   PillButton,

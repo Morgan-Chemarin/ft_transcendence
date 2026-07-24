@@ -27,8 +27,6 @@ export function useChat(
   activeTab: SocialTab = "friends",
 ) {
   const [loading, setLoading] = useState(true);
-
-  // afficher les messages de la discussion
   const [messages, setMessages] = useState<UIChatMessage[]>([]);
 
   const [isBlockedByMe, setIsBlockedByMe] = useState(false);
@@ -36,7 +34,6 @@ export function useChat(
 
   const [isFriendTyping, setIsFriendTyping] = useState(false);
 
-  
   // Time control picker: preset index, or -1 pour une valeur custom
   const [presetIndex, setPresetIndex] = useState(0);
   const [customMinutes, setCustomMinutes] = useState(5);
@@ -55,7 +52,6 @@ export function useChat(
 
     let cancelled = false;
 
-	// pour afficher les conversations
     async function loadConversation() {
       setLoading(true);
       try {
@@ -73,12 +69,11 @@ export function useChat(
           
         setMessages(conversationMapped);
 
-        // dans son propre try/catch pour afficher la discussion meme si markAsRead retourne une erreur
+        // in its own try/catch block to display the discussion even if markAsRead returns an error
         if (isSocialOpen && activeTab === "chats") {
           try {
             await markAsRead(accessToken as string, selectedFriendId as number);
           } catch (readError) {
-            console.warn("markAsRead failed", readError);
           }
         }
       } catch (e) {
@@ -96,7 +91,7 @@ export function useChat(
 	};
   }, [selectedFriendId, accessToken,isSocialOpen, activeTab]);
 
-  // reset isTyping quand on change de conversation
+  // reset isTyping when change conversation
   useEffect(() => {
     setIsFriendTyping(false);
   }, [selectedFriendId]);
@@ -107,11 +102,11 @@ export function useChat(
     }
   }, [isSocialOpen, activeTab, selectedFriendId, accessToken]);
 
-  // useEffect for on ws ( pour recevoir socket)
+  // useEffect for on ws (to send socket)
   useEffect(() => {
     if (!socket || !selectedFriendId || !accessToken) return;
 
-    // quand on recoit un msg
+    // when we receive message
     const msg = async (dto: ChatMessage) => {
       if (dto.senderId !== selectedFriendId && dto.recipientId !== selectedFriendId)
 		    return;
@@ -157,13 +152,6 @@ export function useChat(
       );
     };
 
-    // new_message
-    // user_blocked
-    // user_unblocked
-    // user_typing
-    // user_stop_typing
-    // message_read
-
     socket.on("new_message", msg);
     socket.on("user_blocked", onBlocked);
     socket.on("user_unblocked", onUnblocked);
@@ -181,7 +169,6 @@ export function useChat(
     };
   }, [socket, selectedFriendId, accessToken, isSocialOpen, activeTab]);
 
-  // handle chat
   const onSendMessage = async (content: string) => {
     if (!selectedFriendId || !accessToken) return;
     const dto = await sendMessage(accessToken, selectedFriendId, content);
@@ -202,7 +189,7 @@ export function useChat(
     setIsBlockedByMe(false);
   };
 
-  // proposition de partie : cadence choisie (preset ou custom)
+  // Game proposal: Selected tempo (preset or custom)
   const timeControl =
     presetIndex >= 0
       ? { initialTimeSecs: TIME_PRESETS[presetIndex].initialTimeSecs, incrementMs: TIME_PRESETS[presetIndex].incrementMs }

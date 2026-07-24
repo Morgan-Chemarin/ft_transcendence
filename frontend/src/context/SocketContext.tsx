@@ -24,8 +24,6 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       auth: { token: accessToken }
     });
 
-    s.on("connect", () => console.log("WebSocket connecté"));
-    s.on("disconnect", () => console.log("WebSocket déconnecté"));
     // sync username on other tab/device
     s.on("user_username_changed", (data: { userId: number; username: string }) => {
       updateUser({ username: data.username });

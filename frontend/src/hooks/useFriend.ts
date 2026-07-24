@@ -10,6 +10,7 @@ import {
   type Friend,
   type PendingFriendRequest,
   type SearchedUser,
+  type UserStatus,
 } from "../api/friends";
 import { showToast } from "../lib/toast";
 
@@ -46,18 +47,18 @@ export function useFriend(accessToken: string | null, socket: any) {
     }
   };
 
-  //! load initial friendlist
+  // load initial friendlist
   useEffect(() => {
     if (accessToken) {
       refreshAll();
     }
   }, [accessToken]);
 
-  //! socker listener for game invite
+  // socker listener for game invite
   useEffect(() => {
     if (!socket) return;
 
-    const handleStatusChange = (data: { userId: number; status: string }) => {
+    const handleStatusChange = (data: { userId: number; status: UserStatus }) => {
       setFriends((prevFriends) =>
         prevFriends.map((f) =>
           f.id === data.userId ? { ...f, status: data.status } : f
@@ -121,7 +122,6 @@ export function useFriend(accessToken: string | null, socket: any) {
     };
   }, [socket, accessToken]);
 
-  // action
   const onSearchUsername = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accessToken || !searchQuery.trim()) return;
@@ -141,7 +141,6 @@ export function useFriend(accessToken: string | null, socket: any) {
     }
   };
 
-  //! handler friend request
   const onAddFriendById = async (userId: number) => {
     if (!accessToken) return;
 
@@ -172,7 +171,6 @@ export function useFriend(accessToken: string | null, socket: any) {
     }
   };
 
-  // reject friends request
   const onReject = async (requesterId: number) => {
     if (!accessToken) return;
 
@@ -186,7 +184,6 @@ export function useFriend(accessToken: string | null, socket: any) {
     }
   };
 
-  // remove friends
   const onRemoveFriend = async (friendId: number) => {
     if (!accessToken) return;
 
