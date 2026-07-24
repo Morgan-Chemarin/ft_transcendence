@@ -9,7 +9,7 @@ chess-engine/bench-results
 **/node_modules
 **/dist
 
-# WASM generated (re-build dans l'image)
+# WASM generated (re-build in image)
 frontend/src/wasm/*.js
 frontend/src/wasm/*.wasm
 

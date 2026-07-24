@@ -51,7 +51,7 @@ export class InvitationService {
       where: { id: userId },
       select: { username: true },
     });
-    return user?.username ?? 'Adversaire';
+    return user?.username ?? 'Opponent';
   }
 
   async createPendingMatch(

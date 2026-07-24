@@ -1,10 +1,7 @@
 import type { Config } from "tailwindcss";
 
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{ts,tsx,js,jsx}",
-  ],
+  content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
   theme: {
     extend: {
       fontFamily: {
@@ -23,7 +20,7 @@ export default {
         "tavern-gold": "#c9a84c",
         "tavern-gold-light": "#d4b483",
         "tavern-cream": "#f4e7c9",
-        "parchment": "#e2d0a4",
+        parchment: "#e2d0a4",
         "parchment-dark": "#c9b27c",
         "parchment-light": "#efe3c4",
         "tavern-success": "#4d7c3f",
@@ -36,6 +33,4 @@ export default {
   plugins: [],
 } satisfies Config;
 
-// ce fichier de config permet de declarer des variables utilisables dans les class tailwind
-// ex: text-tavern-gold pour mettre la couleur du texte en #c9a84c
-//  ou border-tavern-divider pour creer une bordure #6b4e2a
+// This config file allows to declare variables we can use in tailwind class

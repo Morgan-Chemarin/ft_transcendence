@@ -5,8 +5,7 @@ async function extractError(res: Response): Promise<string> {
     const body = (await res.json()) as { message?: string | string[] };
     if (Array.isArray(body.message)) return body.message.join(", ");
     if (body.message) return body.message;
-  } catch {
-  }
+  } catch {}
   return `Error ${res.status}`;
 }
 
@@ -27,8 +26,8 @@ export interface PendingFriendRequest {
 }
 
 export interface SearchedUser {
-  id: number,
-  username: string,
+  id: number;
+  username: string;
   avatarUrl?: string | null;
   status?: UserStatus;
 }
@@ -63,7 +62,9 @@ function mapFriendDto(dto: FriendDto): Friend {
   };
 }
 
-function mapPendingFriendRequestDto(dto: PendingFriendRequestDto): PendingFriendRequest {
+function mapPendingFriendRequestDto(
+  dto: PendingFriendRequestDto,
+): PendingFriendRequest {
   return {
     requesterId: dto.requester.id,
     username: dto.requester.username,
@@ -113,11 +114,14 @@ export async function searchUsersByUsername(
   token: string,
   username: string,
 ): Promise<SearchedUser[]> {
-  if (!username.trim()) return []; //! a modifier
+  if (!username.trim()) return [];
 
-  const res = await fetch(`/users/search?username=${encodeURIComponent(username)}`, {
-    headers: getAuthHeaders(token),
-  });
+  const res = await fetch(
+    `/users/search?username=${encodeURIComponent(username)}`,
+    {
+      headers: getAuthHeaders(token),
+    },
+  );
 
   if (!res.ok) throw new Error(await extractError(res));
 

@@ -18,7 +18,7 @@ export function useFriend(accessToken: string | null, socket: any) {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [pending, setPending] = useState<PendingFriendRequest[]>([]);
 
-  // recherche d'utilisateur pour ajouter un ami
+  // search user to add friend
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchedUser[]>([]);
   const [searching, setSearching] = useState(false);
@@ -37,10 +37,7 @@ export function useFriend(accessToken: string | null, socket: any) {
       setFriends(friendsData);
       setPending(pendingData);
     } catch (e) {
-      const msg =
-        e instanceof Error
-          ? e.message
-          : "Error loading data.";
+      const msg = e instanceof Error ? e.message : "Error loading data.";
       showToast(msg, "error");
     } finally {
       setLoading(false);
@@ -58,11 +55,14 @@ export function useFriend(accessToken: string | null, socket: any) {
   useEffect(() => {
     if (!socket) return;
 
-    const handleStatusChange = (data: { userId: number; status: UserStatus }) => {
+    const handleStatusChange = (data: {
+      userId: number;
+      status: UserStatus;
+    }) => {
       setFriends((prevFriends) =>
         prevFriends.map((f) =>
-          f.id === data.userId ? { ...f, status: data.status } : f
-        )
+          f.id === data.userId ? { ...f, status: data.status } : f,
+        ),
       );
     };
 
@@ -86,19 +86,25 @@ export function useFriend(accessToken: string | null, socket: any) {
       refreshAll();
     };
 
-    const handleAvatarUpdated = (data: { userId: number; avatarUrl: string }) => {
+    const handleAvatarUpdated = (data: {
+      userId: number;
+      avatarUrl: string;
+    }) => {
       setFriends((prevFriends) =>
         prevFriends.map((f) =>
-          f.id === data.userId ? { ...f, avatarUrl: data.avatarUrl } : f
-        )
+          f.id === data.userId ? { ...f, avatarUrl: data.avatarUrl } : f,
+        ),
       );
     };
 
-    const handleUsernameChanged = (data: { userId: number; username: string }) => {
+    const handleUsernameChanged = (data: {
+      userId: number;
+      username: string;
+    }) => {
       setFriends((prevFriends) =>
         prevFriends.map((f) =>
-          f.id === data.userId ? { ...f, username: data.username } : f
-        )
+          f.id === data.userId ? { ...f, username: data.username } : f,
+        ),
       );
     };
 
@@ -133,8 +139,7 @@ export function useFriend(accessToken: string | null, socket: any) {
       setSearchResults(results);
       setMessage(results.length === 0 ? "No user found." : null);
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Error during search";
+      const msg = err instanceof Error ? err.message : "Error during search";
       showToast(msg, "error");
     } finally {
       setSearching(false);
@@ -166,7 +171,8 @@ export function useFriend(accessToken: string | null, socket: any) {
       await refreshAll();
       showToast("Friend request accepted.", "success");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Error accept friend request";
+      const msg =
+        e instanceof Error ? e.message : "Error accept friend request";
       showToast(msg, "error");
     }
   };
