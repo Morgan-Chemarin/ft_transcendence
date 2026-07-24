@@ -4,7 +4,7 @@ import { AuthLayout } from "../../components/layout/AuthLayout";
 import { AuthButton } from "../../components/auth/AuthButton";
 
 interface Props {
-  token: string; // from URL
+  token: string;
   onGoToLogin: () => void;
 }
 

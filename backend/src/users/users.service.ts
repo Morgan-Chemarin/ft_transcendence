@@ -12,7 +12,7 @@ import { UserGateway } from '../websockets/user/user.gateway';
 
 @Injectable()
 export class UsersService {
-  private readonly logger = new Logger(UsersService.name); // Allow to use this.logger.log !
+  private readonly logger = new Logger(UsersService.name);
 
   constructor(
     private prisma: PrismaService,
@@ -22,7 +22,6 @@ export class UsersService {
   async getMyProfile(userId: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      // select alllows to select the returned fields
       select: {
         id: true,
         email: true,
@@ -157,7 +156,6 @@ export class UsersService {
 
       return updated;
     } catch (e) {
-      //in case the user try to update to an already existing username / email
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'

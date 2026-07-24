@@ -121,7 +121,6 @@ export function useFriend(accessToken: string | null, socket: any) {
     };
   }, [socket, accessToken]);
 
-  // action
   const onSearchUsername = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accessToken || !searchQuery.trim()) return;

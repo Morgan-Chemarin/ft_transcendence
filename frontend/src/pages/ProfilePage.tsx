@@ -35,7 +35,6 @@ export function ProfilePage(): JSX.Element {
 
     setLoading(true);
 
-    // On lance les deux requêtes
     const p1 = getMyProfile(accessToken)
       .then((d) => {
         if (!cancelled) setProfile(d);
@@ -52,7 +51,6 @@ export function ProfilePage(): JSX.Element {
         if (!cancelled) showToast("Err Friends: " + e.message, "error");
       });
 
-    // On attend que les deux soient finies (bien ou mal)
     Promise.allSettled([p1, p2]).finally(() => {
       if (!cancelled) setLoading(false);
     });

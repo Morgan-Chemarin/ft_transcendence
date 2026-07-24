@@ -152,7 +152,6 @@ export class ChatService {
     return { markedAsRead: result.count };
   }
 
-  // ─── BLOCKS ──────────────────────────────────────────────────────
 
   async blockUser(blockerId: number, blockedId: number) {
     this.logger.log(
@@ -241,7 +240,6 @@ export class ChatService {
     };
   }
 
-  // ─── HELPERS ─────────────────────────────────────────────────────
 
   private async throwIfBlocked(userId: number, otherUserId: number) {
     const block = await this.prisma.block.findFirst({

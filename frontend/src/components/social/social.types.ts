@@ -37,4 +37,3 @@ export type UIChatMessage = ChatMessage & {
 };
 
 
-//! FRIEND

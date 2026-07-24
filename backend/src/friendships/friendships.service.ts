@@ -59,7 +59,6 @@ export class FriendshipsService {
 
       return friendship;
     } catch (e) {
-      //P2002 is for Violation of a @unique constraint
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'
@@ -161,7 +160,6 @@ export class FriendshipsService {
     this.logger.log(
       `[${getRequestId()}] Remove friend userId=${userId} friendId=${friendId}`,
     );
-    // Looking for both relations
     const friendship = await this.prisma.friendship.findFirst({
       where: {
         OR: [
@@ -224,7 +222,6 @@ export class FriendshipsService {
       },
     });
 
-    // Send only friend, not our user himself
     return friendships.map((f) => {
       return f.requesterId === userId ? f.receiver : f.requester;
     });

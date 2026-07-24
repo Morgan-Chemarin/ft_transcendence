@@ -17,23 +17,19 @@ export class HttpRequestLoggingInterceptor implements NestInterceptor {
     const res = context.switchToHttp().getResponse();
 
     const { method, url } = req;
-    // requestId is injected by middleware
     const requestId = req.requestId || 'no-id';
     const start = Date.now();
 
     this.logger.log(`--> [${requestId}] ${method} ${url}`);
 
     return next.handle().pipe(
-      // SUCCESS -> 200-300 is already in res.statusCode
       tap(() => {
         const ms = Date.now() - start;
-        // Log access HTTP
         this.logger.log(
           `<-- [${requestId}] ${method} ${url} ${res.statusCode} +${ms}ms`,
         );
       }),
 
-      // ERROR -> Filter if 400 (warn) or 500 (err)
       catchError((err) => {
         const ms = Date.now() - start;  
         const status = err.status || 500;
