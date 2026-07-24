@@ -20,7 +20,9 @@ export class RegisterRequestDTO {
 
   @IsNotEmpty()
   @IsEmail()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @MaxLength(254)
   email: string;
 

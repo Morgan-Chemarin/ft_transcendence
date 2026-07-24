@@ -48,7 +48,7 @@ export function RegisterPage({
 
     setLoading(true);
     try {
-      await register(username, email, password);
+      await register(username, email.toLowerCase(), password);
       showToast("Account created. Please verify your email.", "success");
       onRegistered();
     } catch (err) {

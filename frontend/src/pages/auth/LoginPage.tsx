@@ -41,9 +41,10 @@ export function LoginPage({
 
     setLoading(true);
     try {
-      const data = await login(email, password);
+      const normalizedEmail = email.toLowerCase();
+      const data = await login(normalizedEmail, password);
       onLoggedIn(
-        { id: data.id, username: data.username, email },
+        { id: data.id, username: data.username, email: normalizedEmail },
         data.accessToken,
       );
     } catch (err) {

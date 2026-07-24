@@ -28,7 +28,7 @@ export function ForgotPasswordPage({
 
     setLoading(true);
     try {
-      await requestPasswordReset(email);
+      await requestPasswordReset(email.toLowerCase());
       setSent(true);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Error sending", "error");
@@ -48,7 +48,7 @@ export function ForgotPasswordPage({
           <div className="space-y-4 text-center">
             <p className="text-sm text-tavern-gold-light">
               If an account exists with{" "}
-              <span className="font-semibold text-tavern-cream">{email}</span>,
+              <span className="font-semibold text-tavern-cream">{email.toLowerCase()}</span>,
               you will receive an email with the link.
             </p>
             <AuthButton type="button" variant="secondary" onClick={onBackToLogin}>
