@@ -31,7 +31,6 @@ pub fn non_pawn_raw(piece: &Piece) -> i32 {
     }
 }
 
-// 0.0 is an endamge / 1.0 is an opening
 fn game_phase(board: &Board) -> f32 {
     const MAX_NPM: i32 = 2 * (QUEEN_VALUE + 2 * ROOK_VALUE + 2 * BISHOP_VALUE + 2 * KNIGHT_VALUE);
     (board.non_pawn_material as f32 / MAX_NPM as f32).clamp(0.0, 1.0)
@@ -46,7 +45,6 @@ fn king_safety(board: &Board, color: Color) -> i32 {
     let shield_dir: i8 = if color == White { 1 } else { -1 };
     let mut score = 0;
 
-    //seeking 3 protective pawns
     for dc in [-1, 0, 1] {
         let r = king.row as i8 + shield_dir;
         let c = king.col as i8 + dc;
@@ -58,7 +56,6 @@ fn king_safety(board: &Board, color: Color) -> i32 {
         }
     }
 
-    //seeking attacker near
     for dr in -1..=1 {
         for dc in -1..=1 {
             if dr == 0 && dc == 0 {
@@ -89,8 +86,6 @@ fn king_pst_delta(board: &Board, phase: f32) -> i32 {
     ((w_delta - b_delta) as f32 * eg_weight) as i32
 }
 
-// Mop-up eval : active when weak side has only a king and strong side has at least one R or Q.
-// reward if the weak king is in a corner, and if the two kings are close to each other
 fn mop_up_eval(board: &Board) -> i32 {
     let (white_npm, black_npm) = per_side_npm(board);
 
@@ -107,7 +102,7 @@ fn mop_up_eval(board: &Board) -> i32 {
     let kd = king_manhattan_dist(strong_king, weak_king);
     let cut = rook_cut_bonus(board, strong_color, weak_king);
     let bcut = bishop_cut_bonus(board, strong_color, weak_king);
-    let freedom = king_freedom(weak_king, board, strong_color); // disabled for comparison
+    let freedom = king_freedom(weak_king, board, strong_color);
     sign * (80 * cmd + 30 * (14 - kd) + cut + bcut - 10 * freedom)
 }
 
@@ -131,9 +126,6 @@ fn per_side_npm(board: &Board) -> (i32, i32) {
     (white, black)
 }
 
-// -- ladder mate --
-
-// +25 per rook sharing a line with the weak king
 fn rook_cut_bonus(board: &Board, strong_color: Color, weak_king: Coord) -> i32 {
     let mut bonus = 0;
     for r in 0..8 {
@@ -158,7 +150,6 @@ fn rook_cut_bonus(board: &Board, strong_color: Color, weak_king: Coord) -> i32 {
     bonus
 }
 
-// +35 per bishop sharing a diag with the weak king
 fn bishop_cut_bonus(board: &Board, strong_color: Color, weak_king: Coord) -> i32 {
     let mut bonus = 0;
     let k_diag = weak_king.row as i8 - weak_king.col as i8;
@@ -187,14 +178,12 @@ fn has_rook_or_queen(board: &Board, color: Color) -> bool {
         .any(|cell| matches!(cell, Occupied(Rook, c) | Occupied(Queen, c) if *c == color))
 }
 
-// 0 = center  6 = corner
 fn king_corner_pressure(king: Coord) -> i32 {
     let r = king.row as i32;
     let c = king.col as i32;
     (3 - r).max(r - 4).max(0) + (3 - c).max(c - 4).max(0)
 }
 
-// the less  mobility the weak king has, the better the score is
 fn king_freedom(weak_king: Coord, board: &Board, strong_color: Color) -> i32 {
     let mut count = 0;
     for dr in -1..=1 {

@@ -194,7 +194,7 @@ pub fn minimax(
     params.null_move_allowed = true;
 
     let moves_n = moves.len();
-    let mut scores = [0i32; 256];
+    let mut scores = [0; 256];
     for (j, mv) in moves.iter().enumerate() {
         scores[j] = move_order_score(
             mv,
@@ -598,12 +598,6 @@ pub fn find_best_move(
     (best_move, best_score)
 }
 
-// To make the bot easier, we don't always play the best move.
-// We score every legal move, then pick one at random, but the better a move is the
-// more likely it gets chosen. The temperature sets how strong that bias is: a low
-// temperature almost always plays the best move, a high one picks weaker moves more
-// often. Even then, a really bad move (like hanging the queen) stays very unlikely,
-// so the easy bot plays weak but sensible moves instead of random blunders.
 pub fn find_move_weighted(
     board: &mut Board,
     active_player: Color,
@@ -702,8 +696,6 @@ fn aspiration_search(
     }
 }
 
-// used to run a single Iterative deepening at a specific depth, returns the move and its score
-// for dpeths 1 and 2 we use a full window, then we use the last best move to search with aspiration
 pub fn search_one_depth(
     board: &mut Board,
     active_player: Color,
@@ -738,8 +730,6 @@ pub fn should_continue(depth_results: &[(u8, i32, u64, u64)], elapsed: f64, time
         let per_curr = t_curr - t_prev;
         let per_prev = t_prev - t_before;
         let remaining = timeout - elapsed;
-        // If remaining > 2× current depth time, always try — plenty of budget.
-        // Prediction only kicks in when we're close to the limit.
         if per_curr >= 1.0 && per_prev >= 1.0 && remaining < per_curr * 2.0 {
             let ratio = (per_curr / per_prev).clamp(1.0, 5.0);
             if per_curr * ratio > remaining {
@@ -750,10 +740,6 @@ pub fn should_continue(depth_results: &[(u8, i32, u64, u64)], elapsed: f64, time
     true
 }
 
-// The iterative deepening is now kindof a machine state : splitting the search into one-depth
-// septs allows the wasm worker calling our engine to "drive" the loop and it allows to stream the results as the engine is going deeper
-// we can collect and send to babylon each best move at each reached depth
-// Also, the caller can now cleanly terminate the search, so we keep the TT  and the search context for later searchs, and it does not require 2 web workers anymore.
 pub struct IterState {
     pub board: Board,
     pub active_player: Color,
@@ -798,7 +784,6 @@ pub fn begin_iter(
     }
 }
 
-// Runs a specific amont of iterative deepening iterations, then turns its result into a state
 pub fn step_iter(state: &mut IterState, params: &mut SearchParams) {
     if state.done {
         return;

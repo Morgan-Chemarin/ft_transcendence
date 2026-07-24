@@ -1,5 +1,5 @@
 // Profile API — the authenticated user's own account (GET/PATCH /users/me).
-// Auth = Bearer header (see backend jwt.strategy). The token is stored at login in localStorage.
+// Auth = Bearer header (see backend jwt.strategy). The token is kept in memory (AuthContext), not persisted.
 
 // A finished/ongoing game as seen from the profile.
 export interface GameRecord {

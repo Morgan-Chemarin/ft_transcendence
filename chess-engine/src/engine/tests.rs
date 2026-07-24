@@ -124,7 +124,6 @@ fn wasm_bindgen_test_evaluate_white_queen_advantage() {
     assert_eq!(evaluate(&board), 1355);
 }
 
-// White rook on d4 and black queen on d5 not defended : bot should take
 #[wasm_bindgen_test]
 fn wasm_bindgen_test_captures_free_queen() {
     let mut board = empty_board(coord(0, 0), coord(7, 7));
@@ -142,7 +141,6 @@ fn wasm_bindgen_test_captures_free_queen() {
     assert_eq!(mv.dest, coord(4, 3));
 }
 
-// The bot should not take pawn with rook, as opponent rook is protecting the pawn
 #[wasm_bindgen_test]
 fn wasm_bindgen_test_avoids_losing_rook_depth2() {
     let mut board = empty_board(coord(0, 0), coord(7, 7));
@@ -167,7 +165,6 @@ fn wasm_bindgen_test_avoids_losing_rook_depth2() {
     );
 }
 
-// Kink stucked in a8 with white queen in b6
 #[wasm_bindgen_test]
 fn wasm_bindgen_test_stalemate_returns_zero() {
     let mut board = empty_board(coord(5, 0), coord(7, 0));

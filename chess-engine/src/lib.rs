@@ -32,7 +32,6 @@ pub struct ChessEngine {
     search: Option<IterState>,
 }
 
-// At each step of the ID, we collect the depth, score and uci move so we can stream it to babylon
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub struct StepResult {
@@ -67,9 +66,6 @@ impl ChessEngine {
         }
     }
 
-    // One-shot search used for the bot's own move. `budget_ms <= 0` falls back to
-    // the default TIMEOUT (used when the game has no clock). Blocks until the move
-    // is chosen and, in a debug build, logs the search report.
     pub fn find_best_move(&mut self, fen: &str, budget_ms: f64, max_depth: u8) -> String {
         let FenInfo {
             board,
@@ -141,24 +137,16 @@ impl ChessEngine {
         params.fifty_count = halfmove_clock;
         params.ctx.stats.deadline = 0.0;
         params.ctx.stats.aborted = false;
-        find_move_weighted(&mut board, active_color, depth, temperature, seed, &mut params)
-            .map(|m| m.to_uci())
-            .unwrap_or_default()
-    }
-
-    pub fn random_move(&mut self, fen: &str, seed: u32) -> String {
-        let FenInfo {
-            mut board,
+        find_move_weighted(
+            &mut board,
             active_color,
-            ..
-        } = Board::board_from_fen(fen);
-        let mut move_list = MoveList::new();
-        generate_moves(&mut board, &active_color, &mut move_list, false);
-        if move_list.count == 0 {
-            return String::new();
-        }
-        let idx = (seed as usize) % move_list.count;
-        move_list.moves[idx].to_uci()
+            depth,
+            temperature,
+            seed,
+            &mut params,
+        )
+        .map(|m| m.to_uci())
+        .unwrap_or_default()
     }
 
     pub fn begin_search(&mut self, fen: &str, step_budget_ms: f64, max_depth: u8) {
@@ -207,13 +195,6 @@ impl ChessEngine {
         result
     }
 
-    //apres chaque coup bot / humain, on veut call cette fonction pour garder les infos sur toute une game ou plus, a voir quand on decide de faire engine.reset()
-    pub fn register_position(&mut self, fen: &str) {
-        let FenInfo { board, .. } = Board::board_from_fen(fen);
-        *self.game_history.entry(board.hash).or_insert(0) += 1;
-    }
-
-    //a appeler sur un engine.reset()
     pub fn new_game(&mut self) {
         self.ctx.reset_for_new_game();
         self.game_history.clear();

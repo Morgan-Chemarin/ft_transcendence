@@ -6,8 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { MatchHistory } from "../components/profil/MatchHistory";
 import { fmtDate, Row } from "../components/profil/DataView";
 
-// Public profile page — read-only view of another user's account (avatar,
-// username, member since, match history). No email, no editing.
+
 export function UserProfilePage(): JSX.Element {
   const { username } = useParams<{ username: string }>();
   const { accessToken } = useAuth();

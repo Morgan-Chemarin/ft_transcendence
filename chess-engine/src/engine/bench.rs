@@ -20,7 +20,6 @@ mod bench_tests {
         ),
     ];
 
-    // "1234567" -> "1 234 567", so large counts don't have to be counted digit by digit.
     fn fmt_num(n: u64) -> String {
         let s = n.to_string();
         let mut out = String::with_capacity(s.len() + s.len() / 3);
@@ -33,8 +32,6 @@ mod bench_tests {
         out.chars().rev().collect()
     }
 
-    // Same, but rounds to millions past 1_000_000 (e.g. "2.4M") — used for the
-    // normal/q breakdown so it stays compact next to the precise total.
     fn fmt_compact(n: u64) -> String {
         if n >= 1_000_000 {
             format!("{:.1}M", n as f64 / 1_000_000.0)
@@ -43,9 +40,6 @@ mod bench_tests {
         }
     }
 
-    // Ignored so a plain `cargo test` stays fast — this one is slow, especially in the
-    // unoptimized debug profile. Run via `make bot-bench` (adds --ignored).
-    // Reads BENCH_MAX_DEPTH from env (default 12).
     #[test]
     #[ignore]
     fn bench_find_best_move() {
@@ -115,12 +109,8 @@ mod bench_tests {
         }
     }
 
-    // Known-correct node counts from the start position (chessprogramming.org/Perft_Results).
-    // Depth 5 = 4 865 609 nodes — prend ~1s en release. Au-delà de la table, pas de vérification.
     const PERFT_REFERENCE: [u64; 6] = [20, 400, 8902, 197281, 4865609, 119060324];
 
-    // Ignored so a plain `cargo test` stays fast. Run via `make bot-bench` (adds --ignored).
-    // Reads BENCH_PERFT_DEPTH from env (default 5).
     #[test]
     #[ignore]
     fn bench_perft() {

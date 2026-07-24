@@ -1,5 +1,3 @@
-// PST : rank 8 first (index 0) / rank 1 last (index 56).
-// White → (7-row)*8+col  |  Black → row*8+col
 #[rustfmt::skip]
 pub const PAWN_PST: [i32; 64] = [
      0,  0,  0,  0,  0,  0,  0,  0,

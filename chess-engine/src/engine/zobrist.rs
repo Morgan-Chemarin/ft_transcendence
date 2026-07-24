@@ -11,22 +11,10 @@ pub struct ZobristTable {
     pub en_passant: [u64; 8],
 }
 
-//generate() will return a struct containing 768 random values
-// at call of generate(), we compose the hash of the first board : en empty board, where for each square we XOR "in" all pieces on their starting position
-// This allows us to calculate new hashs very efficiently : instead of recalculating a new hash for each new board, we XOR in and XOR out the differences between them
-// Since each turn is a piece moving and optionaly a piece captured, we can incrementaly deduce the hash of the new board following these steps :
-//  XOR the moving piece from its origin : since it was hashed for our previous board, it's a double XOR, so the new hash match a board where this cell is empty,
-//  XOR the the piece at dest in case of capture (same logic as above)
-//  XOR the moving piece at dest
-//  Castles, en_passant and player on trait must be hashed too
-//Doing so, we have the exact same resulted hash for the new board, but with way fewer operations than generating a hash from scratch
 impl ZobristTable {
     fn generate() -> Self {
-        //That's our seed
         let mut state: u64 = 0x9E3779B97F4A7C15;
 
-        //next is a closure, capturing state as &mut, we use it as a manual iterator
-        // using state as seed, we will have a new seeded u64 at each call of next();
         let mut next = || lcg_rand(&mut state);
 
         let mut pieces = [[0; 64]; 12];
@@ -52,10 +40,8 @@ impl ZobristTable {
     }
 }
 
-// our table MUST be init once, and accessible anytime : a const with Onelock to read it as quick as any variable (Mutex would imply a read lock)
 static ZOBRIST: OnceLock<ZobristTable> = OnceLock::new();
 
-//&'static : the table will live for the all program duration
 pub fn zobrist() -> &'static ZobristTable {
     ZOBRIST.get_or_init(ZobristTable::generate)
 }

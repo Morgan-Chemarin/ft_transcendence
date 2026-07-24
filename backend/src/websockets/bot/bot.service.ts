@@ -7,12 +7,6 @@ export class BotService {
 
 	constructor(private prisma: PrismaService) {}
 
-	/*
-		TEMPORARY bot game: same shape as a real game, but both sides are the same
-		user (there is no bot account). It is deleted with deleteBotGame when the
-		game ends or the player leaves. The clock is set huge so playMove's timeout
-		logic never fires (bot games are untimed).
-	*/
 	async createBotGame(userId: number) {
 		const BOT_CLOCK_MS = 86_400_000; // 1 day, effectively untimed
 		const game = await this.prisma.game.create({
@@ -34,7 +28,6 @@ export class BotService {
 		return game;
 	}
 
-	// A bot game is identified by both sides being the same user.
 	async deleteBotGame(gameId: number, userId: number) {
 		const game = await this.prisma.game.findUnique({
 			where: { id: gameId },
@@ -50,7 +43,6 @@ export class BotService {
 		return true;
 	}
 
-	// Cleanup for orphaned bot games (e.g. the player closed the tab / reloaded).
 	async deleteUserBotGames(userId: number) {
 		const result = await this.prisma.game.deleteMany({
 			where: { whiteId: userId, blackId: userId },

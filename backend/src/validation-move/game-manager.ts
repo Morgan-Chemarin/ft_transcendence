@@ -3,11 +3,6 @@ import { moveToUCI, gameSateToFen } from './utils';
 import { isValidMove, isSquareAttacked } from './validation';
 import { executeMove } from './execute';
 
-/*
-	It locates the exact position of the active player's King on the current board.
-	It then determines whether that square is under threat from an opponent's piece,
-	making it possible to know if the King is in check before any move is made.
-*/
 
 function isCurrentKingInCheck(gameState: GameState): boolean {
 	let kingPos: Position | null = null;

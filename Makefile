@@ -114,7 +114,7 @@ shell-%:
 shell-dev-%:
 	$(TERM) -e "bash -c '$(COMPOSE_DEV) exec -it $* sh; exec bash'"
 
-# --- Chess bot (Rust engine, native) ------
+# --- Chess bot (Rust engine) ------
 
 BENCH_MAX_DEPTH ?= 12
 BENCH_PERFT_DEPTH ?= 5
@@ -127,6 +127,10 @@ bot-bench:
 # profile the engine and write chess-engine/flamegraph.svg
 bot-flamegraph:
 	cd chess-engine && cargo run --profile bench-native --target x86_64-unknown-linux-gnu --bin flamegraph-bench
+
+# run wasm engine and board tests
+bot-test:
+	cd chess-engine && wasm-pack test --headless --firefox --lib
 
 # --- Prisma ------
 
@@ -158,10 +162,6 @@ migrate-dev:
 # open an interactive psql session on the dev db
 db-shell:
 	$(COMPOSE_DEV) exec postgres psql -U user -d transcendence_db
-# In psql:
-# \dt             # -> tables User, Game, RefreshToken, Friendship, Message, Block
-# \dT             # -> enum type "GameStatus"
-# \q              # quit
 
 # full reset of the dev db (drop + remigrate via Prisma): data lost
 db-reset:

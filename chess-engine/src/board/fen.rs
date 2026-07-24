@@ -38,7 +38,6 @@ impl Board {
 
         let mut parts = fen.split(' ');
 
-        //gerer les erreurs de fen ? idem pour tous les unwrap qui suivent
         let placement = parts.next().unwrap_or("");
         let mut row: i8 = 7;
         let mut col: i8 = 0;

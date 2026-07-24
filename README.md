@@ -151,12 +151,13 @@ All five members are **Developers** on the project. So that no one was *only* a 
 | Technology | Role |
 | --- | --- |
 | **React** (+ Vite) | UI framework and build tool |
+| **react-router-dom** | Client-side routing and navigation |
 | **Tailwind CSS** | Styling solution |
 | **Babylon.js** | 3D rendering of the chessboard |
 | **Socket.IO client** | Real-time communication with the backend |
 | **Web Worker + WASM** | Runs the Rust chess engine off the main thread |
 
-We chose **React** for its component model and rich ecosystem, paired with **Vite** for a fast dev server and build. **Tailwind CSS** gives us a consistent, utility-first styling system without maintaining large custom stylesheets. **Babylon.js** is a mature, well-documented 3D engine, which made it the natural choice for rendering an interactive 3D board in the browser.
+We chose **React** to build a dynamic Single Page Application (SPA), leveraging its component model and rich ecosystem, paired with **Vite** for a fast dev server and build. **Tailwind CSS** gives us a consistent, utility-first styling system without maintaining large custom stylesheets. **Babylon.js** is a mature, well-documented 3D engine, which made it the natural choice for rendering an interactive 3D board in the browser.
 
 ### Backend
 
@@ -280,7 +281,7 @@ erDiagram
 | # | Module | Type | Pts | Contributor(s) |
 | --- | --- | --- | --- | --- |
 | 1 | ORM (Prisma) | Minor | 1 | oelleaum |
-| 2 | Standard user management & authentication | Major | 2 | jmagand, oelleaum |
+| 2 | Standard user management & authentication | Major | 2 | jmagand, oelleaum, mchemari |
 | 3 | Web-based game | Major | 2 | Whole team |
 | 4 | Real-time features (WebSockets) | Major | 2 | pibreiss, jmagand |
 | 5 | User interaction (chat, profile, friends) | Major | 2 | mchemari, jmagand |
@@ -289,13 +290,14 @@ erDiagram
 | 8 | 3D graphics (Babylon.js) | Major | 2 | mvachon |
 | 9 | AI opponent | Major | 2 | oelleaum |
 | 10 | Remote authentication (OAuth 2.0) | Minor | 1 | mvachon |
-| 11 | Frontend framework | Minor | 1 | mchemari |
-| 12 | Backend framework | Minor | 1 | jmagand |
-| | **Subtotal** | | **19** | |
+| 11 | A complete notification system | Minor | 1 | mchemari, jmagand |
+| 12 | Frontend framework | Minor | 1 | mchemari |
+| 13 | Backend framework | Minor | 1 | jmagand |
+| | **Subtotal** | | **20** | |
 
 1. **ORM (Prisma)** — All database access goes through Prisma, giving us type-safe queries and schema-driven migrations. *Implemented by oelleaum.*
 
-2. **Standard user management & authentication** — Sign-up and login with email/password (hashed and salted with bcrypt) and email verification, editable profiles, avatar upload with a default avatar, a friends system with online status, and per-user profile pages. *Implemented by jmagand and oelleaum.*
+2. **Standard user management & authentication** — Sign-up and login with email/password (hashed and salted with bcrypt) and email verification, editable profiles, avatar upload with a default avatar, a friends system with online status, and per-user profile pages. *Implemented by jmagand, oelleaum and mchemari.*
 
 3. **Web-based game** — The core of the project: a complete, playable game of chess with full rules, legal-move validation, check/checkmate/draw detection and win/loss conditions. Move legality is enforced by the Rust/WASM engine on the client and validated by the backend. *Implemented by the whole team.*
 
@@ -313,9 +315,11 @@ erDiagram
 
 10. **Remote authentication (OAuth 2.0)** — Sign-in with Google via OAuth 2.0 (Passport strategy). *Implemented by mvachon.*
 
-11. **Frontend framework** — The frontend is built with React (a framework in the sense of this subject). *Implemented by mchemari.*
+11. **Notification system** — A complete notification system for all creation, update, and deletion actions. It utilizes a custom showToast utility to display pop-up notifications. *Implemented by jmagand and mchemari.*
 
-12. **Backend framework** — The backend is built with NestJS. *Implemented by jmagand.*
+12. **Frontend framework** — The frontend is built as a dynamic Single Page Application (SPA) using React (qualifying as a framework for this project). It leverages a modular, component-based architecture to manage UI states - with react-router-dom for client-side routing and Tailwind CSS for responsive design. *Implemented by mchemari.*
+
+13. **Backend framework** — The backend is built with NestJS. *Implemented by jmagand.*
 
 > **Module dependencies.** All gaming modules (AI opponent, remote players) and the 3D module build on the web-based game, and the advanced chat features build on the basic chat from the user-interaction module — all dependencies are satisfied.
 
@@ -332,11 +336,11 @@ erDiagram
 | Direct messaging | Real-time private chat between users | mchemari, jmagand |
 | Block users | Block/unblock and access profiles from the chat | mchemari, jmagand |
 | 3D chessboard | Interactive 3D board and pieces with animated moves | mvachon |
-| Chess rules & validation | Legal-move generation, check/checkmate/draw detection | Whole team |
-| Game clocks | Per-player timers with time-out handling | pibreiss, jmagand |
+| Chess rules & validation | Legal-move generation, check/checkmate/draw detection | pibreiss |
+| Game clocks | Per-player timers with time-out handling | pibreiss |
 | Play vs AI | Local game against the Rust/WASM Minimax engine | oelleaum |
 | Play vs remote player | Online real-time game with matchmaking and reconnection | pibreiss, jmagand |
-| Presence & matchmaking | Online status and queue (available / in queue / in game) | pibreiss, jmagand |
+| Presence | Online status | pibreiss, jmagand |
 | Game history | Board and move history stored per game (FEN / UCI) | Whole team |
 | Game replay | Replay a finished game move by move | pibreiss |
 | Move hint | On-demand best-move suggestion from the engine | oelleaum |
@@ -357,21 +361,19 @@ On the engineering side, he designed and implemented the **Minimax AI engine** (
 - **Product ownership.** Estimating the effort of each module to balance the team's workload, spotting overlaps between modules, and coordinating with the PM to clear blockers and keep everyone moving smoothly — including prioritising, and sometimes dropping or reworking, features and modules.
 
 ### jmagand — Project Manager / Scrum Master
-Coordinated the team and the planning.
 
-Built the **NestJS backend** foundations, the **authentication** system (JWT, sessions), and contributed to the **WebSocket** layer, **user interaction** (invite, chat, friends) and **advanced chat**, and finally, **real-time WebSocket**.
+As **Project Manager / Scrum Master**, jmagand coordinated the team's organisation, planning and delivery process throughout the project. He facilitated communication between modules, tracked progress and dependencies, and ensured that development remained aligned with project objectives and deadlines. He helped the team maintain momentum while balancing feature delivery with overall stability.
+
+On the engineering side, he built the foundations of the **NestJS backend**, including the project's architecture and core services. He implemented the **authentication system** (JWT access tokens, refresh sessions and security flows), contributed to the **WebSocket infrastructure**, and developed much of the **social layer**, including user interactions (friends, invitations, chat) and the **advanced chat system**. He also helped shape the real-time communication architecture used across the application.
 
 **Challenges:**
-- **Agile coordination and API contract management**. As PM/Scrum Master, he defined API contracts early to unblock frontend development, managed the team's velocity, and resolved cross-module dependencies. He had to constantly balance shipping advanced features (like the advanced chat system) with the necessity of maintaining a stable, bug-free core backend, ensuring the team moved smoothly toward the final release.
 
-- **Designing secure, frictionless authentication**. Implementing JWT access tokens paired with HttpOnly refresh cookies to mitigate XSS and CSRF risks while maintaining smooth user sessions.
-He set up refresh token rotation and database revocation to handle device logouts securely, balancing strict security constraints with a seamless login flow.
+* **Coordinating development across multiple modules.** As Project Manager and Scrum Master, he had to manage dependencies between frontend, backend, gameplay and infrastructure workstreams while keeping development moving forward. Defining API contracts early allowed frontend and backend development to progress in parallel, reducing blockers and helping the team maintain a consistent delivery pace throughout the project.
+* **Designing a secure authentication architecture.** Building the authentication system required balancing security best practices with usability. He implemented JWT access tokens alongside HttpOnly refresh cookies, refresh-token rotation and database-backed revocation mechanisms while preserving a seamless user experience across reconnects and multiple devices.
+* **Managing complex real-time social interactions.** Features such as friendships, game invitations, blocking and chat introduced numerous edge cases and race conditions. He designed the event flows so actions such as cancelling invitations, blocking users or removing friends remained consistent across all connected clients, ensuring that every participant observed the same state in real time.
+* **Bridging REST APIs and WebSockets.** Maintaining a coherent experience between traditional HTTP endpoints and real-time communication channels required careful architectural decisions. He coordinated the interaction between REST services and WebSocket gateways so that presence information, invitations, chat messages and read receipts remained synchronized, even through disconnects, reconnects and page refreshes.
+* **Balancing feature scope and project stability.** Throughout the project, he continuously evaluated priorities between delivering advanced features and preserving a reliable backend foundation. This involved monitoring team velocity, identifying risks early, re-prioritising work when necessary, and ensuring that the final release remained both feature-rich and stable.
 
-- **Orchestrating complex user interactions**. Building the social ecosystem (friends, invites, chat, blocking) meant handling race conditions—such as mutual invites, cancelling pending games, or deleting a friend mid-conversation—and synchronizing state across multiple clients.
-He structured the events so that actions like blocking a user instantly and cleanly reflected across all active tabs and devices.
-
-- **Bridging REST and WebSockets seamlessly**. Managing the real-time social layer (presence, chat, game invitations) required careful coordination between the HTTP API and the WebSocket gateways.
-He ensured that states like pending invites, online status, and message read receipts survived disconnects and reconnects, creating a unified experience without coupling the backend services too tightly.
 
 ### mvachon — Technical Lead / Architect
 As **Technical Lead / Architect**, mvachon drove the technical architecture and stack decisions and safeguarded code quality, acting — alongside the Product Owner — as a support point the team could turn to on technical questions.
@@ -399,12 +401,12 @@ Challenges:
 - **Keeping the social layer readable as it grew.** Chat and friends state, **REST calls**, **WebSocket listeners**, local UI state, all ended up interleaved inside ChatSection/FriendSection, and each new feature (typing indicators, read receipts, blocking) added another branch. I extracted the logic into `useChat`/`useFriend` hooks, separating socket/API plumbing from the JSX so new features could land without re-reading the whole component.
 
 ### pibreiss — Developer (QA)
-As **QA**, I focused on testing and the overall quality of the deliverables alongside the engineering work.
+As **QA**, pibreiss focused on testing and the overall quality of the deliverables alongside the engineering work.
 
 Implemented the **remote-players** module and contributed to the **real-time WebSocket** layer, matchmaking, move synchronisation, latency and reconnection handling. Also built the **game clocks**, the **game replay** feature, and the backend's **move validation**, the authoritative, in-house chess rules engine that checks every move, including the bot's, before it is ever applied.
 
 **Challenges:**
-- **Distinguishing a real disconnection from a network blip.** The grace period logic had to avoid abandoning a game on a brief hiccup (page refresh, wifi drop) while still reliably detecting a genuine abandon. I tuned the reconnection window and the disconnect/reconnect event flow so a player only loses the game after the grace period truly expires, not on every dropped socket.
-- **Rendering a replay without a live game.** The replay page reused the same Babylon scene as the live board, but `useChessGame` was built around an active socket-driven game (live moves, timers, a connected opponent), not a static move history. Reusing it as-is for replay caused conflicts at mount. I had to adapt the flow so the 3D scene could initialise and step through a stored FEN/UCI history without depending on the live-game socket wiring.
-- **Getting the special chess rules right.** Castling, en passant and promotion each break the general "piece moves along a path" model the rest of the validator relies on: castling depends on the king and rook never having moved and the squares between them being safe, en passant only applies for one move right after the opponent's two-square pawn push, and promotion needs its own follow-up choice from the player. I implemented each as an explicit exception on top of the base move validation, tested with dedicated cases in `validation.spec.ts`.
-- **Keeping game state consistent across every move.** `game-manager.ts` has to track the live board, the FEN/UCI history and whose turn it is on every single move, human or bot, without drifting from what's persisted in the `Game` row. I kept that in-memory state as the single point of truth for a move's legality, so the validator never re-derives it from Prisma mid-check and never disagrees with what ends up saved.
+- **Distinguishing a real disconnection from a network blip.** The grace period logic had to avoid abandoning a game on a brief hiccup (page refresh, wifi drop) while still reliably detecting a genuine abandon. He tuned the reconnection window and the disconnect/reconnect event flow so a player only loses the game after the grace period truly expires, not on every dropped socket.
+- **Rendering a replay without a live game.** The replay page reused the same Babylon scene as the live board, but `useChessGame` was built around an active socket-driven game (live moves, timers, a connected opponent), not a static move history. Reusing it as-is for replay caused conflicts at mount. He had to adapt the flow so the 3D scene could initialise and step through a stored FEN/UCI history without depending on the live-game socket wiring.
+- **Getting the special chess rules right.** Castling, en passant and promotion each break the general "piece moves along a path" model the rest of the validator relies on: castling depends on the king and rook never having moved and the squares between them being safe, en passant only applies for one move right after the opponent's two-square pawn push, and promotion needs its own follow-up choice from the player. He implemented each as an explicit exception on top of the base move validation, tested with dedicated cases in `validation.spec.ts`.
+- **Keeping game state consistent across every move.** `game-manager.ts` has to track the live board, the FEN/UCI history and whose turn it is on every single move, human or bot, without drifting from what's persisted in the `Game` row. He kept that in-memory state as the single point of truth for a move's legality, so the validator never re-derives it from Prisma mid-check and never disagrees with what ends up saved.
