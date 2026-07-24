@@ -118,15 +118,19 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired verification token.');
     }
 
-    // Prisma's 'update' returns the updated record.
-    await this.prisma.user.update({
-      where: { id: tokenRecord.userId },
-      data: { emailVerified: true },
-    });
+    await this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.verificationToken.deleteMany({
+        where: { id: tokenRecord.id },
+      });
 
-    // Delete the used token so it can't be reused.
-    await this.prisma.verificationToken.delete({
-      where: { id: tokenRecord.id },
+      if (deleted.count === 0) {
+        throw new BadRequestException('Invalid or expired verification token.');
+      }
+
+      await tx.user.update({
+        where: { id: tokenRecord.userId },
+        data: { emailVerified: true },
+      });
     });
 
     this.logger.log(

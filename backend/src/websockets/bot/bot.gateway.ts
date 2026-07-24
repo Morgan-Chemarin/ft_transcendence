@@ -1,26 +1,20 @@
 import {
-	WebSocketGateway,
-	SubscribeMessage,
-	ConnectedSocket,
-	MessageBody,
+  WebSocketGateway,
+  SubscribeMessage,
+  ConnectedSocket,
+  MessageBody,
 } from '@nestjs/websockets';
 import { Logger } from '@nestjs/common';
 import { Socket } from 'socket.io';
 import { BotService } from './bot.service';
 
-@WebSocketGateway({
-  cors: {
-    origin: process.env.CORS_ORIGIN?.split(',') ?? [
-      'http://localhost:5173',
-      'https://localhost:8443',
-    ],
-    credentials: true,
-  },
-})
+@WebSocketGateway()
 export class BotGateway {
-	private readonly logger = new Logger(BotGateway.name);
+  private readonly logger = new Logger(BotGateway.name);
 
-	constructor(private botService: BotService) {}
+  constructor(
+    private botService: BotService
+  ) {}
 
 	@SubscribeMessage('game.create')
 	async handleCreateBotGame(@ConnectedSocket() client: Socket) {

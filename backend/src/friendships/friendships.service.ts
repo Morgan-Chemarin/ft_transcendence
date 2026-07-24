@@ -91,19 +91,25 @@ export class FriendshipsService {
       );
     }
 
-    const updated = await this.prisma.friendship.update({
-      where: { id: friendship.id },
+    const updated = await this.prisma.friendship.updateMany({
+      where: { id: friendship.id, status: 'pending' },
       data: {
         status: 'accepted',
       },
     });
 
+    if (updated.count === 0) {
+      throw new NotFoundException(
+        'No pending friend request found from this user',
+      );
+    }
+
     this.friendshipGateway.emitRequestAccepted(requesterId, {
-      friendshipId: updated.id,
+      friendshipId: friendship.id,
       acceptedBy: userId,
     });
 
-    return updated;
+    return { ...friendship, status: 'accepted' };
   }
 
   async rejectFriendRequest(userId: number, requesterId: number) {
@@ -127,11 +133,18 @@ export class FriendshipsService {
 
     const friendshipId = friendship.id;
 
-    await this.prisma.friendship.delete({
+    const deleted = await this.prisma.friendship.deleteMany({
       where: {
-        id: friendship.id,
+        id: friendshipId,
+        status: 'pending',
       },
     });
+
+    if (deleted.count === 0) {
+      throw new NotFoundException(
+        'No pending friend request found from this user',
+      );
+    }
 
     this.friendshipGateway.emitRequestRejected(requesterId, {
       friendshipId,
@@ -162,23 +175,24 @@ export class FriendshipsService {
       throw new NotFoundException('No relationship found with this user');
     }
 
-    const pendingGame = await this.invitationService.getPendingGameByUsers(userId, friendId);
-    if (pendingGame) {
-      await this.invitationService.cancelMatch(pendingGame.id);
-      this.logger.log(`[Friendships] Pending game ${pendingGame.id} cancelled due to friend removal.`);
-    }
+    const pendingGame = await this.invitationService.getPendingGameByUsers(
+      userId,
+      friendId,
+    );
 
-    await this.prisma.friendship.delete({
-      where: { id: friendship.id },
+    await this.prisma.$transaction(async (tx) => {
+      if (pendingGame) {
+        await this.invitationService.cancelMatch(pendingGame.id, tx);
+        this.logger.log(
+          `[Friendships] Pending game ${pendingGame.id} cancelled due to friend removal.`,
+        );
+      }
+
+      await tx.friendship.delete({
+        where: { id: friendship.id },
+      });
     });
 
-    this.friendshipGateway.emitFriendRemoved(
-      friendId,
-      {
-        removedBy:userId
-      }
-    );
-    
     this.friendshipGateway.emitFriendRemoved(friendId, { removedBy: userId });
     this.friendshipGateway.emitFriendRemoved(userId, { removedBy: friendId });
 

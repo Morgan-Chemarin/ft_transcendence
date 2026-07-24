@@ -12,15 +12,7 @@ import { InvitationService } from './invitation.service';
 import { UtilsService } from '../utils/utils.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 
-@WebSocketGateway({
-  cors: {
-    origin: process.env.CORS_ORIGIN?.split(',') ?? [
-      'http://localhost:5173',
-      'https://localhost:8443',
-    ],
-    credentials: true,
-  },
-})
+@WebSocketGateway()
 export class InvitationGateway {
   @WebSocketServer()
   server: Server;

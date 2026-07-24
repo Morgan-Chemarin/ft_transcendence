@@ -13,15 +13,7 @@ import { BotService } from '../bot/bot.service';
 // @WebSocketGateway() is like a @Controller.
 // CORS origin is driven by CORS_ORIGIN (comma-separated). In prod everything is
 // same-origin behind nginx (https://...); in dev it is the Vite server (:5173).
-@WebSocketGateway({
-  cors: {
-    origin: process.env.CORS_ORIGIN?.split(',') ?? [
-      'http://localhost:5173',
-      'https://localhost:8443',
-    ],
-    credentials: true,
-  },
-})
+@WebSocketGateway()
 export class ConnectionGateway
   implements OnGatewayConnection, OnGatewayDisconnect
 {
