@@ -23,7 +23,7 @@ export function AddFriendForm({
   return (
     <div className="bg-tavern-black/30 p-4">
 
-      {/* query pour rechercher par username */}
+      {/* query to search by username */}
       <form onSubmit={onSearchUsersByUsername} className="flex gap-2">
         <input
           type="text"
@@ -42,7 +42,7 @@ export function AddFriendForm({
         </button>
       </form>
 
-      {/* resultats */}
+      {/* results */}
       {searchResults.length > 0 && (
         <div className="mt-3 flex flex-col gap-2 border-t border-tavern-divider/40 pt-3">
           <p className="text-xs font-semibold text-tavern-gold-light">Results :</p>

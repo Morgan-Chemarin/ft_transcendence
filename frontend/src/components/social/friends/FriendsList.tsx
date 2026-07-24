@@ -40,7 +40,7 @@ export function FriendsList({
                 </span>
               </Link>
 
-              {/* ouvrir chat */}
+              {/* open chat */}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -55,7 +55,7 @@ export function FriendsList({
                   Chat
                 </button>
 
-                {/* supprimer ami */}
+                {/* remove friend */}
                 <button
                   type="button"
                   disabled={loading}
