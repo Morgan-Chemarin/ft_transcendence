@@ -1,9 +1,9 @@
-import { LegalLayout, H2, P, UL, Strong, Code } from "./LegalLayout";
+import { LegalLayout, H2, P, UL, Strong, Code, Mail } from "./LegalLayout";
 
 // Mirror of docs/legal/privacy-policy.md (the canonical source).
 export function PrivacyPage(): JSX.Element {
   return (
-    <LegalLayout title="Privacy Policy" updated="16 July 2026">
+    <LegalLayout title="Privacy Policy" updated="25 July 2026">
       <P>
         Blindspot is an online chess game built by the <Strong>Beyond the Board</Strong> team as a
         student project at 42. This page explains what personal data we hold about you, why we have
@@ -25,8 +25,8 @@ export function PrivacyPage(): JSX.Element {
         <li>a username — you choose it (letters, numbers, <Code>_</Code> and <Code>-</Code> only)</li>
         <li>an email address</li>
         <li>
-          a password. We never store this in plain text. It's hashed with bcrypt before it ever
-          reaches the database, so even we can't read it back.
+          a password. We never store this in plain text. It's scrambled before it ever reaches the
+          database, so even we can't read it back.
         </li>
       </UL>
       <P>
@@ -47,9 +47,9 @@ export function PrivacyPage(): JSX.Element {
       </P>
       <UL>
         <li>
-          sign-in tokens. A short-lived access token lives in your browser; a longer-lived refresh
-          token is kept as a cookie (HttpOnly, so scripts can't read it) and, on our side, only as a
-          hash.
+          sign-in tokens. A short-lived one lives in your browser while you're using the app; a
+          longer-lived one is kept in a cookie that page scripts can't read, and on our side we only
+          keep a scrambled copy of it.
         </li>
         <li>the date you signed up.</li>
       </UL>
@@ -60,9 +60,14 @@ export function PrivacyPage(): JSX.Element {
 
       <H2>A word about games against the computer</H2>
       <P>
-        When you play the AI, everything runs in your browser — the bot is compiled to WebAssembly
-        and plays locally. The server never sees those games. Nothing about a practice game against
-        the AI is sent to us or stored anywhere.
+        The bot itself runs in your browser: the engine that picks its moves is compiled to
+        WebAssembly and thinks locally, so nothing you do against it is analysed on our side.
+      </P>
+      <P>
+        The game around it is still refereed by the server, exactly like a game against a human — it
+        checks that every move is legal and keeps the position while you play. That practice game is
+        stored temporarily, and it is deleted as soon as the game ends or you leave it. It never
+        appears in your game history.
       </P>
 
       <H2>Why we use your data</H2>
@@ -78,9 +83,9 @@ export function PrivacyPage(): JSX.Element {
       <H2>Cookies</H2>
       <P>
         We use exactly one cookie: <Code>refreshToken</Code>. It's what keeps you logged in between
-        visits. It's marked HttpOnly and SameSite=strict — in plain terms, other sites can't use it
-        and page scripts can't read it. Your access token itself is kept only in memory in the app
-        — never written to disk — and is re-issued from the refresh cookie whenever the page reloads.
+        visits. Other sites can't make use of it, and the page's own scripts can't read it. The token
+        the app actually signs your requests with is kept only in memory — never written to disk —
+        and is re-issued from that cookie whenever the page reloads.
       </P>
       <P>No third-party cookies, no ad cookies.</P>
 
@@ -102,8 +107,9 @@ export function PrivacyPage(): JSX.Element {
 
       <H2>How long we keep it</H2>
       <P>
-        Account data stays for as long as your account exists. Expired sign-in tokens are rotated out
-        and dropped automatically as you use the app.
+        Account data stays for as long as your account exists. Practice games against the bot are
+        deleted as soon as they're over. Expired sign-in tokens are rotated out and dropped
+        automatically as you use the app.
       </P>
 
       <H2>Your rights</H2>
@@ -116,28 +122,23 @@ export function PrivacyPage(): JSX.Element {
         <li>
           <Strong>Correct it.</Strong> Edit your username or email from your profile at any time.
         </li>
+        <li>
+          <Strong>Have it erased.</Strong> Write to us at <Mail /> and we'll delete your account and
+          the data attached to it.
+        </li>
       </UL>
-      <P>
-        If you're in the EU, you can also complain to a data protection authority. In France that's
-        the CNIL.
-      </P>
 
       <H2>Keeping it safe</H2>
       <P>
-        Passwords are hashed with bcrypt. Refresh tokens are hashed too, so even a database leak
-        wouldn't hand anyone a working session. In production, all traffic goes over HTTPS.
-      </P>
-
-      <H2>Changes to this policy</H2>
-      <P>
-        This is a living document and it'll change as the project grows. When we change something that
-        matters, we'll update the date at the top.
+        Passwords are hashed with bcrypt, and sign-in tokens are hashed too, so even a database leak
+        wouldn't hand anyone a working session. The refresh cookie is set HttpOnly and
+        SameSite=strict. In production, all traffic goes over HTTPS.
       </P>
 
       <H2>Contact</H2>
       <P>
-        Questions about your data go to the Beyond the Board team — this is a 42 student project, not
-        a company.
+        Questions about your data go to the Beyond the Board team, at <Mail /> — this is a 42 student
+        project, not a company.
       </P>
     </LegalLayout>
   );

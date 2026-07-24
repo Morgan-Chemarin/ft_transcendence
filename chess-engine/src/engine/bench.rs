@@ -56,9 +56,6 @@ mod bench_tests {
                 "depth", "ms", "nodes total (normal/q)", "nps", "EBF", "cut%"
             );
 
-            // One SearchContext for the whole position: TT/killers/history stay warm
-            // across depths, matching the real iterative deepening in begin_iter/step_iter
-            // instead of re-searching cold at every depth.
             let mut ctx = SearchContext::new();
             let history = HashMap::new();
             let mut prev_nodes: u64 = 0;

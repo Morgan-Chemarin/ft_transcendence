@@ -21,7 +21,11 @@ const wasmReady = init({ module_or_path: wasmUrl }).then(() => {
 const DEBUG = import.meta.env.DEV;
 const stamp = () => {
   const d = new Date();
-  return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
+  return (
+    d.toTimeString().slice(0, 8) +
+    "." +
+    String(d.getMilliseconds()).padStart(3, "0")
+  );
 };
 const dlog = (...a: unknown[]) => {
   if (DEBUG) console.log("%c[worker]", "color:#8b5cf6", stamp(), ...a);
@@ -60,7 +64,9 @@ async function runHint(
     };
     r.free();
     last = msg.depth;
-    dlog(`hint   d${msg.depth} ${msg.move} score=${msg.score}${msg.done ? " ✔ final" : ""}`);
+    dlog(
+      `hint   d${msg.depth} ${msg.move} score=${msg.score}${msg.done ? " ✔ final" : ""}`,
+    );
     self.postMessage(msg);
     if (msg.done) return;
     await yieldToEventLoop();
@@ -68,7 +74,6 @@ async function runHint(
 }
 
 self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
-  // First message may arrive before WASM finishes loading — await if needed.
   if (!engine) await wasmReady;
   const data = e.data;
 
@@ -84,7 +89,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
       return;
 
     case "move": {
-      hintGen++; // cancel any background hint before searching the bot's move
+      hintGen++;
       const sampled = data.temperature > 0;
       dlog(
         `move ▶ start depth≤${data.maxDepth} budget=${data.budgetMs === 0 ? "default(10s)" : data.budgetMs + "ms"} temp=${data.temperature}`,
@@ -97,7 +102,11 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
         data.seed,
       );
       dlog(`move ✔ ${move}${sampled ? " (sampled)" : ""}`);
-      self.postMessage({ type: "move", move, sampled } satisfies WorkerResponse);
+      self.postMessage({
+        type: "move",
+        move,
+        sampled,
+      } satisfies WorkerResponse);
       return;
     }
 

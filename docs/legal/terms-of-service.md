@@ -1,6 +1,6 @@
 # Terms of Service
 
-_Last updated: 16 July 2026_
+_Last updated: 25 July 2026_
 
 These are the ground rules for using Blindspot. By creating an account or playing, you're agreeing to them. If you don't agree, that's fine — just don't use the service.
 
@@ -12,7 +12,7 @@ You need to be able to enter into an agreement to use the service, and we ask fo
 
 ## Your account
 
-You pick a username and a password, and keeping that password to yourself is on you. (You can also sign in with Google, in which case Google handles the login.) Use a real email address — we use it to verify your account and to let you reset your password. If you think someone's using your account without your say-so, let us know.
+You pick a username and a password, and keeping that password to yourself is on you. (You can also sign in with Google, in which case Google handles the login.) Use a real email address — we use it to verify your account and to let you reset your password. If you think someone's using your account without your say-so, write to us at <beyondtheboard@team42.fr>.
 
 Whatever happens under your account is your responsibility.
 
@@ -23,7 +23,7 @@ It's a chess site, so here's the obvious rule: don't cheat.
 - No engines or outside help during games against other people.
 - Don't try to fake results, stats, or rankings.
 
-Worth knowing how this actually works under the hood: in games between two human players, the server is the referee. It checks every move and is the only thing that writes down the result — your browser can't just claim a win. Games against the practice bot are the exception, since they run entirely on your side and don't count toward anything, so there's nothing to cheat at there anyway.
+Worth knowing how this actually works under the hood: in games between two human players, the server is the referee. It checks every move and is the only thing that writes down the result — your browser can't just claim a win. Games against the practice bot don't count toward anything — the server still checks the moves, there's just nothing to gain by cheating there.
 
 ## Be decent
 
@@ -41,7 +41,7 @@ The service is provided "as is." It might go down, lose data, or do something un
 
 ## Suspending or closing accounts
 
-We can suspend or remove an account that breaks these rules. If you want to stop using Blindspot, simply stop signing in.
+We can suspend or remove an account that breaks these rules. If you want to stop using Blindspot, simply stop signing in — or ask us at <beyondtheboard@team42.fr> to delete your account and its data.
 
 ## Changes to these terms
 
@@ -53,4 +53,4 @@ As a project developed at 42 in France, these terms are read under French law.
 
 ## Contact
 
-Questions go to the Beyond the Board team — this is a 42 student project, not a company.
+Questions go to the Beyond the Board team, at <beyondtheboard@team42.fr> — this is a 42 student project, not a company.

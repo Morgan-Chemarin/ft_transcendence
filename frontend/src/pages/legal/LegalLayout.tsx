@@ -96,6 +96,19 @@ export function Strong({ children }: { children: React.ReactNode }): JSX.Element
   return <strong className="font-semibold text-tavern-cream">{children}</strong>;
 }
 
+export const CONTACT_EMAIL = "beyondtheboard@team42.fr";
+
+export function Mail(): JSX.Element {
+  return (
+    <a
+      href={`mailto:${CONTACT_EMAIL}`}
+      className="text-tavern-gold underline underline-offset-2 hover:text-tavern-cream"
+    >
+      {CONTACT_EMAIL}
+    </a>
+  );
+}
+
 export function Code({ children }: { children: React.ReactNode }): JSX.Element {
   return (
     <code className="rounded bg-tavern-ink/60 px-1.5 py-0.5 font-mono text-sm text-tavern-gold">
