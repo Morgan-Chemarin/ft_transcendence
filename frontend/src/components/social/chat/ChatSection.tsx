@@ -126,6 +126,7 @@ export function ChatSection({
             gameActionPending={gameActionPending}
             isTimeControlValid={isTimeControlValid}
             hasPendingIncomingInvite={!!invitationForCurrentConversation}
+            isBlocked={isBlockedByMe || amIBlocked}
             onGameButtonClick={handleGameButtonClick}
           />
 

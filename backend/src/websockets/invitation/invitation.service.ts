@@ -34,6 +34,18 @@ export class InvitationService {
     return !!existingFriendship;
   }
 
+  async areBlocked(user1Id: number, user2Id: number) {
+    const existingBlock = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: user1Id, blockedId: user2Id },
+          { blockerId: user2Id, blockedId: user1Id },
+        ],
+      },
+    });
+    return !!existingBlock;
+  }
+
   async getUsernameById(userId: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
