@@ -26,7 +26,6 @@ export function EditProfile({
       return;
     }
 
-    // Send only the fields that actually changed.
     const input: UpdateProfileInput = {};
     if (username !== current.username) input.username = username;
     if (Object.keys(input).length === 0) return;

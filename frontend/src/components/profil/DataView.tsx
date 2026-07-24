@@ -26,7 +26,7 @@ export function DataView({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = ""; // Reset so selecting the same file again re-triggers.
+    e.target.value = "";
     if (!file || !accessToken) return;
 
     if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {

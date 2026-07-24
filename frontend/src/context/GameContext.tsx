@@ -24,7 +24,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
     const recoverActiveGame = () => socket.emit("game_recover");
 
-    //  nouvelle partie active 
+    //  new active game
     const handleGameStart = (data: { gameId: number; whiteId: number }) => {
       setActiveGame({ gameId: data.gameId, whiteId: data.whiteId });
     };
@@ -33,12 +33,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setActiveGame({ gameId: data.gameId, whiteId: data.whiteId });
     };
 
-    // parti terminé
     const handleGameOver = () => setActiveGame(null);
 
-    // parti annulé
     const handleGameCancelled = () => setActiveGame(null);
-
 
     socket.on("connect", recoverActiveGame);
     socket.on("game_start", handleGameStart);

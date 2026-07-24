@@ -33,10 +33,10 @@ type SessionSnapshot = {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-/* Non-httpOnly cookie set by the backend alongside the real (httpOnly)
-   refresh token, with the same lifetime. Its presence just hints that a
-   session might exist, so we can skip a doomed /auth/refresh call (and the
-   401 it would log to the console) when it's absent. */
+// Non-httpOnly cookie set by the backend alongside the real (httpOnly)
+// refresh token, with the same lifetime. Its presence just hints that a
+// session might exist
+// 401 it would log to the console) when it's absent. 
 function hasSessionHint(): boolean {
   return document.cookie
     .split("; ")
