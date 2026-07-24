@@ -1,64 +1,64 @@
-# Plan — Test manuel register → login → échiquier
+# Plan — Manual test register → login → chessboard
 
-**Objectif :** vérifier la chaîne complète front → back → DB → back → front sur l'état actuel
-du projet : un user s'inscrit, se connecte, et arrive sur la page de l'échiquier.
+**Goal:** verify the full chain front → back → DB → back → front on the current state
+of the project: a user registers, logs in, and lands on the chessboard page.
 
-**Portée :** UI minimale, sans style, juste fonctionnelle. Pas de routing/garde réelle —
-un simple switch d'état React pilote l'enchaînement register → login → échiquier.
-L'UI propre du flow d'auth reste le module "Standard User Management" de jmagand ;
-ce qui est construit ici ne fait pas doublon, juste de quoi valider la chaîne.
-
----
-
-## État des lieux (vérifié avant le plan)
-
-- Backend (`backend/src/auth/`) : `/auth/register`, `/auth/login`, `/auth/refresh`,
-  `/auth/logout` déjà implémentés (Prisma + bcrypt + JWT access/refresh).
-  `JwtAuthGuard` est un guard global (`app.module.ts`), tout est protégé sauf les routes `@Public()`.
-- **CORS non activé** dans `backend/src/main.ts` → un `fetch` depuis `localhost:5173` vers
-  `localhost:3000` échoue tel quel. À ajouter avec `credentials: true` pour laisser passer
-  le cookie `refreshToken`.
-- Frontend (`frontend/src/App.tsx`) : aucune UI d'auth, aucun routing — l'échiquier Babylon
-  s'affiche directement, sans aucune notion de session.
-- Stack docker (`db`, `backend`, `frontend`) déjà up via `docker-compose.dev.yml`.
+**Scope:** minimal UI, unstyled, just functional. No real routing/guard —
+a simple React state switch drives the register → login → chessboard sequence.
+The proper auth-flow UI remains jmagand's "Standard User Management" module;
+what is built here does not duplicate it, just enough to validate the chain.
 
 ---
 
-## Étapes
+## Current state (checked before the plan)
 
-1. **Backend — activer CORS**
-   Dans `main.ts`, ajouter `app.enableCors({ origin: 'http://localhost:5173', credentials: true })`.
-   Sans ça, rien ne fonctionne depuis le navigateur.
-
-2. **Frontend — composant `Register`**
-   Formulaire brut (username / email / password) qui POST sur `/auth/register`,
-   affiche le message ou l'erreur renvoyée par le backend.
-
-3. **Frontend — composant `Login`**
-   Formulaire brut (email / password) qui POST sur `/auth/login` avec
-   `credentials: 'include'` (pour le cookie refresh), stocke l'`accessToken` reçu en state.
-
-4. **Frontend — extraire l'échiquier dans un composant `ChessBoard`**
-   Sortir le contenu actuel de `App.tsx` (canvas Babylon + worker) dans son propre composant.
-   Le composant racine garde un state `"register" | "login" | "chess"` qui bascule la vue :
-   register → login → chess après succès. Pas de garde de route, juste l'enchaînement visuel.
-
-5. **Vérification DB**
-   Après le register dans le navigateur, vérifier via `docker exec` + `psql` (ou Prisma Studio)
-   que la ligne `User` existe bien avec un `passwordHash` hashé (bcrypt).
-
-6. **Vérification login**
-   Vérifier dans les devtools que l'`accessToken` est reçu dans la réponse JSON et que le
-   cookie `refreshToken` (httpOnly) est bien posé, puis que la bascule vers l'échiquier se fait.
-
-7. **Script de test rejouable**
-   Compléter ce document avec la check-list "étape → action → résultat attendu" une fois
-   l'implémentation faite, pour pouvoir reproduire le test facilement (soi-même ou un teammate).
+- Backend (`backend/src/auth/`): `/auth/register`, `/auth/login`, `/auth/refresh`,
+  `/auth/logout` already implemented (Prisma + bcrypt + JWT access/refresh).
+  `JwtAuthGuard` is a global guard (`app.module.ts`), everything is protected except `@Public()` routes.
+- **CORS not enabled** in `backend/src/main.ts` → a `fetch` from `localhost:5173` to
+  `localhost:3000` fails as-is. To be added with `credentials: true` to let the
+  `refreshToken` cookie through.
+- Frontend (`frontend/src/App.tsx`): no auth UI, no routing — the Babylon chessboard
+  is displayed directly, with no notion of a session.
+- Docker stack (`db`, `backend`, `frontend`) already up via `docker-compose.dev.yml`.
 
 ---
 
-## Hors scope
+## Steps
 
-- Test automatisé (Playwright/Cypress) — uniquement du clic manuel dans le navigateur ici.
-- Routing réel / garde de route protégée — juste un switch d'état React.
-- Design/UX du flow d'auth — appartient au module "Standard User Management" (jmagand).
+1. **Backend — enable CORS**
+   In `main.ts`, add `app.enableCors({ origin: 'http://localhost:5173', credentials: true })`.
+   Without this, nothing works from the browser.
+
+2. **Frontend — `Register` component**
+   Bare form (username / email / password) that POSTs to `/auth/register`,
+   displays the message or the error returned by the backend.
+
+3. **Frontend — `Login` component**
+   Bare form (email / password) that POSTs to `/auth/login` with
+   `credentials: 'include'` (for the refresh cookie), stores the received `accessToken` in state.
+
+4. **Frontend — extract the chessboard into a `ChessBoard` component**
+   Move the current content of `App.tsx` (Babylon canvas + worker) into its own component.
+   The root component keeps a `"register" | "login" | "chess"` state that toggles the view:
+   register → login → chess after success. No route guard, just the visual sequence.
+
+5. **DB verification**
+   After registering in the browser, verify via `docker exec` + `psql` (or Prisma Studio)
+   that the `User` row actually exists with a hashed `passwordHash` (bcrypt).
+
+6. **Login verification**
+   Verify in the devtools that the `accessToken` is received in the JSON response and that the
+   `refreshToken` cookie (httpOnly) is properly set, then that the switch to the chessboard happens.
+
+7. **Replayable test script**
+   Complete this document with the "step → action → expected result" checklist once
+   the implementation is done, to be able to reproduce the test easily (yourself or a teammate).
+
+---
+
+## Out of scope
+
+- Automated test (Playwright/Cypress) — only manual clicking in the browser here.
+- Real routing / protected route guard — just a React state switch.
+- Design/UX of the auth flow — belongs to the "Standard User Management" module (jmagand).

@@ -1,28 +1,28 @@
-# Qu'est ce que TypeScript ?
+# What is TypeScript?
 
-TypeScript est un langage de programmation développé par Microsoft. Il s'agit d'une surcouche de JavaScript. Il permet d'ajouter des types aux variables et fonctions. Cela aide a détecter les erreurs avant d'exécuter le code
+TypeScript is a programming language developed by Microsoft. It is a superset of JavaScript. It lets you add types to variables and functions. This helps catch errors before running the code.
 
-# Points forts et points faibles
+# Strengths and weaknesses
 
-#### - Points forts :
+#### - Strengths:
 
-- typage statique, contrairement au JavaScript, en TypeScript on declare explicitement le type des variables, des parametres et du retour des fonctions.
+- Static typing: unlike JavaScript, in TypeScript you explicitly declare the type of variables, parameters, and function return values.
 
-- Les browser ne comprennent pas le TypeScript. Le code passe par une etape de compilation qui verifie qu'il y a aucune erreur, puis le traduit en JavaScript.
+- Browsers don't understand TypeScript. The code goes through a compilation step that verifies there are no errors, then translates it into JavaScript.
 
-- les modificateurs d’accès et l’interface de TypeScript peuvent être un avantage supplémentaire dans la communication des API.
-
-
-#### - Points faibles :
-
-- Plus compliquer a prendre en mains par rapport a JavaScript.
-
-- Nécessite une étape de compilation supplémentaire.
+- TypeScript's access modifiers and interfaces can be an additional advantage when communicating APIs.
 
 
-# Syntaxe de base
+#### - Weaknesses:
 
-#### - Les types :
+- Harder to pick up compared to JavaScript.
+
+- Requires an extra compilation step.
+
+
+# Basic syntax
+
+#### - Types:
 
 ```typescript
 let var1: number = 42;
@@ -30,13 +30,13 @@ let var2: string = "forty two"
 let var3: boolean = true;
 ```
 
-On peut aussi ecrire ```let var1 = 42;```.
+You can also write ```let var1 = 42;```.
 
-L'utilisation de any doit être strictement évitée, car elle annule tous les avantages de sécurité du TypeScript
+The use of `any` must be strictly avoided, as it cancels out all of TypeScript's safety benefits.
 
-#### - Les interfaces :
+#### - Interfaces:
 
-Les interfaces en TypeScript sont un moyen puissant de définir des contrats au sein du code ainsi que de définir des formes personnalisées pour des types de données complexes. Elles permettent de définir la structure spécifique qu'un objet doit suivre.
+Interfaces in TypeScript are a powerful way to define contracts within the code, as well as to define custom shapes for complex data types. They let you define the specific structure that an object must follow.
 
 ```typescript
 interface Player {
@@ -52,9 +52,9 @@ const user1: Player = {
 };
 ```
 
-#### - Les Union Types :
+#### - Union Types:
 
-C'est la possibilité pour une variable d'accepter plusieurs types de données différents selon le contexte (par exemple, une variable de score qui peut être un number pendant la partie, ou une string comme "Match Nul" à la fin)
+This is the ability for a variable to accept several different data types depending on the context (for example, a score variable that can be a number during the game, or a string like "Draw" at the end).
 
 ```typescript
 let result: number | string;
@@ -62,9 +62,9 @@ result = 42;
 result = "aaaa";
 ```
 
-#### - Les Enums :
+#### - Enums:
 
-C'est une liste fermée de choix définis et nommés, parfaite pour représenter des catégorie fixes.
+This is a closed list of defined, named choices, perfect for representing fixed categories.
 
 ```typescript
 enum PieceType {
@@ -74,28 +74,28 @@ enum PieceType {
 }
 ```
 
-#### - Les classes et modificateurs :
+#### - Classes and modifiers:
 
-Contrairement au JavaScript, TypeScript permet de protéger les données d'une classe.
+Unlike JavaScript, TypeScript lets you protect a class's data.
 
 ```typescript
-class CompteBancaire
+class BankAccount
 {
-	private solde: number = 100; // Sécurisé : personne ne peut modifier le solde directement
+	private balance: number = 100; // Secured: nobody can modify the balance directly
 
-	public deposerArgent(montant: number): void
+	public deposit(amount: number): void
 	{
-		this.solde += montant;
+		this.balance += amount;
 	}
 }
 
-const monCompte = new CompteBancaire();
-monCompte.deposerArgent(50); // OK (Méthode publique)
+const myAccount = new BankAccount();
+myAccount.deposit(50); // OK (public method)
 
-// ERREUR : monCompte.solde = 999999; -> TS bloque, triche impossible !
+// ERROR: myAccount.balance = 999999; -> TS blocks it, cheating impossible!
 ```
 
-#### Sources :
+#### Sources:
 https://www.bureaudestalents.com/glossaire-tech/typescript
 https://www.codeur.com/blog/differences-typescript-vs-javascript/
 https://www.axopen.com/technos/versus/typescript-vs-javascript/

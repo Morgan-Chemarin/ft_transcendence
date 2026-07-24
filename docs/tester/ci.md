@@ -1,63 +1,63 @@
 
-# L'Integration Continue (CI) et la Syntaxe YAML
+# Continuous Integration (CI) and YAML Syntax
 
-Ce document a pour objectif d'expliquer les concepts fondamentaux de l'Integration Continue (CI) et de décoder la syntaxe des fichiers de configuration `.yml` (YAML) utilisés pour automatiser nos pipelines de tests et de déploiement.
-
----
-
-## 1. Qu'est-ce que l'Integration Continue (CI) ?
-
-L'**Integration Continue** est une pratique de développement logiciel qui consiste q automatiser la verification de chaque modification apportee au code source. 
-
-### Pourquoi l'utiliser ?
-* **Fiabilité :** Detecter les regressions, les erreurs de syntaxe, de typage ou de logique immédiatement après un changement.
-* **Confiance :** Garantir que la branche principale (`main` ou `dev`) reste toujours stable et fonctionnelle.
-* **Rôle du QA :** Pour un testeur QA, la CI est l'outil supreme. Elle permet d'executer de maniere transparente et systematique des suites de tests sans intervention manuelle.
+The purpose of this document is to explain the fundamental concepts of Continuous Integration (CI) and to decode the syntax of the `.yml` (YAML) configuration files used to automate our test and deployment pipelines.
 
 ---
 
-## 2. Le cycle de fonctionnement de la CI
+## 1. What is Continuous Integration (CI)?
 
-Une pipeline de CI s'exécute selon un enchaînement d'événements précis :
+**Continuous Integration** is a software development practice that consists of automating the verification of every change made to the source code.
+
+### Why use it?
+* **Reliability:** Detect regressions and syntax, typing, or logic errors immediately after a change.
+* **Confidence:** Guarantee that the main branch (`main` or `dev`) always stays stable and functional.
+* **QA role:** For a QA tester, CI is the ultimate tool. It runs test suites transparently and systematically without any manual intervention.
+
+---
+
+## 2. How the CI cycle works
+
+A CI pipeline runs according to a precise sequence of events:
 
 ```
-[ Événement : Push / PR ] ──> [ Déclenchement du Workflow ] ──> [ Provisionnement du Runner ]
+[ Event: Push / PR ] ──> [ Workflow Trigger ] ──> [ Runner Provisioning ]
 │
-[ Rapport de validation ] <── [ Exécution des Steps / Commandes ] <────┘
+[ Validation Report ] <── [ Steps / Commands Execution ] <────┘
 ```
 
-1. **Le declanchement :** Un developpeur push ou ouvre une Pull Request*
-2. **L'orchestrateur (ex: GitHub Actions) :** Intercepte l'événement, lit le fichier de configuration `.yml` correspondant et prepare l'environnement.
-3. **Le serveur d'execution (Runner) :** Une machine virtuelle isolée (souvent sous Ubuntu Linux) est démarrée.
-4. **L'Execution des Tâches (Jobs) :** Le runner recupere le code, installe les outils (Node.js, Docker, Rust, etc.), installe les dependances, puis lance les scripts de validation.
-5. **Le Verdict :** Si toutes les étapes réussissent, la CI passe au vert . Si une seule commande échoue, la CI passe au rouge  et bloque la fusion du code.
+1. **The trigger:** A developer pushes or opens a Pull Request.
+2. **The orchestrator (e.g. GitHub Actions):** Intercepts the event, reads the matching `.yml` configuration file, and prepares the environment.
+3. **The execution server (Runner):** An isolated virtual machine (often running Ubuntu Linux) is started.
+4. **The job execution:** The runner fetches the code, installs the tools (Node.js, Docker, Rust, etc.), installs the dependencies, then runs the validation scripts.
+5. **The verdict:** If every step succeeds, the CI turns green. If a single command fails, the CI turns red and blocks the code from being merged.
 
 ---
 
-## 3. Comprendre la Structure et la Syntaxe d'un Fichier `.yml`
+## 3. Understanding the Structure and Syntax of a `.yml` File
 
-Le format **YAML** est un format de serialisation de donnees lisible par l'homme. Il est massivement utilise pour la configuration d'outil DevOps (Docker Compose, GitHub Actions...).
+The **YAML** format is a human-readable data serialization format. It is widely used to configure DevOps tools (Docker Compose, GitHub Actions...).
 
-### Les Règles d'Or du YAML
-1. **L'indentation stricte :** YAML n'utilise pas d'accolades `{}` ni de points-virgules `;`. Tout repose sur les espaces. Une mauvaise indentation casse le fichier. L'usage des tabulations est proscrit ; on utilise généralement **2 espaces** par niveau.
-2. **Les paires cle-valeur :** Les donnees sont representees sous la forme `cle: valeur`. Attention à l'espace obligatoire apres les deux-points `: `.
-3. **Les listes :** Les elements d'une liste commencent par un tiret `-` suivi d'un espace.
+### The Golden Rules of YAML
+1. **Strict indentation:** YAML does not use braces `{}` or semicolons `;`. Everything relies on spaces. Bad indentation breaks the file. Tabs are forbidden; **2 spaces** per level is the common convention.
+2. **Key-value pairs:** Data is represented as `key: value`. Mind the mandatory space after the colon `: `.
+3. **Lists:** List items start with a dash `-` followed by a space.
 
-### Exemple de Syntaxe Fondamentale
+### Fundamental Syntax Example
 
 ```yaml
 
-ma_cle: une_valeur_texte       # Une chaine de caracteres
-un_nombre: 42                  # Un entier
-un_booleen: true               # Un booleen (vrai/faux)
+my_key: a_text_value          # A string
+a_number: 42                  # An integer
+a_boolean: true               # A boolean (true/false)
 
-# Un objet imbrique
+# A nested object
 configuration:
   port: 5173
-  environnement: developpement
+  environment: development
 
-# Une liste d'elements
-branches_autorisees:
+# A list of items
+allowed_branches:
   - main
   - dev
   - dev-front

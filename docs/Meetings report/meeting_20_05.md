@@ -1,63 +1,63 @@
-Ruenion
+Meeting
 
-presentation du rust / wasm
-explication algo
+rust / wasm presentation
+algorithm explanation
 
-Excalidraw archi
+Excalidraw architecture
 
-PA :
-- Remote : les websockets seront faisables !
-- Defis :
-    gestion du temps -> cote server
+PA:
+- Remote: websockets will be doable!
+- Challenges:
+    time management -> server side
     timer
-    regles : On prend une lib externe ? ou on recode ? TS pour PA ?
-    probleme de connexion / deconexion (socket.io)
+    rules: Do we use an external lib? or recode it? TS for PA?
+    connection / disconnection issue (socket.io)
 
-=> pour les regles et la validation de move, on prend une lib externe ou on la code nous ?
+=> for the rules and move validation, do we use an external lib or code it ourselves?
 
-Jessy :
-  - NEST.js : bien pour le back -> remote + structuration sur projet de groupe
-  - Prisma a suivre
+Jessy:
+  - NEST.js: good for the back -> remote + structuring for a group project
+  - Prisma to follow
 
-=> obj : prisma doc et a valider + bases de nest.js + doc swagger (probablement utile) + socket.io
+=> goal: prisma doc and to be validated + NestJS basics + swagger doc (probably useful) + socket.io
 
-Morgan :
- - React + tailwind : le plus pratique pour nous, wasm est compatible
- - un canva REACT avec le babylon.js dedans
+Morgan:
+ - React + tailwind: the most convenient for us, wasm is compatible
+ - a REACT canvas with babylon.js inside
 
-=> Base de react, et tenter de commencer a relier avec jmagand
+=> React basics, and try to start linking with jmagand
 
-Matteo :
-  - Babylon.js : documentation faite
+Matteo:
+  - Babylon.js: documentation done
 
-=> remplir le canva pour connecter a react, Doc API + Possibilite de faire une vue 1ere personne
+=> fill in the canvas to connect it to react, API doc + possibility of a first-person view
 
-Olivier :
-  - premiere implementation wasm ok
+Olivier:
+  - first wasm implementation ok
 
-=> Poser les bases du web worker + voir comment on fait la communication bab -> wasm -> serv pour chaque move, un fen ?
+=> Lay the foundations of the web worker + figure out how we handle the bab -> wasm -> serv communication for each move, a fen?
 
 
-STACK :
-- Nest.js -> back :   Node.js est le moteur d'exécution JavaScript côté serveur. C'est une
-plateforme bas niveau
+STACK:
+- Nest.js -> back:   Node.js is the JavaScript runtime on the server side. It is a
+low-level platform
 
-  NestJS est un framework qui tourne sur Node.js. Il apporte une architecture
-  opinionated (modules, controllers, services, injection de dépendances),
-  similaire à Angular ou Spring Boot. Il génère du code structuré et scalable,
-  idéal pour les projets d'équipe.
+  NestJS is a framework that runs on Node.js. It brings an opinionated
+  architecture (modules, controllers, services, dependency injection),
+  similar to Angular or Spring Boot. It generates structured and scalable code,
+  ideal for team projects.
 
-- Front : tailwind + react + vite
+- Front: tailwind + react + vite
 - Rust wasm -> minimax algo
-- prisma ?
+- prisma?
 - node -> socket.io
 
-Modules :
-Oliv -> IA (2pts) -> finissable pour mi juin
-Jessy -> Prisma (bdd basique) + debut back avec Morgan
+Modules:
+Oliv -> AI (2pts) -> finishable by mid-June
+Jessy -> Prisma (basic db) + start of the back with Morgan
 Matteo -> Babylon.js
-Morgan -> Setup react de base + link avec Jessy
-PA -> debut de validation de move en TS ?
+Morgan -> Basic react setup + link with Jessy
+PA -> start of move validation in TS?
 
-Livrable pour mecredi 3 juin : une page react qui reagit avec le babylon et le wasm, schema db clair
-implementation basique pour bd / back / front
+Deliverable for Wednesday June 3rd: a react page that reacts with babylon and wasm, a clear db schema
+basic implementation for db / back / front

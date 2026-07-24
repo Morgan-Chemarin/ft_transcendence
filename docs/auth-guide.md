@@ -1,44 +1,44 @@
-# Guide d'implémentation — Authentification
+# Implementation guide — Authentication
 
-**Stack :** NestJS 11 · Prisma 7 · PostgreSQL · @nestjs/jwt · passport-jwt · bcrypt
-
----
-
-## Vue d'ensemble
-
-```
-POST /auth/register   →  hash password  →  créer User  →  retourner { accessToken, refreshToken }
-POST /auth/login      →  vérifier hash  →  retourner { accessToken, refreshToken }
-POST /auth/refresh    →  valider RT     →  rotation    →  retourner { accessToken, refreshToken }
-GET  /auth/me         →  JWT guard      →  retourner profil
-```
-
-- **Access token** : JWT signé, durée 15min, porté dans `Authorization: Bearer <token>`
-- **Refresh token** : chaîne aléatoire opaque (48 bytes hex), durée 7j, stockée hashée en DB, rotation à chaque usage
+**Stack:** NestJS 11 · Prisma 7 · PostgreSQL · @nestjs/jwt · passport-jwt · bcrypt
 
 ---
 
-## Séquencement (qui fait quoi d'abord)
+## Overview
+
+```
+POST /auth/register   →  hash password  →  create User  →  return { accessToken, refreshToken }
+POST /auth/login      →  verify hash    →  return { accessToken, refreshToken }
+POST /auth/refresh    →  validate RT    →  rotate       →  return { accessToken, refreshToken }
+GET  /auth/me         →  JWT guard      →  return profile
+```
+
+- **Access token**: signed JWT, 15min lifetime, carried in `Authorization: Bearer <token>`
+- **Refresh token**: opaque random string (48 bytes hex), 7d lifetime, stored hashed in the DB, rotated on every use
+
+---
+
+## Sequencing (who does what first)
 
 ```
 oelleaum (DB / Prisma)                  teammate (NestJS)
 ────────────────────────────────────────────────────────────
-[A] modifier schema.prisma              [1] installer les packages npm
-[B] créer PrismaModule + PrismaService  [2] ajouter les vars env
-[C] npx prisma migrate dev              [3] scaffolder les fichiers auth/
-[D] npx prisma generate                 [4] coder AuthService / AuthController
-[E] pusher la branche                   ← ATTEND [E] pour les tests d'intégration
+[A] edit schema.prisma                  [1] install the npm packages
+[B] create PrismaModule + PrismaService [2] add the env vars
+[C] npx prisma migrate dev              [3] scaffold the auth/ files
+[D] npx prisma generate                 [4] code AuthService / AuthController
+[E] push the branch                     ← WAITS for [E] for integration tests
 ```
 
-Le teammate peut compiler dès que [D] est fait. Les tests DB réels nécessitent [E].
+The teammate can compile as soon as [D] is done. Real DB tests require [E].
 
 ---
 
-## Partie oelleaum — DB / Prisma
+## oelleaum part — DB / Prisma
 
-### 1. Modifier `backend/prisma/schema.prisma`
+### 1. Edit `backend/prisma/schema.prisma`
 
-Ajouter `expiresAt` et `createdAt` au modèle `RefreshToken` :
+Add `expiresAt` and `createdAt` to the `RefreshToken` model:
 
 ```prisma
 model RefreshToken {
@@ -51,9 +51,9 @@ model RefreshToken {
 }
 ```
 
-`User` et `Game` restent inchangés.
+`User` and `Game` stay unchanged.
 
-### 2. Créer `backend/src/prisma/prisma.service.ts`
+### 2. Create `backend/src/prisma/prisma.service.ts`
 
 ```typescript
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
@@ -73,7 +73,7 @@ export class PrismaService extends PrismaClient
 }
 ```
 
-### 3. Créer `backend/src/prisma/prisma.module.ts`
+### 3. Create `backend/src/prisma/prisma.module.ts`
 
 ```typescript
 import { Global, Module } from '@nestjs/common';
@@ -87,9 +87,9 @@ import { PrismaService } from './prisma.service.js';
 export class PrismaModule {}
 ```
 
-`@Global()` : PrismaService sera injectable partout sans importer PrismaModule dans chaque module.
+`@Global()`: PrismaService will be injectable everywhere without importing PrismaModule in every module.
 
-### 4. Enregistrer PrismaModule dans `backend/src/app.module.ts`
+### 4. Register PrismaModule in `backend/src/app.module.ts`
 
 ```typescript
 import { Module } from '@nestjs/common';
@@ -98,50 +98,50 @@ import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
-  imports: [PrismaModule],   // AuthModule sera ajouté par le teammate
+  imports: [PrismaModule],   // AuthModule will be added by the teammate
   controllers: [AppController],
   providers: [AppService],
 })
 export class AppModule {}
 ```
 
-### 5. Ajouter les vars d'env dans `.env` et `.env.example`
+### 5. Add the env vars in `.env` and `.env.example`
 
 ```bash
 # .env (gitignored)
-JWT_SECRET=remplace_par_une_chaine_aleatoire_de_32_chars_minimum
+JWT_SECRET=replace_with_a_random_string_of_at_least_32_chars
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 ```
 
 ```bash
-# .env.example (commité)
+# .env.example (committed)
 JWT_SECRET=XXXXXX
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 ```
 
-### 6. Migrer et régénérer le client
+### 6. Migrate and regenerate the client
 
 ```bash
-# Avec le container db actif (make dev) :
+# With the db container running (make dev):
 docker exec -it backend-dev npx prisma migrate dev --name add_refresh_token_expiry
 
-# Ou depuis backend/ si NestJS tourne en dehors de Docker :
+# Or from backend/ if NestJS runs outside Docker:
 npx prisma migrate dev --name add_refresh_token_expiry
 
-# Puis régénérer le client (les types expiresAt apparaissent dans generated/prisma/) :
+# Then regenerate the client (the expiresAt types appear in generated/prisma/):
 npx prisma generate
 ```
 
-> Si la migration échoue sur `expiresAt NOT NULL` : la table a des lignes existantes.
-> Solution dev : `docker exec -it postgres-dev psql -U user -d transcendence -c 'TRUNCATE "RefreshToken";'`
+> If the migration fails on `expiresAt NOT NULL`: the table has existing rows.
+> Dev fix: `docker exec -it postgres-dev psql -U user -d transcendence -c 'TRUNCATE "RefreshToken";'`
 
 ---
 
-## Partie teammate — NestJS Backend
+## teammate part — NestJS Backend
 
-### 1. Installer les packages
+### 1. Install the packages
 
 ```bash
 cd backend
@@ -149,21 +149,21 @@ npm install @nestjs/jwt @nestjs/passport passport passport-jwt bcrypt
 npm install -D @types/passport-jwt @types/bcrypt
 ```
 
-Vérifier aussi que `class-validator` et `class-transformer` sont présents (nécessaires pour les DTOs) :
+Also check that `class-validator` and `class-transformer` are present (required for the DTOs):
 
 ```bash
 ls node_modules/class-validator 2>/dev/null || npm install class-validator class-transformer
 ```
 
-### 2. Arborescence à créer sous `backend/src/`
+### 2. Directory tree to create under `backend/src/`
 
 ```
 backend/src/
-├── app.module.ts          ← ajouter AuthModule ici quand prêt
-├── main.ts                ← ajouter ValidationPipe + guard JWT_SECRET
+├── app.module.ts          ← add AuthModule here when ready
+├── main.ts                ← add ValidationPipe + JWT_SECRET guard
 ├── prisma/
-│   ├── prisma.module.ts   (oelleaum livre)
-│   └── prisma.service.ts  (oelleaum livre)
+│   ├── prisma.module.ts   (delivered by oelleaum)
+│   └── prisma.service.ts  (delivered by oelleaum)
 └── auth/
     ├── auth.module.ts
     ├── auth.controller.ts
@@ -259,7 +259,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       select: { id: true, username: true, email: true },
     });
     if (!user) throw new UnauthorizedException();
-    return user; // devient req.user dans les controllers
+    return user; // becomes req.user in the controllers
   }
 }
 ```
@@ -294,7 +294,7 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],
-  // Pas besoin d'importer PrismaModule : il est @Global()
+  // No need to import PrismaModule: it is @Global()
 })
 export class AuthModule {}
 ```
@@ -441,7 +441,7 @@ export class AuthController {
 }
 ```
 
-### 11. Brancher AuthModule dans `app.module.ts`
+### 11. Wire AuthModule into `app.module.ts`
 
 ```typescript
 import { Module } from '@nestjs/common';
@@ -460,47 +460,47 @@ export class AppModule {}
 
 ---
 
-## Contrat d'interaction
+## Interaction contract
 
-### Ce qu'oelleaum livre
+### What oelleaum delivers
 
-| Artefact | Chemin | Usage |
+| Artifact | Path | Usage |
 |---|---|---|
-| `PrismaService` | `src/prisma/prisma.service.ts` | Injectable dans AuthService |
-| `PrismaModule` | `src/prisma/prisma.module.ts` | `@Global()`, importé une fois dans AppModule |
-| Types générés | `generated/prisma/index.js` | `User`, `RefreshToken` avec `expiresAt` |
-| Migration | `prisma/migrations/…_add_refresh_token_expiry/` | Lance la colonne `expiresAt` en DB |
+| `PrismaService` | `src/prisma/prisma.service.ts` | Injectable in AuthService |
+| `PrismaModule` | `src/prisma/prisma.module.ts` | `@Global()`, imported once in AppModule |
+| Generated types | `generated/prisma/index.js` | `User`, `RefreshToken` with `expiresAt` |
+| Migration | `prisma/migrations/…_add_refresh_token_expiry/` | Adds the `expiresAt` column in the DB |
 
-### Ce que le teammate importe
+### What the teammate imports
 
 ```typescript
-// Dans auth.service.ts — injection directe, pas besoin d'importer PrismaModule
+// In auth.service.ts — direct injection, no need to import PrismaModule
 import { PrismaService } from '../prisma/prisma.service.js';
 ```
 
-### Vars d'env partagées
+### Shared env vars
 
-| Variable | Propriétaire | Valeur exemple |
+| Variable | Owner | Example value |
 |---|---|---|
-| `DATABASE_URL` | oelleaum (déjà en place) | `postgresql://user:password@db:5432/transcendence` |
-| `JWT_SECRET` | les deux se mettent d'accord | (min 32 chars, aléatoire) |
-| `JWT_ACCESS_EXPIRES_IN` | les deux | `15m` |
-| `JWT_REFRESH_EXPIRES_IN` | les deux | `7d` |
+| `DATABASE_URL` | oelleaum (already in place) | `postgresql://user:password@db:5432/transcendence` |
+| `JWT_SECRET` | both agree on it | (min 32 chars, random) |
+| `JWT_ACCESS_EXPIRES_IN` | both | `15m` |
+| `JWT_REFRESH_EXPIRES_IN` | both | `7d` |
 
 ---
 
-## Référence endpoints
+## Endpoint reference
 
-| Méthode | Chemin | Guard | Body | Réponse |
+| Method | Path | Guard | Body | Response |
 |---|---|---|---|---|
-| POST | `/auth/register` | aucun | `{ username, email?, password }` | `{ accessToken, refreshToken }` |
-| POST | `/auth/login` | aucun | `{ username, password }` | `{ accessToken, refreshToken }` |
-| POST | `/auth/refresh` | aucun | `{ refreshToken }` | `{ accessToken, refreshToken }` |
+| POST | `/auth/register` | none | `{ username, email?, password }` | `{ accessToken, refreshToken }` |
+| POST | `/auth/login` | none | `{ username, password }` | `{ accessToken, refreshToken }` |
+| POST | `/auth/refresh` | none | `{ refreshToken }` | `{ accessToken, refreshToken }` |
 | GET | `/auth/me` | JwtAuthGuard | — | `{ id, username, email, createdAt }` |
 
 ---
 
-## Tests curl
+## curl tests
 
 ```bash
 BASE=http://localhost:3000
@@ -510,14 +510,14 @@ curl -s -X POST $BASE/auth/register \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","email":"alice@example.com","password":"secret123"}' | jq .
 
-# 2. Login (capture les tokens)
+# 2. Login (capture the tokens)
 TOKENS=$(curl -s -X POST $BASE/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"secret123"}')
 ACCESS=$(echo $TOKENS | jq -r .accessToken)
 REFRESH=$(echo $TOKENS | jq -r .refreshToken)
 
-# 3. Profil (protégé)
+# 3. Profile (protected)
 curl -s $BASE/auth/me -H "Authorization: Bearer $ACCESS" | jq .
 
 # 4. Refresh (rotation)
@@ -526,23 +526,23 @@ NEW=$(curl -s -X POST $BASE/auth/refresh \
   -d "{\"refreshToken\":\"$REFRESH\"}")
 echo $NEW | jq .
 
-# L'ancien refresh token doit échouer en 401 :
+# The old refresh token must fail with 401:
 curl -s -X POST $BASE/auth/refresh \
   -H "Content-Type: application/json" \
   -d "{\"refreshToken\":\"$REFRESH\"}" | jq .
 
-# 5. Erreurs attendues
-# Username déjà pris → 409
+# 5. Expected errors
+# Username already taken → 409
 curl -s -X POST $BASE/auth/register \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"secret123"}' | jq .
 
-# Mauvais mot de passe → 401
+# Wrong password → 401
 curl -s -X POST $BASE/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"wrong"}' | jq .
 
-# Sans token → 401
+# No token → 401
 curl -s $BASE/auth/me | jq .
 ```
 
@@ -550,17 +550,17 @@ curl -s $BASE/auth/me | jq .
 
 ## Gotchas
 
-**1. Extensions `.js` obligatoires**
-Le `tsconfig.json` utilise `"moduleResolution": "nodenext"`. Tous les imports locaux doivent finir en `.js` (même si le fichier source est `.ts`). Sans ça : `ERR_MODULE_NOT_FOUND` au runtime.
+**1. `.js` extensions are mandatory**
+The `tsconfig.json` uses `"moduleResolution": "nodenext"`. All local imports must end in `.js` (even if the source file is `.ts`). Without this: `ERR_MODULE_NOT_FOUND` at runtime.
 
-**2. `class-validator` non bundlé**
-NestJS 11 ne l'inclut pas. Vérifier avec `ls node_modules/class-validator` et installer si absent.
+**2. `class-validator` not bundled**
+NestJS 11 does not include it. Check with `ls node_modules/class-validator` and install if absent.
 
-**3. `JWT_SECRET` non défini**
-Le guard dans `main.ts` lève une erreur au démarrage si la var manque. Sans ce guard, NestJS démarrerait avec `undefined` comme secret — les tokens seraient acceptés ou rejetés de façon imprévisible.
+**3. `JWT_SECRET` not defined**
+The guard in `main.ts` throws an error at startup if the var is missing. Without this guard, NestJS would start with `undefined` as the secret — tokens would be accepted or rejected unpredictably.
 
-**4. `expiresAt NOT NULL` sans valeur par défaut**
-Si des lignes existent dans `RefreshToken` avant la migration, PostgreSQL refusera. En dev : tronquer la table ou repartir d'un volume vide (`make dev-re`).
+**4. `expiresAt NOT NULL` with no default value**
+If rows exist in `RefreshToken` before the migration, PostgreSQL will refuse it. In dev: truncate the table or start from an empty volume (`make dev-re`).
 
-**5. Réutilisation pour les WebSockets (jmagand)**
-Au moment de la connexion WS, injecter `JwtService` dans le gateway et appeler `jwtService.verify(token, { secret: process.env.JWT_SECRET })` pour valider le token passé en query param ou header. Le token n'est validé qu'une fois à la connexion, pas à chaque message.
+**5. Reuse for the WebSockets (jmagand)**
+On the WS connection, inject `JwtService` into the gateway and call `jwtService.verify(token, { secret: process.env.JWT_SECRET })` to validate the token passed as a query param or header. The token is validated only once at connection time, not on every message.
