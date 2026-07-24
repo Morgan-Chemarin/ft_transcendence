@@ -204,7 +204,7 @@ export class AuthController {
     this.setSessionCookies(res, tokens.refreshToken, 'lax');
 
     const rawUrl =
-      this.configService.get<string>('FRONTEND_URL') || 'localhost:5173';
+      this.configService.getOrThrow<string>('FRONTEND_URL');
     const frontendUrl = rawUrl.startsWith('http') ? rawUrl : `http://${rawUrl}`;
     res.redirect(`${frontendUrl}/?oauth=success`);
   }
