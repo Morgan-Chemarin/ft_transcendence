@@ -36,16 +36,25 @@ export class AuthService {
 
   // -- REGISTER --
   async register(dto: RegisterRequestDTO) {
-    // '12', determines how many times the hashing algorithm runs
     const hashedPassword = await bcrypt.hash(dto.password, 12);
 
-    // Creating validation token for mail
     const verifyToken = crypto.randomBytes(32).toString('hex');
     const hashedVerifyToken = this.hashToken(verifyToken);
 
     try {
-      // Create user and token in a transaction
       const user = await this.prisma.$transaction(async (tx) => {
+        const existingUser = await tx.user.findUnique({
+          where: { email: dto.email },
+          select: { id: true, emailVerified: true },
+        });
+
+        if (existingUser && !existingUser.emailVerified) {
+          this.logger.log(
+            `[${getRequestId()}] Replacing unverified account for email=${dto.email}`,
+          );
+          await tx.user.delete({ where: { id: existingUser.id } });
+        }
+
         const newUser = await tx.user.create({
           data: {
             username: dto.username,
@@ -58,7 +67,7 @@ export class AuthService {
           data: {
             tokenHash: hashedVerifyToken,
             type: 'ACCOUNT_VALIDATION',
-            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24h
+            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
             userId: newUser.id,
           },
         });
@@ -66,27 +75,17 @@ export class AuthService {
         return newUser;
       });
 
-      // Send the email. If it fails, we rollback the user creation manually
       try {
-        // 'user.mail!' means user.mail cant be null
         await this.mailService.sendVerificationEmail(user.email!, verifyToken);
       } catch (mailError) {
-        this.logger.error(
-          `[${getRequestId()}] Email sending failed for userId=${user.id}. Rolling back user creation.`,
-          mailError instanceof Error ? mailError.stack : String(mailError),
-        );
-        // Clean up the user and token if email fails to avoid an orphan account
+        this.logger.error(`...`, mailError);
         await this.prisma.user.delete({ where: { id: user.id } });
         throw new InternalServerErrorException(
-          'Failed to send verification email. Please try registering again.',
+          'Failed to send verification email...',
         );
       }
 
       const { passwordHash, ...safeUser } = user;
-
-      this.logger.log(
-        `[${getRequestId()}] User registered successfully userId=${user.id}`,
-      );
 
       return {
         message: `Welcome, ${user.username}! Please check your email to verify your account.`,
