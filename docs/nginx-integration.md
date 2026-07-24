@@ -63,7 +63,25 @@ server {
     }
 
     # REST API -> NestJS backend.
+    location ~ ^/auth/google {
+        proxy_pass http://backend:3000;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+
     location ~ ^/(auth|users|friends|chat|replay) {
+        # A direct browser navigation to an API prefix (typed URL, stale
+        # bookmark, reload without the right SPA path, …) has no matching
+        # NestJS route and would otherwise show a raw backend error instead
+        # of the app. Sec-Fetch-Mode: navigate is only sent by top-level
+        # navigations, never by the SPA's own fetch()/XHR calls, so this
+        # sends those navigations back to the SPA instead of the backend.
+        if ($http_sec_fetch_mode = navigate) {
+            return 302 $scheme://$http_host/;
+        }
+
         proxy_pass http://backend:3000;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
@@ -83,13 +101,26 @@ server {
 }
 ```
 
-Three behaviours to keep in mind:
+Behaviours to keep in mind:
 
 - **SPA**: `try_files … /index.html` returns `index.html` for any unknown route, letting
   `react-router-dom` handle navigation client-side (an F5 on `/profile` works).
 - **REST**: the `auth`, `users`, `friends`, `chat`, `replay` prefixes are forwarded to
   `backend:3000`. The `X-Forwarded-Proto https` header tells NestJS it sits behind TLS
   (correct `Secure` cookies and OAuth redirects).
+- **`/auth/google` bypass**: matched by its own `location`, placed *before* the generic
+  REST block, so it always reaches the backend even though it's a real top-level browser
+  navigation (`window.location.href = "/auth/google"` in `LoginPage.tsx`, needed to kick
+  off the Google OAuth redirect chain).
+- **Navigation guard on the REST block**: without it, typing/reloading e.g.
+  `/replay/123` directly hit `backend:3000`, which has no route for it and returned a raw
+  JSON error instead of the app. The `if ($http_sec_fetch_mode = navigate)` check only
+  matches top-level browser navigations (never the SPA's own `fetch()`/`XHR`, and never
+  `<img src="/users/:id/avatar">`, sent with `Sec-Fetch-Dest: image`) and sends them back
+  to the SPA with `return 302 $scheme://$http_host/`. `$http_host` (not `$host`) is
+  required to keep the `:8443` port in the redirect. This is a progressive enhancement:
+  clients that don't send `Sec-Fetch-Mode` (Safari < 16.4, non-browser HTTP clients) skip
+  the `if` and fall through to `proxy_pass` unaffected, same as before.
 - **WebSocket**: `location /socket.io/` adds the `Upgrade`/`Connection` headers, so the
   connection transparently becomes **`wss://`** since nginx terminates TLS.
 
@@ -222,7 +253,7 @@ nginx is used **only in production**. In development we keep Vite hot-reload:
 | TLS | no (`http`/`ws`) | yes (`https`/`wss`) |
 | Exposed ports | `5173`, `3000`, `5432`, `5555` (Prisma Studio) | `8443` only |
 
-The Vite proxy mirrors nginx's routing exactly so the frontend code is identical in both
+The Vite proxy mirrors nginx's routing targets so the frontend code is identical in both
 environments:
 
 ```ts
@@ -236,6 +267,11 @@ const proxy = {
   "/socket.io": { target: "http://backend:3000", ws: true },
 };
 ```
+
+> **Known gap**: the `Sec-Fetch-Mode: navigate` guard described in §2 only exists in
+> `nginx.conf`. The Vite proxy has no equivalent, so in dev a direct browser navigation to
+> e.g. `/replay/123` still hits the backend and shows a raw error instead of redirecting to
+> the SPA. Not mirrored (yet) because it only matters for prod-like manual testing.
 
 ---
 
@@ -275,6 +311,9 @@ Things to check after startup:
 - **HTTPS**: `https://localhost:8443` responds, `http://localhost:8443` redirects with 301.
 - **SPA**: an F5 on an internal route (e.g. `/profile`) returns the app, not a 404.
 - **REST**: email/password login works (`/auth/...`).
+- **Direct navigation to an API prefix**: typing `/replay/123` (or any `/auth`, `/users`,
+  `/friends`, `/chat` path) in the address bar redirects to the SPA at `https://<host>:8443/`
+  — same host **and** port — instead of showing a raw backend error.
 - **WebSocket**: the `wss` connection is established (real-time game, presence, chat).
 - **Google OAuth**: Google login completes (same-origin HTTPS callback).
 - **Isolation**: `backend:3000` and `postgres:5432` are **not** reachable from the host in
