@@ -24,11 +24,6 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
     return () => clearTimeout(timer);
   }, [messages]);
 
-  if (loading)
-    return <p className="text-tavern-gold-light">Loading messages...</p>;
-  if (messages.length === 0)
-    return <p className="text-tavern-gold-light">No messages yet.</p>;
-
   return (
     <div
       ref={containerRef}
@@ -40,6 +35,11 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
         [&::-webkit-scrollbar-thumb]:rounded-full
         hover:[&::-webkit-scrollbar-thumb]:bg-tavern-gold/70"
     >
+      {loading ? (
+        <p className="text-tavern-gold-light">Loading messages...</p>
+      ) : messages.length === 0 ? (
+        <p className="text-tavern-gold-light">No messages yet.</p>
+      ) : (
       <div className="flex flex-col gap-4 w-full">
         {messages.map((message) => {
           
@@ -75,7 +75,6 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
 
                 <div className={`flex flex-col min-w-0 ${isMyMessage ? "items-end" : "items-start"}`}>
                   <span className="text-xs text-tavern-gold-light mb-1 ml-1 mr-1">
-                    {message.sender.username}
                     {senderUsername}
                   </span>
 
@@ -111,6 +110,7 @@ export function ChatMessageList({ messages, loading, userId, myAvatarUrl, friend
         })}
         <div ref={messagesEndRef} />
       </div>
+      )}
     </div>
   );
 }
