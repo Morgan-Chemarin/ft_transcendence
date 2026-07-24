@@ -1,7 +1,7 @@
 *This project has been created as part of the 42 curriculum by jmagand, mchemari, mvachon, oelleaum & pibreiss.*
 
 <p align="center">
-  <img src="frontend/public/favicon.svg" alt="Blindspot logo" width="120"/>
+  <img src="frontend/public/favicon.png" alt="Blindspot logo" width="120"/>
 </p>
 
 # Blindspot
@@ -201,11 +201,11 @@ erDiagram
     User {
         int id PK
         string username UK
-        string email UK "nullable"
+        string email UK
+        string pendingEmail "nullable"
         string passwordHash "nullable"
         string googleId UK "nullable"
         boolean emailVerified
-        boolean anonymized
         string avatarUrl
         Status status "ONLINE / OFFLINE"
         Activity activity "AVAILABLE / IN_QUEUE / IN_GAME"
@@ -220,23 +220,31 @@ erDiagram
         string_array fen "board history"
         string_array moves "UCI moves"
         int initialTimeSecs
+        int incrementMs
         int whiteTimeMs
         int blackTimeMs
         Color activeColor
-        GameStatus status "ACTIVE / DISCONNECTED / ABANDONED / FINISHED"
+        datetime turnStartedAt
+        GameStatus status "PENDING / ACTIVE / WHITE_DISCONNECTED / BLACK_DISCONNECTED / ABANDONED / FINISHED"
+        int gracePeriodSecs
+        datetime whiteDisconnectedAt "nullable"
+        datetime blackDisconnectedAt "nullable"
+        datetime forfeitAt "nullable"
         datetime createdAt
+        datetime updatedAt
     }
 
     RefreshToken {
         int id PK
         string tokenHash UK
         int userId FK
+        datetime createdAt
         datetime expiresAt
     }
 
     VerificationToken {
         int id PK
-        TokenType type "ACCOUNT_VALIDATION / PASSWORD_RESET"
+        TokenType type "ACCOUNT_VALIDATION / PASSWORD_RESET / EMAIL_CHANGE"
         string tokenHash UK
         int userId FK
         datetime expiresAt
@@ -269,9 +277,9 @@ erDiagram
 
 **Tables**
 
-- **User** — accounts and presence. Passwords are stored hashed and salted (`passwordHash`); `googleId` backs OAuth sign-in. `status` and `activity` track online presence and matchmaking state.
-- **Game** — one row per chess game between two users. The full board history is kept as an array of `fen` strings and the moves as UCI strings; timing and disconnection fields drive the real-time clock and reconnection logic.
-- **RefreshToken** / **VerificationToken** — hashed, expiring tokens for session refresh and for account validation / password reset.
+- **User** — accounts and presence. Passwords are stored hashed and salted (`passwordHash`); `googleId` backs OAuth sign-in; `pendingEmail` holds an unconfirmed new address while an email change is in progress. `status` and `activity` track online presence and matchmaking state.
+- **Game** — one row per chess game between two users. The full board history is kept as an array of `fen` strings and the moves as UCI strings; `incrementMs`/`turnStartedAt` drive the per-move clock, and `gracePeriodSecs`/`whiteDisconnectedAt`/`blackDisconnectedAt`/`forfeitAt` drive reconnection and forfeit handling.
+- **RefreshToken** / **VerificationToken** — hashed, expiring tokens for session refresh and for account validation, password reset, and email change.
 - **Friendship** — friendship links with a `pending` / `accepted` status; a uniqueness constraint on the pair prevents duplicates.
 - **Message** — direct messages between two users, with a `readAt` marker.
 - **Block** — user-to-user blocks, keyed on the (blocker, blocked) pair so the same block cannot be created twice.
@@ -282,15 +290,15 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | 1 | ORM (Prisma) | Minor | 1 | oelleaum |
 | 2 | Standard user management & authentication | Major | 2 | jmagand, oelleaum, mchemari |
-| 3 | Web-based game | Major | 2 | Whole team |
-| 4 | Real-time features (WebSockets) | Major | 2 | pibreiss, jmagand |
-| 5 | User interaction (chat, profile, friends) | Major | 2 | mchemari, jmagand |
-| 6 | Advanced chat features | Minor | 1 | mchemari, jmagand |
-| 7 | Remote players | Major | 2 | pibreiss |
-| 8 | 3D graphics (Babylon.js) | Major | 2 | mvachon |
-| 9 | AI opponent | Major | 2 | oelleaum |
-| 10 | Remote authentication (OAuth 2.0) | Minor | 1 | mvachon |
-| 11 | A complete notification system | Minor | 1 | mchemari, jmagand |
+| 3 | Remote authentication (OAuth 2.0) | Minor | 1 | mvachon |
+| 4 | Web-based game | Major | 2 | Whole team |
+| 5 | Real-time features (WebSockets) | Major | 2 | pibreiss, jmagand |
+| 6 | User interaction (chat, profile, friends) | Major | 2 | mchemari, jmagand |
+| 7 | Advanced chat features | Minor | 1 | mchemari, jmagand |
+| 8 | A complete notification system | Minor | 1 | mchemari, jmagand |
+| 9 | Remote players | Major | 2 | pibreiss |
+| 10 | 3D graphics (Babylon.js) | Major | 2 | mvachon |
+| 11 | AI opponent | Major | 2 | oelleaum |
 | 12 | Frontend framework | Minor | 1 | mchemari |
 | 13 | Backend framework | Minor | 1 | jmagand |
 | | **Subtotal** | | **20** | |
@@ -299,23 +307,23 @@ erDiagram
 
 2. **Standard user management & authentication** — Sign-up and login with email/password (hashed and salted with bcrypt) and email verification, editable profiles, avatar upload with a default avatar, a friends system with online status, and per-user profile pages. *Implemented by jmagand, oelleaum and mchemari.*
 
-3. **Web-based game** — The core of the project: a complete, playable game of chess with full rules, legal-move validation, check/checkmate/draw detection and win/loss conditions. Move legality is enforced by the Rust/WASM engine on the client and validated by the backend. *Implemented by the whole team.*
+3. **Remote authentication (OAuth 2.0)** — Sign-in with Google via OAuth 2.0 (Passport strategy). *Implemented by mvachon.*
 
-4. **Real-time features (WebSockets)** — Live gameplay, presence and matchmaking over Socket.IO: moves and clocks are broadcast in real time, and connection/disconnection is handled gracefully (grace period, reconnection). *Implemented by pibreiss and jmagand.*
+4. **Web-based game** — The core of the project: a complete, playable game of chess with full rules, legal-move validation, check/checkmate/draw detection and win/loss conditions. Move legality is enforced by the Rust/WASM engine on the client and validated by the backend. *Implemented by the whole team.*
 
-5. **User interaction** — A direct-message chat between users, user profiles, and a friends system (add/remove, friends list). *Implemented by mchemari and jmagand.*
+5. **Real-time features (WebSockets)** — Live gameplay, presence and matchmaking over Socket.IO: moves and clocks are broadcast in real time, and connection/disconnection is handled gracefully (grace period, reconnection). *Implemented by pibreiss and jmagand.*
 
-6. **Advanced chat features** — Extends the basic chat with the ability to block users, and access to user profiles from the chat interface. *Implemented by mchemari and jmagand.*
+6. **User interaction** — A direct-message chat between users, user profiles, and a friends system (add/remove, friends list). *Implemented by mchemari and jmagand.*
 
-7. **Remote players** — Two players on separate machines play the same game in real time, with latency handling, disconnection management and reconnection logic. *Implemented by pibreiss.*
+7. **Advanced chat features** — Extends the basic chat with the ability to block users, and access to user profiles from the chat interface. *Implemented by mchemari and jmagand.*
 
-8. **3D graphics (Babylon.js)** — The board and pieces are rendered as an interactive 3D scene with animated moves, using the Babylon.js engine. *Implemented by mvachon.*
+8. **Notification system** — A complete notification system for all creation, update, and deletion actions. It utilizes a custom showToast utility to display pop-up notifications. *Implemented by jmagand and mchemari.*
 
-9. **AI opponent** — A challenging computer opponent built on a custom Minimax engine (Rust/WASM). It plays legal, competent chess and can win, without relying on the game logic being trivialised. *Implemented by oelleaum.*
+9. **Remote players** — Two players on separate machines play the same game in real time, with latency handling, disconnection management and reconnection logic. *Implemented by pibreiss.*
 
-10. **Remote authentication (OAuth 2.0)** — Sign-in with Google via OAuth 2.0 (Passport strategy). *Implemented by mvachon.*
+10. **3D graphics (Babylon.js)** — The board and pieces are rendered as an interactive 3D scene with animated moves, using the Babylon.js engine. *Implemented by mvachon.*
 
-11. **Notification system** — A complete notification system for all creation, update, and deletion actions. It utilizes a custom showToast utility to display pop-up notifications. *Implemented by jmagand and mchemari.*
+11. **AI opponent** — A challenging computer opponent built on a custom Minimax engine (Rust/WASM). It plays legal, competent chess and can win, without relying on the game logic being trivialised. *Implemented by oelleaum.*
 
 12. **Frontend framework** — The frontend is built as a dynamic Single Page Application (SPA) using React (qualifying as a framework for this project). It leverages a modular, component-based architecture to manage UI states - with react-router-dom for client-side routing and Tailwind CSS for responsive design. *Implemented by mchemari.*
 
