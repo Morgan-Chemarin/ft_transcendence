@@ -9,6 +9,8 @@ import {
   validateUsername,
   validateEmail,
   validatePassword,
+  normalizeUsername,
+  normalizeEmail,
 } from "../../lib/validation";
 
 interface RegisterPageProps {
@@ -28,13 +30,15 @@ export function RegisterPage({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const usernameError = validateUsername(username);
+    const normalizedUsername = normalizeUsername(username);
+    const usernameError = validateUsername(normalizedUsername);
     if (usernameError) {
       showToast(usernameError, "error");
       return;
     }
 
-    const emailError = validateEmail(email);
+    const normalizedEmail = normalizeEmail(email);
+    const emailError = validateEmail(normalizedEmail);
     if (emailError) {
       showToast(emailError, "error");
       return;
@@ -48,7 +52,7 @@ export function RegisterPage({
 
     setLoading(true);
     try {
-      await register(username, email.toLowerCase(), password);
+      await register(normalizedUsername, normalizedEmail, password);
       showToast("Account created. Please verify your email.", "success");
       onRegistered();
     } catch (err) {

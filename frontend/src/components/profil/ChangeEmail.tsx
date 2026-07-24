@@ -1,7 +1,11 @@
 import React, { useState } from "react";
 import { showToast } from "../../lib/toast";
 import { requestEmailChange } from "../../api/auth";
-import { validateEmail, validatePassword } from "../../lib/validation";
+import {
+  validateEmail,
+  validatePassword,
+  normalizeEmail,
+} from "../../lib/validation";
 
 export function ChangeEmail({
   currentEmail,
@@ -27,7 +31,7 @@ export function ChangeEmail({
       return;
     }
 
-    const target = newEmail.trim().toLowerCase();
+    const target = normalizeEmail(newEmail);
     const emailError = validateEmail(target);
     if (emailError) {
       showToast(emailError);

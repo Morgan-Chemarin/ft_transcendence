@@ -9,6 +9,14 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
 
+export function normalizeUsername(value: string): string {
+  return value.trim();
+}
+
+export function normalizeEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
+
 export function validateUsername(value: string): string | null {
   const username = value.trim();
   if (!username) return "Username is required.";

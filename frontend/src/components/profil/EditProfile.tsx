@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { updateProfile } from "../../api/profile";
 import type { ProfileFields, UpdateProfileInput } from "../../api/profile";
 import { showToast } from "../../lib/toast";
-import { validateUsername } from "../../lib/validation";
+import { validateUsername, normalizeUsername } from "../../lib/validation";
 
 export function EditProfile({
   current,
@@ -26,8 +26,10 @@ export function EditProfile({
       return;
     }
 
+    const normalizedUsername = normalizeUsername(username);
     const input: UpdateProfileInput = {};
-    if (username !== current.username) input.username = username;
+    if (normalizedUsername !== current.username)
+      input.username = normalizedUsername;
     if (Object.keys(input).length === 0) return;
 
     if (input.username !== undefined) {
