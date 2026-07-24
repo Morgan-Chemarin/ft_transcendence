@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { uploadAvatar } from "../../api/profile";
 import type { MyProfile } from "../../api/profile";
-import type { Friend } from "../../api/friends";
 import { showToast } from "../../lib/toast";
 import { MatchHistory } from "./MatchHistory";
 
@@ -10,14 +9,12 @@ const ALLOWED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export function DataView({
   profile,
   avatarUrl,
-  friends,
   accessToken,
   onAvatarChange,
   onAvatarUploaded,
 }: {
   profile: MyProfile;
   avatarUrl: string | null;
-  friends: Friend[];
   accessToken: string | null;
   onAvatarChange: () => void;
   onAvatarUploaded: (avatarUrl: string) => void;

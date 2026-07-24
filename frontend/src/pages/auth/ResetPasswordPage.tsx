@@ -8,7 +8,7 @@ import { showToast } from "../../lib/toast";
 import { validatePassword, validatePasswordsMatch } from "../../lib/validation";
 
 interface ResetPasswordPageProps {
-  token: string;           // Le token vient de l'URL (?token=xxx)
+  token: string;
   onPasswordChanged: () => void;
 }
 
