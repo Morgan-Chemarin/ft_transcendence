@@ -155,10 +155,6 @@ migrate:
 	$(COMPOSE) exec backend npx prisma migrate deploy
 
 # create default test users
-seed:
-	$(COMPOSE) exec backend node prisma/seed.js
-
-# create default test users
 seed-dev: check-seed-users
 	$(COMPOSE_DEV) exec backend node prisma/seed.js
 
@@ -178,4 +174,4 @@ db-reset:
 	dev dev-down dev-re dev-clean dev-fclean dev-status dev-logs dev-build check-seed-users \
 	down-all nuke nuke-hard status logs \
 	bot-bench bot-flamegraph \
-	prisma-generate check-db migrate seed seed-dev migrate-dev db-shell db-reset
+	prisma-generate check-db migrate seed-dev migrate-dev db-shell db-reset
