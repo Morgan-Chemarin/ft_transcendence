@@ -71,11 +71,12 @@ export async function getUserProfile(
   if (!res.ok) {
     if (res.status === 401)
       throw new Error("Session expired, please log in again");
-    if (res.status === 404) throw new Error("User not found");
     throw new Error("Error " + res.status);
   }
 
-  return (await res.json()) as PublicProfile;
+  const data = (await res.json()) as { user: PublicProfile | null };
+  if (!data.user) throw new Error("User not found");
+  return data.user;
 }
 
 export async function updateProfile(

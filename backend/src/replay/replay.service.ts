@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  BadRequestException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -11,7 +7,7 @@ export class ReplayService {
 
   async getReplayData(gameId: number) {
     if (!Number.isInteger(gameId) || gameId <= 0 || gameId > 2147483647) {
-      throw new BadRequestException('Invalid game id');
+      return { game: null };
     }
 
     const game = await this.prisma.game.findUnique({
@@ -23,15 +19,17 @@ export class ReplayService {
     });
 
     if (!game) {
-      throw new NotFoundException('Game not found');
+      return { game: null };
     }
 
     return {
-      fen: game.fen,
-      moves: game.moves,
-      whiteUsername: game.white?.username ?? 'Unknown',
-      blackUsername: game.black?.username ?? 'Unknown',
-      result: game.result,
+      game: {
+        fen: game.fen,
+        moves: game.moves,
+        whiteUsername: game.white?.username ?? 'Unknown',
+        blackUsername: game.black?.username ?? 'Unknown',
+        result: game.result,
+      },
     };
   }
 }

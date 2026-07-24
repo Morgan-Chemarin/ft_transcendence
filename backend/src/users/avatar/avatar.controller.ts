@@ -9,7 +9,6 @@ import {
   Res,
   BadRequestException,
   UnauthorizedException,
-  NotFoundException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AvatarService } from './avatar.service';
@@ -25,11 +24,15 @@ export class AvatarController {
   @Public()
   @Get(':id/avatar')
   async getAvatar(@Param('id') id: string, @Res() res: Response) {
+    const DEFAULT_AVATAR = 'default_avatar.png';
     const user = await this.avatarService.getAvatar(Number(id));
-    const filePath = join(process.cwd(), 'uploads', user.avatarUrl);
 
-    if (!existsSync(filePath))
-      throw new NotFoundException('Avatar file not found on disk');
+    let avatarFile = user?.avatarUrl || DEFAULT_AVATAR;
+    let filePath = join(process.cwd(), 'uploads', avatarFile);
+    if (!existsSync(filePath)) {
+      avatarFile = DEFAULT_AVATAR;
+      filePath = join(process.cwd(), 'uploads', DEFAULT_AVATAR);
+    }
 
     const EXT_TO_MIME: Record<string, string> = {
       jpg: 'image/jpeg',
@@ -38,7 +41,7 @@ export class AvatarController {
       webp: 'image/webp',
     };
 
-    const ext = user.avatarUrl.split('.').pop()?.toLowerCase() || 'jpg';
+    const ext = avatarFile.split('.').pop()?.toLowerCase() || 'jpg';
     const contentType = EXT_TO_MIME[ext] || 'image/jpeg';
 
     res.set({

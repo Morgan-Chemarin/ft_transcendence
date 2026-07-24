@@ -1,6 +1,5 @@
 import {
   Injectable,
-  NotFoundException,
   BadRequestException,
   Logger,
 } from '@nestjs/common';
@@ -22,12 +21,11 @@ export class AvatarService {
   ) {}
 
   async getAvatar(userId: number) {
-    const user = await this.prisma.user.findUnique({
+    if (!Number.isInteger(userId)) return null;
+    return this.prisma.user.findUnique({
       where: { id: userId },
       select: { avatarUrl: true },
     });
-    if (!user) throw new NotFoundException(`User ${userId} not found`);
-    return user;
   }
 
   async uploadAvatar(userId: number, file: Express.Multer.File) {

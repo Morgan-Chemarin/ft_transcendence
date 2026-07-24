@@ -71,7 +71,9 @@ export async function refresh(): Promise<RefreshResponse> {
 
   if (!res.ok) throw new Error(await extractError(res));
 
-  return (await res.json()) as RefreshResponse;
+  const data = (await res.json()) as { accessToken: string | null };
+  if (!data.accessToken) throw new Error("No active session");
+  return data as RefreshResponse;
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {

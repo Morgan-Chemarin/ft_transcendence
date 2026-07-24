@@ -6,10 +6,12 @@ import {
   MaxLength,
   Length,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class RegisterRequestDTO {
   @IsNotEmpty()
   @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @Length(3, 20)
   @Matches(/^[A-Za-z0-9_-]+$/, {
     message: 'Username can only contain letters, numbers, "_" and "-".',
@@ -18,6 +20,7 @@ export class RegisterRequestDTO {
 
   @IsNotEmpty()
   @IsEmail()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @MaxLength(254)
   email: string;
 

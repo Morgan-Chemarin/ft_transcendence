@@ -156,7 +156,8 @@ export class AuthController {
     const refreshToken = req.cookies['refreshToken'];
 
     if (!refreshToken) {
-      throw new UnauthorizedException('No refresh token');
+      this.clearSessionCookies(res);
+      return { accessToken: null };
     }
 
     try {
@@ -175,7 +176,7 @@ export class AuthController {
       return { accessToken: tokens.accessToken };
     } catch (error) {
       this.clearSessionCookies(res);
-      throw new UnauthorizedException('Invalid or expired refresh token');
+      return { accessToken: null };
     }
   }
 
