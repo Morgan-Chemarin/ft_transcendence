@@ -286,6 +286,10 @@ erDiagram
 
 ## Modules
 
+**Why these modules.** The selection follows one product decision: a chess platform that is genuinely pleasant to play, alone or against someone. The **web-based game (4)** is the premise — chess gives real rule complexity, not a formality. Playing alone requires an **AI opponent (11)** worth a game, hence a Minimax engine in Rust/WASM running on the player's machine at native-like speed, at no cost to our server. Playing against someone requires **remote players (9)**, credible only on top of **real-time features (5)** — without WebSockets there is no live board, no clocks and no reconnection handling. **3D graphics (10)** makes the board worth looking at, and is why the engine had to run in a Web Worker: rendering and search compete for the main thread.
+
+Around the game: **user management & auth (2)** makes a player persistent (account, profile, history), **Google OAuth (3)** removes the friction of yet another password, **user interaction (6)** turns a lobby of strangers into friends, presence and messages, **advanced chat (7)** adds blocking — the minimum any platform hosting user-to-user messaging owes its users — and the **notification system (8)** makes all of it legible: an invitation nobody sees is worthless. Finally, three engineering choices: **Prisma (1)** for one typed schema and versioned migrations with five people touching the database, **NestJS (13)** for a module/service/controller structure that kept parallel work from colliding, **React (12)** for an SPA whose client-side routing lets the 3D scene survive navigation instead of being rebuilt on every page change.
+
 | # | Module | Type | Pts | Contributor(s) |
 | --- | --- | --- | --- | --- |
 | 1 | ORM (Prisma) | Minor | 1 | oelleaum |
@@ -309,7 +313,7 @@ erDiagram
 
 3. **Remote authentication (OAuth 2.0)** — Sign-in with Google via OAuth 2.0 (Passport strategy). *Implemented by mvachon.*
 
-4. **Web-based game** — The core of the project: a complete, playable game of chess with full rules, legal-move validation, check/checkmate/draw detection and win/loss conditions. Move legality is enforced by the Rust/WASM engine on the client and validated by the backend. *Implemented by the whole team.*
+4. **Web-based game** — The core of the project: a complete, playable game of chess with full rules, legal-move validation, check/checkmate/draw detection and win/loss conditions. Move legality validated by the backend. *Implemented by the whole team.*
 
 5. **Real-time features (WebSockets)** — Live gameplay, presence and matchmaking over Socket.IO: moves and clocks are broadcast in real time, and connection/disconnection is handled gracefully (grace period, reconnection). *Implemented by pibreiss and jmagand.*
 
