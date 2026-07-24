@@ -35,7 +35,6 @@ export function FriendSection({
     <div className="w-full max-w-md mx-auto p-4">
       {message && <p className="text-tavern-gold-light mb-2 text-sm">{message}</p>}
         
-      {/* form add friend */}
       <AddFriendForm
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
@@ -46,7 +45,6 @@ export function FriendSection({
         searching={searching}
       />
 
-      {/* pending friend request */}
       <PendingRequestsList
         pending={pending}
         onAccept={onAccept}
@@ -54,7 +52,6 @@ export function FriendSection({
         loading={loading}
       />
 
-      {/* listes des amis */}
       <FriendsList
         friends={friends}
         loading={loading}

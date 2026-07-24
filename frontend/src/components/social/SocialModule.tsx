@@ -60,8 +60,6 @@ export function SocialModule(): JSX.Element {
     setIncomingGameInvite(null);
   };
 
-  //!!!!!!!!!!!!!!!!! 
-
   useEffect(() => {
     if (!socket) return;
 
@@ -190,7 +188,7 @@ export function SocialModule(): JSX.Element {
 
   return (
     <>
-      {/* bouton open/close socialModule */}
+      {/* open/close button socialModule */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -215,7 +213,7 @@ export function SocialModule(): JSX.Element {
 
           <h2 className="text-2xl text-center p-3">Social</h2>
 
-          {/* pour changer d'onglet */}
+          {/* to switch tabs */}
           <div className="flex gap-2 justify-center mb-4">
             <button type="button" className={tabClass("friends")} onClick={() => setActiveTab("friends")}>
               Friends
@@ -225,7 +223,7 @@ export function SocialModule(): JSX.Element {
             </button>
           </div>
 
-          {/* afficher l'onglet actif */}
+          {/* render active tab */}
           <div className="flex-1 overflow-hidden w-full">
 
             {activeTab === "friends" && (

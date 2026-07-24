@@ -18,17 +18,13 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Same origin: nginx (prod) / Vite proxy (dev) forwards /socket.io to the
-    // backend, so this becomes wss automatically over HTTPS.
+    // same origin, nginx/Vite backend proxy
+    // becomes wss automatically over HTTPS
     const s = io({
       auth: { token: accessToken }
     });
 
-    s.on("connect", () => console.log("WebSocket connecté"));
-    s.on("disconnect", () => console.log("WebSocket déconnecté"));
-    // Keeps this user's other tabs/devices in sync after a username change
-    // made from one of them (the tab that submitted the form updates itself
-    // directly via the PATCH /users/me response).
+    // sync username on other tab/device
     s.on("user_username_changed", (data: { userId: number; username: string }) => {
       updateUser({ username: data.username });
     });

@@ -15,7 +15,6 @@ const MAX_MESSAGE_LENGTH = 2000;
 const WARNING_THRESHOLD = MAX_MESSAGE_LENGTH - 100;
 
 export function ChatInput({ selectedFriendId, socket, isBlockedByMe, amIBlocked, isFriendTyping, onSendMessage, onError }: ChatInputProps) {
-  // pour envoyer le text mie a jour a lecriture
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   

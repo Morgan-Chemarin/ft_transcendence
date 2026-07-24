@@ -73,7 +73,6 @@ export function ChatSection({
     activeTab
   );
 
-  // fonction pour bloquer quelqu'un
   const handleBlockClick = async () => {
     try {
       await onBlockClick();
@@ -84,7 +83,6 @@ export function ChatSection({
     }
   };
 
-  // fonction pour debloquer quelqu'un
   const handleUnblockClick = async () => {
     try {
       await onUnblockClick();

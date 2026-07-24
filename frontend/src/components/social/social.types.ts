@@ -2,13 +2,13 @@ export type GameInvitation = {
   gameId: number;
   fromUserId: number;
   fromUsername: string;
+  initialTimeSecs: number;
+  incrementMs: number;
 };
 
 export type SocialTab = "friends" | "chats";
 
-//! CHAT
-
-// fromat brut envoyé par le back
+// raw format sent by the back end
 export type ChatMessage = {
   id: number;
   content: string;
@@ -35,5 +35,3 @@ export type MessageStatus = "sending" | "sent" | "failed" | "read";
 export type UIChatMessage = ChatMessage & { 
   status: MessageStatus;
 };
-
-

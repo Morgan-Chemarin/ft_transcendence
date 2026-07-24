@@ -1,5 +1,3 @@
-import React from "react";
-
 const CHOICES = [
   { code: "Q", label: "♛ Queen"  },
   { code: "R", label: "♜ Rook"   },

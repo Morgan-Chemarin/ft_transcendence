@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { uploadAvatar } from "../../api/profile";
 import type { MyProfile } from "../../api/profile";
-import type { Friend } from "../../api/friends";
 import { showToast } from "../../lib/toast";
 import { MatchHistory } from "./MatchHistory";
 
@@ -10,14 +9,12 @@ const ALLOWED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export function DataView({
   profile,
   avatarUrl,
-  friends,
   accessToken,
   onAvatarChange,
   onAvatarUploaded,
 }: {
   profile: MyProfile;
   avatarUrl: string | null;
-  friends: Friend[];
   accessToken: string | null;
   onAvatarChange: () => void;
   onAvatarUploaded: (avatarUrl: string) => void;
@@ -26,7 +23,7 @@ export function DataView({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = ""; // Reset so selecting the same file again re-triggers.
+    e.target.value = "";
     if (!file || !accessToken) return;
 
     if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {

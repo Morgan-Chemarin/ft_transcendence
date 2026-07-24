@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getMyProfile } from "../api/profile";
 import type {
   MyProfile,
@@ -6,22 +6,16 @@ import type {
 } from "../api/profile";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
-import { getFriends, type Friend } from "../api/friends";
 import { showToast } from "../lib/toast";
 import { DataView } from "../components/profil/DataView";
 import { EditProfile } from "../components/profil/EditProfile";
 import { ChangeEmail } from "../components/profil/ChangeEmail";
 
-// Profile page — a read-only view of the authenticated user's account details
-// plus an edit form (PATCH /users/me).
 export function ProfilePage(): JSX.Element {
   const { user, login: setAuthUser, accessToken } = useAuth();
   const { socket } = useSocket();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [friends, setFriends] = useState<Friend[]>([]);
-  // Cache-busting: changing this value forces the browser to reload the avatar
-  // image after an upload, since its URL is otherwise identical.
   const [avatarVersion, setAvatarVersion] = useState(() => Date.now());
 
   useEffect(() => {
@@ -35,25 +29,16 @@ export function ProfilePage(): JSX.Element {
 
     setLoading(true);
 
-    const p1 = getMyProfile(accessToken)
+    getMyProfile(accessToken)
       .then((d) => {
         if (!cancelled) setProfile(d);
       })
       .catch((e) => {
         if (!cancelled) showToast("Err Profile: " + e.message, "error");
-      });
-
-    const p2 = getFriends(accessToken)
-      .then((f) => {
-        if (!cancelled) setFriends(f);
       })
-      .catch((e) => {
-        if (!cancelled) showToast("Err Friends: " + e.message, "error");
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
-
-    Promise.allSettled([p1, p2]).finally(() => {
-      if (!cancelled) setLoading(false);
-    });
 
     return () => {
       cancelled = true;
@@ -80,12 +65,6 @@ export function ProfilePage(): JSX.Element {
               ),
             }
           : prev
-      );
-
-      setFriends((prev) =>
-        prev.map((f) =>
-          f.id === data.userId ? { ...f, username: data.username } : f
-        )
       );
     };
 
@@ -121,7 +100,6 @@ export function ProfilePage(): JSX.Element {
             <DataView
               profile={profile}
               avatarUrl={`/users/${profile.id}/avatar?v=${avatarVersion}`}
-              friends={friends}
               accessToken={accessToken}
               onAvatarChange={() => setAvatarVersion(Date.now())}
               onAvatarUploaded={(avatarUrl) => {
