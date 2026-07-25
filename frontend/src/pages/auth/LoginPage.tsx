@@ -7,7 +7,11 @@ import { AuthLayout } from "../../components/layout/AuthLayout";
 import { AuthButton } from "../../components/auth/AuthButton";
 import { AuthInput } from "../../components/auth/AuthInput";
 import { showToast } from "../../lib/toast";
-import { validateEmail, validatePassword } from "../../lib/validation";
+import {
+  validateEmail,
+  validatePassword,
+  normalizeEmail,
+} from "../../lib/validation";
 
 interface LoginPageProps {
   onLoggedIn: (userData: User, token: string) => void;
@@ -27,7 +31,8 @@ export function LoginPage({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const emailError = validateEmail(email);
+    const normalizedEmail = normalizeEmail(email);
+    const emailError = validateEmail(normalizedEmail);
     if (emailError) {
       showToast(emailError, "error");
       return;
@@ -41,9 +46,9 @@ export function LoginPage({
 
     setLoading(true);
     try {
-      const data = await login(email, password);
+      const data = await login(normalizedEmail, password);
       onLoggedIn(
-        { id: data.id, username: data.username, email },
+        { id: data.id, username: data.username, email: normalizedEmail },
         data.accessToken,
       );
     } catch (err) {

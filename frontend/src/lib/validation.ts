@@ -1,13 +1,21 @@
+import isEmail from "validator/lib/isEmail";
 
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 20;
 export const USERNAME_REGEX = /^[A-Za-z0-9_-]+$/;
 
 export const EMAIL_MAX_LENGTH = 254;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
+
+export function normalizeUsername(value: string): string {
+  return value.trim();
+}
+
+export function normalizeEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
 
 export function validateUsername(value: string): string | null {
   const username = value.trim();
@@ -30,7 +38,7 @@ export function validateEmail(value: string): string | null {
   if (email.length > EMAIL_MAX_LENGTH) {
     return `Email must be at most ${EMAIL_MAX_LENGTH} characters.`;
   }
-  if (!EMAIL_REGEX.test(email)) return "Please enter a valid email address.";
+  if (!isEmail(email)) return "Please enter a valid email address.";
   return null;
 }
 

@@ -34,7 +34,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     }
     const googleUser: GoogleProfile = {
       googleId: profile.id,
-      email,
+      email: email.toLowerCase(),
       name: profile.displayName ?? email.split('@')[0],
     };
     done(null, googleUser as unknown as Express.User);
