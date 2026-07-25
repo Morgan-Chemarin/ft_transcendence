@@ -67,22 +67,18 @@ export function useFriend(accessToken: string | null, socket: any) {
     };
 
     const handleFriendRequestNew = (data: any) => {
-      console.log("friend_request:new", data);
       refreshAll();
     };
 
     const handleFriendRequestAccepted = (data: any) => {
-      console.log("friend_request:accepted", data);
       refreshAll();
     };
 
     const handleFriendRequestRejected = (data: any) => {
-      console.log("friend_request:rejected", data);
       refreshAll();
     };
 
     const handleFriendRemoved = (data: any) => {
-      console.log("friend:removed", data);
       refreshAll();
     };
 

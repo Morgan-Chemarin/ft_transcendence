@@ -15,13 +15,13 @@ chess-engine/pkg/
 frontend/src/wasm/
 pkg
 *.pdf
-CLAUDE.md
 *.svg
 *.txt
 
 *.png
 
 !frontend/public/**
+frontend/test-results/
 
 # nginx TLS certs (self-signed, generated locally — never commit keys)
 nginx/certs/
