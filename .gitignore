@@ -17,7 +17,7 @@ pkg
 *.pdf
 *.svg
 *.txt
-
+*.nvmrc
 *.png
 
 !frontend/public/**

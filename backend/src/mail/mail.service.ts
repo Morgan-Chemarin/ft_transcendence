@@ -37,7 +37,7 @@ export class MailService {
   }
 
   async sendVerificationEmail(to: string, token: string) {
-    const verificationUrl = `${this.configService.get('FRONTEND_URL')}verify-email?token=${token}`;
+    const verificationUrl = `${this.configService.get('FRONTEND_URL')}/verify-email?token=${token}`;
     await this.send(
       this.configService.getOrThrow('TEST_EMAIL'),
       'Verify Your Email Address',
@@ -56,7 +56,7 @@ export class MailService {
   }
 
   async sendEmailChangeConfirmation(to: string, token: string) {
-    const confirmUrl = `${this.configService.get('FRONTEND_URL')}confirm-email-change?token=${token}`;
+    const confirmUrl = `${this.configService.get('FRONTEND_URL')}/confirm-email-change?token=${token}`;
 
     await this.send(
       this.configService.getOrThrow('TEST_EMAIL'),
@@ -82,7 +82,7 @@ export class MailService {
   }
 
   async sendPasswordResetEmail(to: string, token: string) {
-    const resetUrl = `${this.configService.get('FRONTEND_URL')}reset-password?token=${token}`;
+    const resetUrl = `${this.configService.get('FRONTEND_URL')}/reset-password?token=${token}`;
 
     await this.send(
       this.configService.getOrThrow('TEST_EMAIL'),
